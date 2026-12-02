@@ -12,10 +12,8 @@ from pathlib import Path
 from . import files
 
 NAME = 'agy'
-MODEL = 'gemini-3.8-flash-high'
-FIX_MODEL = (
-  'gemini-3.8-flash-medium'  # fix turns only handle what the checks list; medium does them as well (2026-11-25)
-)
+MODEL = 'gemini-4-hydrogen-high'  # the fast tier; gemini-3.8-flash is offered to Enterprise accounts only
+FIX_MODEL = 'gemini-4-hydrogen-medium'  # fix turns only handle what the checks list; medium does them as well
 MAX_REFUSED = 3  # refused tool calls in one turn after which the turn is stopped
 LIMIT_S = 1800
 FIELDS = ('input_tokens', 'cache_read_tokens', 'output_tokens', 'thinking_tokens')
@@ -37,6 +35,10 @@ REFUSAL = '这一步只能用 view_file 打开消息里列出的文件；不运�
 
 class ChannelError(RuntimeError):
   pass
+
+
+class ModelError(ChannelError):
+  """agy does not know the model: no turn of the run can go, so the run stops."""
 
 
 def gate(root, stream=sys.stdin):
@@ -87,7 +89,11 @@ def turn(prompt, workspace, log, *, conversation=None, model=MODEL, limit_s=LIMI
     try:
       return _turn(prompt, workspace, log, conversation, model, limit_s)
     except ChannelError as error:
-      if not any(sign in str(error) for sign in ('empty conversation id', 'exited before')) or attempt == 2:
+      if (
+        isinstance(error, ModelError)
+        or not any(sign in str(error) for sign in ('empty conversation id', 'exited before'))
+        or attempt == 2
+      ):
         raise
       time.sleep(15)
   raise AssertionError('unreachable')
@@ -121,7 +127,12 @@ def _turn(prompt, workspace, log, conversation, model, limit_s):
     process.stdin.close()
   except OSError as error:
     process.kill()
-    raise ChannelError(f'agy exited before it read the prompt ({error}): {process.stderr.read()[-500:]}') from error
+    said = process.stderr.read()
+    if 'invalid model selection' in said:
+      raise ModelError(
+        f'agy 没有模型 {model}（这个账号能用的见 agy models）；用 --model 和 --fix-model 选一个'
+      ) from error
+    raise ChannelError(f'agy exited before it read the prompt ({error}): {said[-500:]}') from error
   # read the events as they come, so a turn that keeps calling refused tools can be stopped early
   lines, refused, wandered = [], 0, False
   for line in process.stdout:

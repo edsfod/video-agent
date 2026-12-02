@@ -81,7 +81,7 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 
 ## 六、通道：agy 命令行
 
-- 模型 `gemini-3.8-flash-high`；单元的修改轮 `gemini-3.8-flash-medium`（用户定：只处理列出的问题，medium 做得和 high 一样，用量少三分之一）。都可以在命令行和总结页改。
+- 模型 `gemini-4-hydrogen-high`，Gemini 4 里快的一档（用户定；`gemini-3.8-flash` 只给 Enterprise 账号）；单元的修改轮用同一个模型的 medium（用户定：只处理列出的问题，medium 做得和 high 一样，用量少三分之一，这是在 3.8 Flash 上量的）。都可以在命令行和总结页改。agy 不认识的模型，第一轮就停下并写明（`staged_agy.ModelError`），不逐个单元重试。
 - 每轮是一次 `agy --model <模型> --agent reader --input-format stream-json --output-format stream-json --print-timeout 1800s [--conversation <id>]`，提示从标准输入送。在视频文件夹里运行，自定义 agent 和钩子写在它的 `.agents/` 里：
   - agent `reader` 只声明 `view_file`，系统提示一句话，外壳约 2,900 token（默认 agent 约 1 万）；
   - agy 照样执行模型发出的未声明工具，无头模式读工作区外的文件会卡在权限上、整轮没有回答，所以挂一个 PreToolUse 钩子 `video-agent _staged-gate <视频文件夹>`：视频文件夹里的读文件放行，其余一律拒绝并给出理由，模型收到理由后接着作答。

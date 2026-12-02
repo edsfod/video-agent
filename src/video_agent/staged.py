@@ -363,6 +363,8 @@ class Run:
       found = self.channel.turn(
         prompt, self.asset, self.dir / 'log' / f'{key}.log', conversation=conversation, model=model
       )
+    except staged_agy.ModelError as error:
+      raise StagedError(str(error)) from error
     except staged_agy.ChannelError as error:
       self.say(f'{key} 失败：{error}')
       return None

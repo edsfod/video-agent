@@ -84,7 +84,7 @@ function splitCommand(text) {
 // Antigravity's CLI `agy` (winget Google.AntigravityCLI, checked on 1.5.9): `-p` runs one prompt and exits; in that
 // mode an action that would ask is refused, so --dangerously-skip-permissions lets it run the CLI and write the draft,
 // as the other presets do; skills from ~/.gemini/antigravity-cli/skills (its documentation). The effort is part of its
-// model ids (gemini-3.8-flash-high), so it takes no effort option here.
+// model ids (gemini-4-hydrogen-high), so it takes no effort option here.
 const AGENTS = {
   agy: {
     name: 'Antigravity CLI',

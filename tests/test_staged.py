@@ -321,6 +321,25 @@ def test_a_turns_usage_is_the_sum_of_its_calls_failed_ones_included():
     staged_agy.parse(json.dumps({'event': 'result', 'result': {'status': 'ERROR', 'error': 'quota'}}))
 
 
+def test_a_model_agy_does_not_know_is_named_and_stops_the_run_untried_again(tmp_path, monkeypatch):
+  class Process:
+    def __init__(self, *args, **kwargs):
+      self.stdin, self.stderr = self, io.StringIO('Error: invalid model selection (--model "old")\nAvailable models:\n')
+
+    def write(self, text):
+      raise OSError(22, 'Invalid argument')
+
+    def kill(self):
+      pass
+
+  slept = []
+  monkeypatch.setattr(staged_agy.subprocess, 'Popen', Process)
+  monkeypatch.setattr(staged_agy.time, 'sleep', slept.append)
+  with pytest.raises(staged_agy.ModelError, match='agy 没有模型 old'):
+    staged_agy.turn('提示', tmp_path, tmp_path / 'log', model='old')
+  assert slept == []
+
+
 def test_the_hook_lets_agy_read_only_inside_the_workspace(tmp_path, monkeypatch):
   call = lambda name, path: io.StringIO(json.dumps({'toolCall': {'name': name, 'args': {'AbsolutePath': str(path)}}}))
   assert staged_agy.gate(tmp_path, call('view_file', tmp_path / 'a.jpg'))['decision'] == 'allow'

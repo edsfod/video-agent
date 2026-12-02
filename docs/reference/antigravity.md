@@ -18,4 +18,5 @@
 - `--agent <名字>` 用工作区 `.agents/agents/<名字>.md` 里的自定义 agent（`tools:` 列出能用的工具）；但模型发出的未声明工具 agy 照样执行（实测有 `run_command`）。工作区 `.agents/hooks.json` 的 PreToolUse 钩子能拒绝它们，拒绝时给的理由会交给模型，模型接着作答。
 - 无头模式读工作区外的文件要权限，没法申请，读取被拒，整轮回答为空。
 - `--effort low` 配 `gemini-3.8-flash-high` 时用量全是 0；思考档位用模型名换（`-low`、`-medium`、`-high`）。
+- 模型名不认识时，agy 在读标准输入前退出（退出码 1，写管道同样报 `OSError: [Errno 22]`），stderr 写 `Error: invalid model selection (--model "…")` 和可用的模型。`agy models` 列出这个账号能用的模型 id。2026-12（agy 1.5.21）付费 Google AI Pro 上是 Gemini 4 Neon、Carbon、Hydrogen 和 Claude Sonnet、Opus 5.5；Gemini 3.8 Flash 只给 Enterprise（[官方的模型说明](https://antigravity.google/docs/models/)）。
 - 后端偶尔回「empty conversation id」；同时启动十几个进程时，偶尔有进程在读入标准输入前就退出（写管道报 `OSError: [Errno 22]`）。两种都重试就好。

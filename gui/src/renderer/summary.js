@@ -70,7 +70,7 @@ async function renderModel() {
     select.replaceChildren(
       element('option', {
         value: '',
-        textContent: { api: '默认（设置里的模型）', staged: '默认（gemini-3.8-flash-high）' }[route] || `默认（${routeName(route)} 自己的设置）`,
+        textContent: { api: '默认（设置里的模型）', staged: '默认（gemini-4-hydrogen-high）' }[route] || `默认（${routeName(route)} 自己的设置）`,
       }),
       ...list.models.map((model) => element('option', { value: model.value, textContent: model.label })),
       element('option', { value: CUSTOM_MODEL, textContent: '自定义…' }),
@@ -92,7 +92,7 @@ async function renderModel() {
     if (route === 'staged') {
       const fix = modelFor(FIX_ROUTE);
       $('route-fix-model').replaceChildren(
-        element('option', { value: '', textContent: '默认（gemini-3.8-flash-medium）' }),
+        element('option', { value: '', textContent: '默认（gemini-4-hydrogen-medium）' }),
         ...list.models.map((model) => element('option', { value: model.value, textContent: model.label })),
         element('option', { value: CUSTOM_MODEL, textContent: '自定义…' }),
       );

@@ -196,8 +196,8 @@ video-agent summarize VIDEO --staged [-o WORKSPACE] [--model NAME] [--fix-model 
 | `--effort low\|medium\|high` | 不传 | 模型想多深（见 `models`） |
 | `--make-current`, `--overwrite` | 关 | 新文字成为当前的 `总结.md`，被替换的存成版本。不加时，已有总结旁边的新文字存成版本（见 `versions`） |
 | `--staged` | 关 | 分阶段写（[staged-design.md](staged-design.md)）：主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后组装并保存；经 Antigravity 命令行 `agy`，只用自带模板。没跑完时再运行同一条命令接着跑。用掉的 token 记进版本 |
-| `--model NAME`（和 `--staged`） | `gemini-3.8-flash-high` | 主对话和单元第一稿的模型 |
-| `--fix-model NAME` | `gemini-3.8-flash-medium` | 和 `--staged` 一起用：单元修改轮的模型 |
+| `--model NAME`（和 `--staged`） | `gemini-4-hydrogen-high` | 主对话和单元第一稿的模型 |
+| `--fix-model NAME` | `gemini-4-hydrogen-medium` | 和 `--staged` 一起用：单元修改轮的模型 |
 | `--restart` | 关 | 和 `--staged` 一起用：不接着上次没跑完的，另开一次 |
 | `--collection NAME` | 无 | 不是给视频，而是从合集各集的总结写合集总结（`合集总结.md`） |
 | `--guide` | 关 | 和 `--collection` 一起用：改写学习提纲（`学习提纲.md`） |
