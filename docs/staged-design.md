@@ -88,7 +88,7 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 - 用量取这一轮每次调用的 `usage` 相加：接着原对话时，结果里的用量是整个对话的累计。以 ERROR 结束的调用（agy 自己重来）也计入，另记次数。
 - 后端回「empty conversation id」，或 agy 在读入提示前就退出（同时启动几十个进程时出现过），隔 15 秒重试，最多 3 次。
 - 每一版的合计（调用次数、未命中、缓存命中、输出、思考）写进版本记录的 `usage`，备注里也写一份，总结页能看到。
-- 别的通道：claude、codex 命令行也有自定义 agent、限制工具、接续对话的开关，接之前先在 10 分钟片段上量外壳和质量；模型 API、网页 AI 和桌面版不接，见 [ADR-0010](adr/0010-staged-through-agy.md)。
+- 别的通道：claude、codex 命令行也有自定义 agent、限制工具、接续对话的开关，接之前先在 10 分钟片段上量外壳和质量（质量按 `SUM-01` 的改动前后对比）；模型 API、网页 AI 和桌面版不接，见 [ADR-0010](adr/0010-staged-through-agy.md)。
 
 ## 七、代价
 
