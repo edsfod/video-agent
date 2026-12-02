@@ -42,7 +42,7 @@ QQ 群：1132547729，用 QQ 扫码也可以加入。问题和建议也可以提
 - **屏幕页和画面**：认出画面里哪块是屏幕、哪块是摄像头，用原始分辨率截下屏幕上出现过的每一页，同一页逐步出现的几步合成一页；其余画面按间隔和场景变化抽取，写总结时还能按时间补截。装了 [AutoSlides Extractor](https://github.com/bit-admin/AutoSlides-Extractor) 时由它找屏幕页。也可以导入一个放着课件图片的文件夹代替截图。
 - **几种写总结的方式，写出同一种总结**：
   - **Agent 应用**：Claude Code 或 Codex 按插件里的 skill 写，自己补截画面；设置里也能换成 pi、Hermes Agent、DeepSeek Harness、Antigravity CLI（`agy`）或你自己的命令。
-  - **分阶段**：装了 Antigravity 命令行（`winget install Google.AntigravityCLI`）时可选。视频分成单元，每个单元一个对话同时写，程序查出漏写的讲话、画面编号和链接的问题，只发回原对话改。长视频后半段也写得细；只能用自带的「标准」模板。
+  - **分阶段**：装了 Antigravity 命令行（`winget install Google.AntigravityCLI`）时可选。视频分成单元，几个对话同时写，相邻的短单元合在一个对话里，程序查出漏写的讲话、画面编号和链接的问题，只发回原对话改。长视频后半段也写得细；只能用自带的「标准」模板。
   - **模型 API**：Anthropic，或 OpenAI 兼容接口（例如 ModelScope、本地 Ollama）。
   - **网页 AI**：「复制材料」贴进任何聊天 AI，或连画面导出成 zip、文件夹；写好的总结「导入」存回来。程序查出缺漏时生成下一轮复查。
   - **DeepSeek 网页版**：在程序的窗口里全自动跑完几轮，第一次在里面登录。

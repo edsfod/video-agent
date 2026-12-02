@@ -4,6 +4,8 @@ scripted channel."""
 import io
 import json
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -393,7 +395,7 @@ class Channel:
     }
 
 
-def test_a_whole_run_writes_each_unit_in_its_own_conversation_and_saves_the_tokens(processed, monkeypatch, capsys):
+def test_a_whole_run_writes_short_neighbours_in_one_conversation_and_saves_the_tokens(processed, monkeypatch, capsys):
   video, workspace = processed
   channel = Channel()
   monkeypatch.chdir(workspace.parent)  # the workspace given as a relative path (`-o some/folder`)
@@ -415,9 +417,12 @@ def test_a_whole_run_writes_each_unit_in_its_own_conversation_and_saves_the_toke
   data = json.loads((run.dir / 'summary.json').read_text(encoding='utf-8'))
   assert [u['attach'] for u in data['units']] == [{'line': 'L1'}, {'line': 'L1'}]
   assert run.record['whole_problems'] == []
-  # M1, M3 and its fix in the main conversation, one conversation per unit; all on the first model
+  # M1, M3 and its fix in the main conversation; the two short units one after the other in a conversation of their
+  # own, the second told only its own material; all on the first model
   conversations = [conversation for _, conversation, _ in channel.prompts]
-  assert conversations == [None, None, None, 'c1', 'c1'] and {model for *_, model in channel.prompts} == {'model-high'}
+  assert conversations == [None, None, 'c2', 'c1', 'c1'] and {model for *_, model in channel.prompts} == {'model-high'}
+  assert '依次写相邻的几个单元：「开场」（`00:00:00`–`00:00:04`）、「图表」' in channel.prompts[1][0]
+  assert channel.prompts[2][0].startswith('接着写下一个单元：图表') and '===== 规则' not in channel.prompts[2][0]
   assert '- U000000 没有归属' in channel.prompts[4][0]
   current = versions.listing(target)['current']
   assert current['source'] == 'fake 分阶段'
@@ -434,6 +439,49 @@ def test_a_whole_run_writes_each_unit_in_its_own_conversation_and_saves_the_toke
   # the pictures a unit is told to open have absolute paths, which agy needs
   shown = re.findall(r'打开这些总图（每格左下角印着编号和时间）：(\S+?)。', channel.prompts[1][0])
   assert shown and all(Path(path).is_absolute() for path in shown[0].split('、'))
+
+
+def test_neighbours_are_written_together_while_they_are_short():
+  unit = lambda start, end: {'id': f'U{start}', 'start': start, 'end': end}
+  cut = staged.groups([unit(0, 60), unit(60, 266), unit(266, 328), unit(328, 452), unit(452, 519), unit(600, 650)])
+  # a run stays within GROUP_S seconds, and a unit after a gap (a skipped one between) starts a run of its own
+  assert [[u['start'] for u in run] for run in cut] == [[0, 60], [266, 328, 452], [600]]
+  assert staged.groups([unit(0, 400), unit(400, 420)]) == [[unit(0, 400)], [unit(400, 420)]]
+
+
+def test_a_fix_names_its_unit_and_neighbours_in_one_conversation_take_turns(processed):
+  video, workspace = processed
+  seen, running = [], []
+
+  class Slow(Channel):
+    def turn(self, prompt, workspace, log, *, conversation=None, model=None):
+      running.append(conversation)
+      overlapped = running.count(conversation) > 1
+      time.sleep(0.05)
+      running.remove(conversation)
+      seen.append((prompt, overlapped))
+      reply = '## 正文\n- **S0** `事实` `00:00:01` 改过的头。\n\n## 不改\n无\n'
+      return {'conversation': conversation, 'response': reply, 'calls': 1, 'failed': 0, 'tools': 0} | {
+        'tool_names': {},
+        'denied': [],
+        'usage': {'input': 1, 'cache_read': 0, 'output': 1, 'thinking': 0},
+        'seconds': 0.1,
+      }
+
+  run = staged.Run(video, workspace, status=lambda message: None, channel=Slow())
+  folder = run.dir / 'units'
+  units = [{'id': f'U00000{s}', 'title': f'第{s}段', 'start': s, 'end': s + 4} for s in (0, 4)]
+  for unit in units:
+    (folder / unit['id']).mkdir(parents=True)
+    (folder / unit['id'] / 'body.md').write_text('## 正文\n- **S0** `事实` `00:00:01` 头。\n', encoding='utf-8')
+    run.record['turns'][f'W-{unit["id"]}'] = {'conversation': 'shared'}
+  with ThreadPoolExecutor(2) as pool:
+    list(pool.map(lambda u: run.fix(u, folder / u['id'], f'W-{u["id"]}-fix1', ['问题']), units))
+  assert len(seen) == 2 and not any(overlapped for _, overlapped in seen)
+  assert {prompt.split('（')[0] for prompt, _ in seen} == {
+    '程序检查了你写的单元「第0段」',
+    '程序检查了你写的单元「第4段」',
+  }
 
 
 def test_what_the_model_copies_from_the_prompt_is_taken_out_of_the_body():

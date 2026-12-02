@@ -25,7 +25,7 @@
 3. **写总结**，都按选定的模板：
    - 模型 API：`summarize` 发出字幕和画面，写下结果；
    - Agent：Claude Code、Codex 或其他 Agent 照 skill 做，写 `总结.draft.md`，用 `summarize --import` 保存；
-   - 分阶段：`summarize --staged` 经 agy 命令行，主对话分单元、每个单元一个对话同时写，程序检查、合并、组装，再走同一个导入（[staged-design.md](staged-design.md)）；
+   - 分阶段：`summarize --staged` 经 agy 命令行，主对话分单元、写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查、合并、组装，再走同一个导入（[staged-design.md](staged-design.md)）；
    - 网页 AI：`pack` 生成提示词、zip 或文件夹，回答经 `summarize --import` 存回（修好链接）；DeepSeek 网页版由桌面程序一轮轮自动跑；
    - 用户自己的文字，走同一个导入。
 

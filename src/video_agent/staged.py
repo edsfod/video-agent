@@ -1,7 +1,7 @@
 """`summarize --staged`: a video's summary written in stages (docs/staged-design.md). One main conversation that never
 sees pictures marks the transcript and cuts it into units (M1), weighs the writers' objections to the cut (M2) and
-writes the parts about the whole (M3); one conversation per unit writes that unit from its transcript and pictures and
-is told in later turns what the program's checks found. The program checks, merges and reads it all into the summary's
+writes the parts about the whole (M3); a conversation writes a unit, or a few short neighbouring ones one after another,
+from their transcript and pictures and is told in later turns what the program's checks found. The program checks, merges and reads it all into the summary's
 data (summary_data.py); the model only fixes what it is told. State is the files in <video folder>/staged/<run>/, so a run cut short goes on where it stopped."""
 
 import json
@@ -26,6 +26,7 @@ CHANGED = 0.03  # share of gray pixels that differ by more than 16 above which a
 MARGIN_S = 60  # transcript shown around a unit, and how far outside it a proposition's time may be
 GAP_S = 30  # a stretch of transcript this long with no proposition time near it is reported
 MAX_FIXES = 2
+GROUP_S = 300  # neighbouring units are written in one conversation while together they last no longer than this
 DUPLICATE = 0.5  # share of shared 4-character pieces above which two propositions of different units count as one
 SCALE = 2  # single pictures are given at this many times their size: the screen region of a lecture can be 726×410
 OVERLAP = 0.08  # share of the picture a zoomed region reaches past its edges
@@ -157,6 +158,20 @@ def parse_units(text, length):
     unit['id'] = 'U' + clock(unit['start']).replace(':', '')
     unit['end'] = found[number + 1]['start'] if number + 1 < len(found) else length
     unit['skip'] = '略过' in unit['kind']
+  return found
+
+
+def groups(units):
+  """The units to write, cut into runs written one after another in one conversation: a unit joins the run before it
+  when it starts where the last one ends and the run stays within GROUP_S seconds. A conversation's thinking over the
+  rules and the form is most of what writing a unit costs, whatever its length, so short units share it."""
+  found = []
+  for unit in units:
+    run = found[-1] if found else []
+    if run and run[-1]['end'] == unit['start'] and unit['end'] - run[0]['start'] <= GROUP_S:
+      run.append(unit)
+    else:
+      found.append([unit])
   return found
 
 
@@ -327,6 +342,7 @@ class Run:
     self.record.setdefault('model', model or channel.MODEL)
     self.record.setdefault('fix_model', fix_model or channel.FIX_MODEL)
     self.save()
+    self.talks = {}  # a lock per unit conversation: neighbours written in one conversation are fixed one at a time
 
   def say(self, text):
     line = f'[{time.strftime("%H:%M:%S")}] {text}'
@@ -673,36 +689,60 @@ class Run:
   def drafts(self, units):
     return {u['id']: read(self.dir / 'units' / u['id'] / 'body.md') or '' for u in units}
 
-  def unit_prompt(self, unit, folder):
+  def unit_prompt(self, unit, folder, run=(), follow=False):
+    """The task of writing a unit: the whole of it, with the rules, at the start of a conversation that writes `run`
+    (the unit and the neighbours after it); only the unit's own material when it `follow`s the one before."""
     listing = []
     for line in read(folder / 'frames.md').splitlines():
       if match := re.match(r'- #(\d+) (`[^`]+`) (\S+) (\S+)', line):
         single = folder / 'labelled' / f'{int(match[1]):03d}.jpg'
         listing.append(f'- #{match[1]} {match[2]} {match[3]} 单张图：{posix(single)}')
+    own = {
+      'title': unit['title'],
+      'start': clock(unit['start']),
+      'end': clock(unit['end']),
+      'kind': unit['kind'],
+      'line': unit['line'],
+      'gap': GAP_S,
+      'sheets': '、'.join((read(folder / 'sheets.txt') or '').split()) or '（没有）',
+      'frames': '\n'.join(listing) or '（这个单元没有画面）',
+      'excerpt': read(folder / 'excerpt.md'),
+    }
+    if follow:
+      return prompts.NEXT.format(**own)
+    names = '、'.join(f'「{u["title"]}」（`{clock(u["start"])}`–`{clock(u["end"])}`）' for u in run)
     return prompts.W.format(
-      title=unit['title'],
-      start=clock(unit['start']),
-      end=clock(unit['end']),
-      kind=unit['kind'],
-      line=unit['line'],
-      gap=GAP_S,
-      sheets='、'.join((read(folder / 'sheets.txt') or '').split()) or '（没有）',
+      **own,
+      order=prompts.GROUP.format(names=names) if len(run) > 1 else prompts.ALONE,
       rules=rules('W'),
       units='## 单元\n' + (section(read(self.dir / 'units.md'), '单元') or ''),
       lines='## 主线\n' + (section(read(self.dir / 'units.md'), '主线') or '无'),
-      frames='\n'.join(listing) or '（这个单元没有画面）',
-      excerpt=read(folder / 'excerpt.md'),
     )
 
   def first(self, unit):
-    """The unit's first draft (body.md), unless it is there already."""
-    folder = self.dir / 'units' / unit['id']
-    if (last := read(folder / 'body.md')) is None and (
-      found := self.turn(f'W-{unit["id"]}', self.unit_prompt(unit, folder))
-    ):
-      last = found['response']
-      write(folder / 'body.md', last)
+    """The unit's first draft (body.md), unless it is there already; one its run left unwritten is written alone."""
+    return self.first_run([unit])
+
+  def first_run(self, run):
+    """The first drafts of a run of neighbours (groups), one after another in one conversation; the drafts already
+    there are kept. Only a conversation begun here is gone on with: an earlier one may be busy with a neighbour's
+    fixes. Returns the last unit's draft."""
+    conversation, last = None, None
+    for index, unit in enumerate(run):
+      folder = self.dir / 'units' / unit['id']
+      if (last := read(folder / 'body.md')) is not None:
+        conversation = None
+        continue
+      prompt = self.unit_prompt(unit, folder, run[index:], follow=conversation is not None)
+      if found := self.turn(f'W-{unit["id"]}', prompt, conversation):
+        last = found['response']
+        write(folder / 'body.md', last)
+      conversation = found and found['conversation']  # a turn that failed leaves the next unit a fresh conversation
     return last
+
+  def talk(self, conversation):
+    with LOCK:
+      return self.talks.setdefault(conversation, threading.Lock())
 
   def candidates(self, unit, folder):
     """What the program finds but the writer judges: transcript with no proposition time near it, anchors no
@@ -871,7 +911,12 @@ class Run:
     )
 
   def fix(self, unit, folder, key, problems, pictures=''):
-    """One fix turn in the unit's conversation: the problems and new pictures go in, the reply is merged."""
+    """One fix turn in the unit's conversation: the problems and new pictures go in, the reply is merged. Units that
+    share a conversation take their turns in it one at a time."""
+    with self.talk(self.record['turns'][f'W-{unit["id"]}']['conversation']):
+      return self._fix(unit, folder, key, problems, pictures)
+
+  def _fix(self, unit, folder, key, problems, pictures):
     number = len(list(folder.glob('body.v*.md'))) + 1
     shutil.copy(folder / 'body.md', folder / f'body.v{number}.md')
     told = ''
@@ -879,7 +924,8 @@ class Run:
       told = '\n\n查出下面这些地方。逐条看：确实有问题的改；查错了的（例如那段字幕确实没有内容）不改，在「## 不改」里说明。\n'
       told += '\n'.join(f'- {p}' for p in problems)
     conversation = self.record['turns'][f'W-{unit["id"]}']['conversation']
-    found = self.turn(key, prompts.FIX.format(pictures=pictures, problems=told), conversation)
+    named = {'title': unit['title'], 'start': clock(unit['start']), 'end': clock(unit['end'])}
+    found = self.turn(key, prompts.FIX.format(pictures=pictures, problems=told, **named), conversation)
     if found is None or not re.search(r'^##\s', found['response'], re.MULTILINE):  # stopped or empty: ask once more
       again = self.turn(f'{key}-again', prompts.AGAIN, conversation)
       found = again if again and re.search(r'^##\s', again['response'], re.MULTILINE) else None
@@ -944,6 +990,12 @@ class Run:
     if left := self.body_problems(unit, folder) + self.candidates(unit, folder):
       self.say(f'{unit["id"]} 剩下 {len(left)} 处：' + '；'.join(left)[:400])
 
+  def write_run(self, run):
+    """A run of units written again after the table changed (or waiting for it): first drafts, then fixes."""
+    self.first_run(run)
+    for unit in run:
+      self.write_unit(unit)
+
   def mark(self, unit):
     """Cleans what the model copied from the prompt into the draft, and marks the formulas read off pictures and not
     checked on an enlarged crop."""
@@ -982,7 +1034,7 @@ class Run:
     with ThreadPoolExecutor(
       max_workers=parallel or 2 * len(writing) or 1
     ) as pool:  # units are independent: all at once
-      list(pool.map(self.first, writing))
+      list(pool.map(self.first_run, groups(writing)))
       # The units no objection can touch go on to their fix rounds while the main conversation weighs the objections;
       # the others wait for its table, so a unit written again has not been fixed for nothing.
       notes = objections({u['id']: read(self.dir / 'units' / u['id'] / 'body.md') for u in writing})
@@ -997,7 +1049,7 @@ class Run:
       writing = [u for u in units if not u['skip']]
       for unit in (fresh := [u for u in writing if u['id'] in waiting or u['id'] not in order]):
         self.prepare(unit, lines)
-      going += [pool.submit(self.write_unit, u) for u in fresh]
+      going += [pool.submit(self.write_run, run) for run in groups(fresh)]
       for future in going:
         future.result()
       drafts = self.drafts(writing)
