@@ -52,25 +52,21 @@ export const effortFor = (route) => (state.settings.routeEfforts || {})[route] |
 export const modelTakes = (route) => ['api', 'claude', 'codex', 'staged'].includes(route) || !!otherRoute(route)?.model;
 // The staged route's fix turns run on a model of their own, kept as the route 'staged-fix'.
 export const FIX_ROUTE = 'staged-fix';
-// How the staged route writes (staged.suggested): by default as the video's length suggests, 15 minutes or so and
-// shorter in one conversation, 30 or so and longer in stages, either in between; a way chosen here is kept.
-const SHORT_S = 15 * 60;
-const LONG_S = 30 * 60;
+// How the staged route writes (staged.suggested): by default as the video's length suggests, up to 20 minutes in one
+// conversation, longer in stages; a way chosen here is kept.
+const SHORT_S = 20 * 60;
 const WAYS = { staged: '分单元写', one: '一个对话写完' };
-/** @param {number | null | undefined} seconds */
-const suggestedWay = (seconds) => (!seconds ? null : seconds <= SHORT_S ? 'one' : seconds >= LONG_S ? 'staged' : null);
-/** @param {any} video */
-export const stagedWay = (video) => state.settings.stagedWay || suggestedWay(video?.info?.duration_s) || 'staged';
+/** @param {number} seconds */
+const suggestedWay = (seconds) => (seconds <= SHORT_S ? 'one' : 'staged');
+/** A video not processed has no length, and no summary can be started for it. @param {any} video */
+export const stagedWay = (video) =>
+  state.settings.stagedWay || (video?.info?.duration_s ? suggestedWay(video.info.duration_s) : 'staged');
 
 function renderWay(video) {
   $('route-way-label').hidden = state.route !== 'staged';
   if (state.route !== 'staged') return;
   const seconds = video?.info?.duration_s;
-  const suggested = suggestedWay(seconds);
-  const length = seconds ? `${Math.round(seconds / 60)} 分钟，` : '';
-  const byLength = suggested
-    ? `按时长（${length}${WAYS[suggested]}）`
-    : `按时长（${length}${seconds ? '介于短和长之间，' : ''}分单元写）`;
+  const byLength = seconds ? `按时长（${Math.round(seconds / 60)} 分钟：${WAYS[suggestedWay(seconds)]}）` : '按时长';
   $('route-way').replaceChildren(
     element('option', { value: '', textContent: byLength }),
     ...Object.entries(WAYS).map(([value, label]) => element('option', { value, textContent: label })),

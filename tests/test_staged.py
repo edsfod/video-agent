@@ -590,7 +590,14 @@ def test_one_conversation_writes_the_whole_summary_and_is_checked_like_the_stage
 
 
 def test_the_length_suggests_a_way_and_the_command_only_says_so(processed, monkeypatch):
-  assert [staged.suggested(s * 60) for s in (10, 15, 20, 30, 100)] == ['one', 'one', None, 'staged', 'staged']
+  assert [staged.suggested(s * 60) for s in (10, 15, 20, 21, 30, 100)] == [
+    'one',
+    'one',
+    'one',
+    'staged',
+    'staged',
+    'staged',
+  ]
   video, workspace = processed
   monkeypatch.setattr(staged.Run, 'go', lambda self, overwrite=False: self.record['mode'])
   said = []
