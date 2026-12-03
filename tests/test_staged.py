@@ -503,6 +503,92 @@ def test_a_fix_names_its_unit_and_neighbours_in_one_conversation_take_turns(proc
   }
 
 
+def test_units_of_one_conversation_are_fixed_in_one_turn_and_each_takes_its_part(processed):
+  video, workspace = processed
+  sent = []
+
+  class Scripted(Channel):
+    def turn(self, prompt, workspace, log, *, conversation=None, model=None):
+      sent.append((prompt, conversation, model))
+      reply = (
+        '===== U000000 =====\n## 正文\n- **S0** `事实` `00:00:01` 甲。\n\n'
+        '===== U000004 =====\n## 正文\n- **S0** `事实` `00:00:05` 乙。\n'
+      )
+      return {'conversation': conversation, 'response': reply, 'calls': 1, 'failed': 0, 'tools': 0} | {
+        'tool_names': {},
+        'denied': [],
+        'usage': {'input': 1, 'cache_read': 0, 'output': 1, 'thinking': 0},
+        'seconds': 0.1,
+      }
+
+  run = staged.Run(video, workspace, status=lambda message: None, channel=Scripted())
+  units = [{'id': f'U00000{s}', 'title': f'第{s}段', 'kind': '话题', 'start': s, 'end': s + 4} for s in (0, 4)]
+  for unit in units:
+    folder = run.dir / 'units' / unit['id']
+    folder.mkdir(parents=True)
+    (folder / 'body.md').write_text('## 正文\n\n## 画面\n无\n', encoding='utf-8')  # no items: both are sent back
+    (folder / 'frames.md').write_text('（这个单元没有画面）\n', encoding='utf-8')
+    run.record['turns'][f'W-{unit["id"]}'] = {'conversation': 'shared'}
+  run.fix_run(units)
+  assert len(sent) == 1 and sent[0][1] == 'shared' and sent[0][2] == 'model-medium'
+  assert sent[0][0].startswith('程序检查了你在这个对话里写的几个单元')
+  assert '===== U000000：「第0段」' in sent[0][0] and '===== U000004：「第4段」' in sent[0][0]
+  assert '- **S0** `事实` `00:00:01` 甲。' in (run.dir / 'units/U000000/body.md').read_text(encoding='utf-8')
+  assert '- **S0** `事实` `00:00:05` 乙。' in (run.dir / 'units/U000004/body.md').read_text(encoding='utf-8')
+  assert set(run.record['fixes']) == {'W-U000000-fix1', 'W-U000004-fix1'}
+
+
+class OneChannel(Channel):
+  """A scripted agy that writes the whole summary in one reply, the pictures put where their time is."""
+
+  def turn(self, prompt, workspace, log, *, conversation=None, model=None):
+    self.prompts.append((prompt, conversation, model))
+    shown = re.findall(r'^- #(\d+) `(\d\d:\d\d:\d\d)`', prompt.split('===== 画面清单 =====')[1], re.MULTILINE)
+    blocks = ''
+    for start in ('00:00:00', '00:00:04'):
+      mine = [n for n, at in shown if (staged.seconds(at) < 4) == (start == '00:00:00')]
+      second = staged.clock(staged.seconds(start) + 1)
+      blocks += (
+        f'===== U{start.replace(":", "")} =====\n## 正文\n- **S0** `事实` `{second}` {SAYS[start]}\n'
+        f'- **S1** 展开 S0 `事实` `{second}` {ADDS[start]}\n\n## 画面\n'
+        + ''.join(f'- #{n} 用在 S0：彩条\n' for n in mine)
+        + '\n## 补截\n无\n\n'
+      )
+    reply = (
+      '===== 单元表 =====\n## 单元\n- `00:00:00` 开场 | 话题 | 讲者说要讲什么\n- `00:00:04` 图表 | 演示 | 看图表\n\n'
+      + blocks
+      + f'===== 全局 =====\n{WHOLE}\n## 归属\n- U000000 L1\n- U000004 L1\n\n## 概要\n讲者用 U000004 演示了测试图。\n\n'
+      '## 元信息\n- 类型：测试\n\n## 须知\n- 点名、签到、小测：无\n\n## 需确认\n无\n'
+    )
+    return {'conversation': conversation or 'one', 'response': reply, 'calls': 1, 'failed': 0, 'tools': 0} | {
+      'tool_names': {},
+      'denied': [],
+      'usage': {'input': 10, 'cache_read': 5, 'output': 3, 'thinking': 2},
+      'seconds': 0.1,
+    }
+
+
+def test_one_conversation_writes_the_whole_summary_and_is_checked_like_the_staged_run(processed):
+  video, workspace = processed
+  channel = OneChannel()
+  run = staged.Run(video, workspace, one=True, status=lambda message: None, channel=channel)
+  target = run.go()
+  assert len(channel.prompts) == 1 and channel.prompts[0][0].startswith('你在做视频总结，一个对话写完整篇')
+  assert '## 八、前置部分' in channel.prompts[0][0]  # it takes every section of the rules
+  text = target.read_text(encoding='utf-8')
+  assert '- **S0** `事实` `00:00:01`' in text and '- **S0** `事实` `00:00:05`' in text
+  assert '讲者用「图表」演示了测试图。' in text and run.record['whole_problems'] == []
+  assert versions.listing(target)['current']['source'] == 'fake 一个对话'
+  # each unit has its share of the pictures, with the numbers of the whole list
+  whole = set(run.paths(run.dir / 'all'))
+  shares = [set(run.paths(run.dir / 'units' / uid)) for uid in ('U000000', 'U000004')]
+  assert whole and shares[0] | shares[1] == whole and not shares[0] & shares[1]
+  # a staged run is not taken for the unfinished one-conversation run, nor the other way round
+  (run.dir / 'imported').unlink()
+  assert staged.Run(video, workspace, status=lambda message: None, channel=channel).dir != run.dir
+  assert staged.Run(video, workspace, one=True, status=lambda message: None, channel=channel).dir == run.dir
+
+
 def test_what_the_model_copies_from_the_prompt_is_taken_out_of_the_body():
   text = '## 正文\n\n- **S1** 甲\n  - 子行：乙\n  - 画面读出（上半、左下）：丙\n\n## 画面\n\n- #1 用在 S1：图。读出（上半）：丁\n'
   assert (

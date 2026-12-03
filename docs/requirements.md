@@ -143,11 +143,14 @@
 - **服务于**：G1、G2、S1、S2、S3
 - **规格**：
   - 分阶段（agy 命令行，[ADR-0010](adr/0010-staged-through-agy.md)）；
+  - 分阶段也可以一个对话写完：分单元、写单元、写全局在一个对话里一次交出，程序照样检查、修改、读成数据，给短视频用。程序按视频时长建议用哪种，不强制（用户定）。
   - 一次写整篇：Agent 应用（按 skill）；模型 API；网页 AI：复制材料或导出文件，DeepSeek 网页版全自动。
 - **验收**：
   - 端到端测试「summary through the model API, with one frame tool round」通过；
   - 端到端测试「another agent writes a summary from standard input or from a task file」通过；
-  - `test_a_whole_run_writes_each_unit_in_its_own_conversation_and_saves_the_tokens` 通过；
+  - `test_a_whole_run_writes_short_neighbours_in_one_conversation_and_saves_the_tokens` 通过；
+  - `test_one_conversation_writes_the_whole_summary_and_is_checked_like_the_staged_run` 通过；
+  - 按时长建议用哪种：未实现，分界要先在片段和更长的样本上比过关键点和用量（`SUM-01` 的改动前后对比）。
   - `test_pack_zips_the_prompt_with_frames_at_their_folder_paths` 通过；
   - 端到端测试「a DeepSeek task waits out a refusal for sending too often and checks what went out」通过。
 

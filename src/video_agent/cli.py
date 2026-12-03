@@ -236,6 +236,11 @@ def build_parser():
     '--fix-model', help=f"with --staged: the model of the units' fix turns (default: {staged_agy.FIX_MODEL})"
   )
   summarize.add_argument('--restart', action='store_true', help='with --staged: start afresh instead of going on')
+  summarize.add_argument(
+    '--one-conversation',
+    action='store_true',
+    help='with --staged: write the whole summary in one conversation, checked and fixed the same way (short videos)',
+  )
   summarize.add_argument('--base-url', help='API base URL, such as http://127.0.0.1:11434/v1 for Ollama')
   summarize.add_argument('--request', default='', help="the user's wishes for this summary, passed to the model")
   summarize.add_argument(
@@ -1141,6 +1146,7 @@ def _staged(args):
     model=args.model,
     fix_model=args.fix_model,
     restart=args.restart,
+    one=args.one_conversation,
     overwrite=args.overwrite,
     status=lambda message: print(message, file=sys.stderr, flush=True),
   )

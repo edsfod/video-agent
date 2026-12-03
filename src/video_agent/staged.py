@@ -292,7 +292,12 @@ def duplicates(drafts):
   return found
 
 
-RULES = {'M1': '三七八', 'W': '一二三四五六七', 'M3': '七八'}  # the sections of prompts/staged.md each step takes
+RULES = {
+  'M1': '三七八',
+  'W': '一二三四五六七',
+  'M3': '七八',
+  'ONE': '一二三四五六七八',
+}  # the sections of prompts/staged.md each step takes
 
 
 def rules(step, text=None):
@@ -317,7 +322,9 @@ class Run:
   """One staged summary of a video. Everything it has done is in its folder; `go` reads what is there and does what is
   left."""
 
-  def __init__(self, video, workspace, *, model=None, fix_model=None, restart=False, status=print, channel=staged_agy):
+  def __init__(
+    self, video, workspace, *, model=None, fix_model=None, restart=False, one=False, status=print, channel=staged_agy
+  ):
     # absolute: the paths in the prompts are opened by agy, which takes only absolute ones, from the video's folder
     video, workspace = Path(video).resolve(), Path(workspace).resolve()
     self.video, info, self.asset, self.manifest = evidence.processed(video, workspace)
@@ -326,7 +333,13 @@ class Run:
     self.channel, self.status = channel, status
     root = self.asset / FOLDER
     runs = sorted(p for p in root.glob('2*') if p.is_dir()) if root.is_dir() else []
-    open_runs = [p for p in runs if not (p / 'imported').is_file()]
+    mode = 'one' if one else 'staged'
+    # a run cut short is gone on with in the way it was begun; one begun the other way is left alone
+    open_runs = [
+      p
+      for p in runs
+      if not (p / 'imported').is_file() and json.loads(read(p / 'run.json') or '{}').get('mode', 'staged') == mode
+    ]
     if open_runs and not restart:
       self.dir = open_runs[-1]
     else:
@@ -339,6 +352,7 @@ class Run:
     self.samples = root / 'samples'  # shared by the video's runs
     self.record = json.loads(read(self.dir / 'run.json') or '{}')
     self.record.setdefault('turns', {})
+    self.record.setdefault('mode', mode)
     self.record.setdefault('model', model or channel.MODEL)
     self.record.setdefault('fix_model', fix_model or channel.FIX_MODEL)
     self.save()
@@ -490,9 +504,9 @@ class Run:
     media.label_picture(bigger, target, text)
     bigger.unlink()
 
-  def prepare(self, unit, lines):
+  def prepare(self, unit, lines, folder=None):
     """A unit's folder: its transcript with a margin, its picture list, the labelled pictures and the sheets of four."""
-    folder = self.dir / 'units' / unit['id']
+    folder = folder or self.dir / 'units' / unit['id']
     if (folder / 'frames.md').is_file():
       return folder
     folder.mkdir(parents=True, exist_ok=True)
@@ -535,7 +549,7 @@ class Run:
   # ---- the main conversation -----------------------------------------------------------------------------------------
 
   def main_conversation(self):
-    return (self.record['turns'].get('M1') or {}).get('conversation')
+    return (self.record['turns'].get('M1') or {}).get('conversation') or self.record.get('conversation')
 
   def m1(self):
     """Marks (regular.md) and the units with the draft of the whole (units.md), in one turn on the transcript."""
@@ -620,7 +634,7 @@ class Run:
       )
     table = read(self.dir / 'units.md')
     drafted = '\n\n'.join(f'## {name}\n{section(table, name) or "无"}' for name in ('主线', '推进', '连接处'))
-    if 'M3' not in self.record['turns']:
+    if 'M3' not in self.record['turns'] and self.record['mode'] != 'one':  # one conversation wrote it already
       prompt = prompts.M3.format(units='\n\n'.join(parts), drafts=drafted, rules=rules('M3'))
       if found := self.turn('M3', prompt, self.main_conversation()):
         write(self.dir / 'global.md', found['response'])
@@ -742,6 +756,16 @@ class Run:
       conversation = found and found['conversation']  # a turn that failed leaves the next unit a fresh conversation
     return last
 
+  def conversation_of(self, unit):
+    return (self.record['turns'].get(f'W-{unit["id"]}') or {}).get('conversation') or self.record.get('conversation')
+
+  def by_conversation(self, units):
+    """The units cut by the conversation that wrote them, in order; a unit not written yet is on its own."""
+    found = {}
+    for unit in units:
+      found.setdefault(self.conversation_of(unit) or unit['id'], []).append(unit)
+    return list(found.values())
+
   def talk(self, conversation):
     with LOCK:
       return self.talks.setdefault(conversation, threading.Lock())
@@ -795,11 +819,10 @@ class Run:
     for match in re.finditer(rf'^- \*\*S(\d+)\*\*[^\n]*?`{CLOCK}`', section(text, '正文'), re.MULTILINE):
       if not unit['start'] - MARGIN_S <= seconds(match[2]) <= unit['end'] + MARGIN_S:
         problems.append(f'S{match[1]} 的时间 {match[2]} 不在本单元 {clock(unit["start"])}–{clock(unit["end"])} 里')
-    count = len(re.findall(r'^- #\d+', read(folder / 'frames.md'), re.MULTILINE))
     covered = set()
     for match in re.finditer(r'#(\d+)(?:\s*[–\-~]\s*#?(\d+))?', section(text, '画面') or ''):
       covered |= set(range(int(match[1]), int(match[2] or match[1]) + 1))
-    if missing := sorted(set(range(1, count + 1)) - covered - set(new)):
+    if missing := sorted(set(self.paths(folder)) - covered - set(new)):
       problems.append('「## 画面」缺这些编号：' + '、'.join(f'#{n}' for n in missing))
     return problems
 
@@ -842,7 +865,10 @@ class Run:
     x, y, w, h = self.screen()
     lines = (read(folder / 'frames.md') or '').splitlines()
     lines = [line for line in lines if line.startswith('- #')]
-    number, labelled, told = len(lines), [], []
+    number, labelled, told = max(self.paths(folder), default=0), [], []
+    if self.record['mode'] == 'one':  # numbers run across the whole video there, so a new one is new to every unit
+      for other in [self.dir / 'all', *(self.dir / 'units').glob('U*')]:
+        number = max(number, max(self.paths(other), default=0))
     for second, what in sorted(wanted):
       number += 1
       raw = folder / 'captured' / f'c-{clock(second).replace(":", "-")}.jpg'
@@ -915,7 +941,7 @@ class Run:
   def fix(self, unit, folder, key, problems, pictures=''):
     """One fix turn in the unit's conversation: the problems and new pictures go in, the reply is merged. Units that
     share a conversation take their turns in it one at a time."""
-    with self.talk(self.record['turns'][f'W-{unit["id"]}']['conversation']):
+    with self.talk(self.conversation_of(unit)):
       return self._fix(unit, folder, key, problems, pictures)
 
   def _fix(self, unit, folder, key, problems, pictures):
@@ -925,7 +951,7 @@ class Run:
     if problems:
       told = '\n\n查出下面这些地方。逐条看：确实有问题的改；查错了的（例如那段字幕确实没有内容）不改，在「## 不改」里说明。\n'
       told += '\n'.join(f'- {p}' for p in problems)
-    conversation = self.record['turns'][f'W-{unit["id"]}']['conversation']
+    conversation = self.conversation_of(unit)
     named = {'title': unit['title'], 'start': clock(unit['start']), 'end': clock(unit['end'])}
     found = self.turn(key, prompts.FIX.format(pictures=pictures, problems=told, **named), conversation)
     if found is None or not re.search(r'^##\s', found['response'], re.MULTILINE):  # stopped or empty: ask once more
@@ -936,67 +962,143 @@ class Run:
       if (again := self.turn(f'{key}-format', prompts.REFORMAT, conversation)) and not unreadable(again['response']):
         found = again
     if found:
-      write(folder / f'fix-{number}.md', found['response'])
-      text, changed = merge(read(folder / 'body.md'), found['response'])
-      write(folder / 'body.md', text)
-      with LOCK:
-        self.record.setdefault('fixes', {})[key] = {
-          'problems': len(problems),
-          'pictures': pictures.count('\n- #'),
-          'changed': changed,
-        }
-      self.save()
+      self.take_fix(folder, key, found['response'], problems, pictures, number)
     return found
+
+  def take_fix(self, folder, key, reply, problems, pictures, number=None):
+    """Merges a unit's fix reply into its draft, keeping the draft before it as body.v<n>.md."""
+    if number is None:
+      number = len(list(folder.glob('body.v*.md'))) + 1
+      shutil.copy(folder / 'body.md', folder / f'body.v{number}.md')
+    write(folder / f'fix-{number}.md', reply)
+    text, changed = merge(read(folder / 'body.md'), reply)
+    write(folder / 'body.md', text)
+    with LOCK:
+      self.record.setdefault('fixes', {})[key] = {
+        'problems': len(problems),
+        'pictures': pictures.count('\n- #'),
+        'changed': changed,
+      }
+    self.save()
+
+  def fix_many(self, due, round_):
+    """One fix turn for several units of one conversation: {unit id: its part of the reply}. A unit whose part is
+    missing or unreadable is left as it was."""
+    if len(due) == 1:
+      unit, folder, problems, pictures = due[0]
+      found = self.fix(unit, folder, f'W-{unit["id"]}-fix{round_}', problems, pictures)
+      return {unit['id']: found['response']} if found else {}
+    conversation = self.conversation_of(due[0][0])
+    key = 'W-' + '+'.join(unit['id'] for unit, *_ in due) + f'-fix{round_}'
+    parts = []
+    for unit, _, problems, pictures in due:
+      told = ''
+      if problems:
+        told = '\n查出下面这些地方。逐条看：确实有问题的改；查错了的不改，在「## 不改」里说明。\n'
+        told += '\n'.join(f'- {p}' for p in problems)
+      parts.append(
+        prompts.FIXES_UNIT.format(
+          id=unit['id'],
+          title=unit['title'],
+          start=clock(unit['start']),
+          end=clock(unit['end']),
+          pictures=pictures,
+          problems=told,
+        )
+      )
+    with self.talk(conversation):
+      found = self.turn(key, prompts.FIXES.format(units='\n\n'.join(parts)), conversation)
+      if found is None or not re.search(r'^##\s', found['response'], re.MULTILINE):  # stopped or empty
+        again = self.turn(f'{key}-again', prompts.AGAIN, conversation)
+        found = again if again and re.search(r'^##\s', again['response'], re.MULTILINE) else None
+    if not found:
+      return {}
+    cut = re.split(r'(?m)^\s*=+\s*(U\d{6})\b[^\n]*$', found['response'])
+    replies = {cut[i]: cut[i + 1] for i in range(1, len(cut) - 1, 2)}
+    taken = {}
+    for unit, folder, problems, pictures in due:
+      reply = replies.get(unit['id'], '')
+      if not re.search(r'^##\s', reply, re.MULTILINE) or unreadable(reply):
+        self.say(f'{key}：{unit["id"]} 的改动没有交回或读不进来，这一轮不改')
+        continue
+      self.take_fix(folder, f'W-{unit["id"]}-fix{round_}', reply, problems, pictures)
+      taken[unit['id']] = reply
+    return taken
+
+  def check(self, unit, folder, round_, last):
+    """(problems, pictures) of a unit before fix round `round_`: what the checks find, and the pictures captured and
+    enlarged for it."""
+    key = f'W-{unit["id"]}'
+    self.tidy(unit, folder)
+    wanted = self.requests(unit, folder, last)
+    enlarge, again = self.zooms(unit, last)
+    before = set(self.paths(folder))
+    pictures = self.capture(unit, folder, wanted) if wanted else ''
+    pictures += self.zoom(unit, folder, enlarge) if enlarge else ''
+    new = set(self.paths(folder)) - before
+    raised = self.record.setdefault('raised', {}).setdefault(unit['id'], [])
+    fresh = [
+      c for c in self.candidates(unit, folder) if c not in raised
+    ]  # one answered in 「## 不改」 is not raised again
+    raised += fresh
+    problems = self.body_problems(unit, folder, new) + fresh
+    problems += [
+      f'#{n} 已经按原始像素放大过一次，不再放大（原片分辨率是上限）：不能逐字确认的字符删掉，只写结构和大意，标「看不清（原片分辨率不够）」'
+      for n in again
+    ]
+    with LOCK:
+      self.record.setdefault('checks', {})[f'{key}-{round_}'] = {
+        'problems': problems,
+        'captures': len(wanted),
+        'zooms': len(enlarge),
+      }
+    self.save()
+    return problems, pictures
 
   def write_unit(self, unit):
     """The first draft and up to MAX_FIXES fix turns, each for what the checks find and the pictures asked for."""
-    folder = self.dir / 'units' / unit['id']
-    key = f'W-{unit["id"]}'
-    if (last := self.first(unit)) is None:
-      return
+    self.fix_run([unit])
+
+  def fix_run(self, shared):
+    """Up to MAX_FIXES fix rounds for units written in one conversation: in each round, what the checks find in all of
+    them goes in one turn, so the conversation is read once a round, not once a unit."""
+    lasts = {}
+    for unit in shared:
+      if (last := self.first(unit)) is not None:
+        lasts[unit['id']] = last
+    going = [u for u in shared if u['id'] in lasts]
     for round_ in range(1, MAX_FIXES + 1):
-      name = f'{key}-fix{round_}'
-      if name in self.record['turns']:
-        last = read(folder / f'fix-{round_}.md') or last
+      due, kept = [], []
+      for unit in going:
+        folder = self.dir / 'units' / unit['id']
+        name = f'W-{unit["id"]}-fix{round_}'
+        if name in self.record['turns'] or name in self.record.get('fixes', {}):  # done before the run stopped
+          lasts[unit['id']] = read(folder / f'fix-{round_}.md') or lasts[unit['id']]
+          kept.append(unit)
+          continue
+        problems, pictures = self.check(unit, folder, round_, lasts[unit['id']])
+        if problems or pictures:
+          due.append((unit, folder, problems, pictures))
+      if due:
+        taken = self.fix_many(due, round_)
+        lasts |= taken
+        kept += [unit for unit, *_ in due if unit['id'] in taken]
+      going = [u for u in going if u in kept]
+      if not going:
+        break
+    for unit in shared:
+      folder = self.dir / 'units' / unit['id']
+      if unit['id'] not in lasts:
         continue
       self.tidy(unit, folder)
-      wanted = self.requests(unit, folder, last)
-      enlarge, again = self.zooms(unit, last)
-      before = len(self.paths(folder))
-      pictures = self.capture(unit, folder, wanted) if wanted else ''
-      pictures += self.zoom(unit, folder, enlarge) if enlarge else ''
-      new = set(range(before + 1, before + len(wanted) + 1))
-      raised = self.record.setdefault('raised', {}).setdefault(unit['id'], [])
-      fresh = [
-        c for c in self.candidates(unit, folder) if c not in raised
-      ]  # one answered in 「## 不改」 is not raised again
-      raised += fresh
-      problems = self.body_problems(unit, folder, new) + fresh
-      problems += [
-        f'#{n} 已经按原始像素放大过一次，不再放大（原片分辨率是上限）：不能逐字确认的字符删掉，只写结构和大意，标「看不清（原片分辨率不够）」'
-        for n in again
-      ]
-      with LOCK:
-        self.record.setdefault('checks', {})[f'{key}-{round_}'] = {
-          'problems': problems,
-          'captures': len(wanted),
-          'zooms': len(enlarge),
-        }
-      self.save()
-      if not problems and not pictures:
-        break
-      if not (found := self.fix(unit, folder, name, problems, pictures)):
-        break
-      last = found['response']
-    self.tidy(unit, folder)
-    if left := self.body_problems(unit, folder) + self.candidates(unit, folder):
-      self.say(f'{unit["id"]} 剩下 {len(left)} 处：' + '；'.join(left)[:400])
+      if left := self.body_problems(unit, folder) + self.candidates(unit, folder):
+        self.say(f'{unit["id"]} 剩下 {len(left)} 处：' + '；'.join(left)[:400])
 
   def write_run(self, run):
     """A run of units written again after the table changed (or waiting for it): first drafts, then fixes."""
     self.first_run(run)
-    for unit in run:
-      self.write_unit(unit)
+    for shared in self.by_conversation(run):
+      self.fix_run(shared)
 
   def mark(self, unit):
     """Cleans what the model copied from the prompt into the draft, and marks the formulas read off pictures and not
@@ -1012,6 +1114,78 @@ class Run:
     if cleaned != text:
       write(folder / 'body.md', cleaned)
 
+  # ---- one conversation ----------------------------------------------------------------------------------------------
+
+  def go_one(self, overwrite=False):
+    """The whole summary in one conversation, for short videos: it sees the whole transcript and every picture and
+    writes the unit table, each unit and the parts about the whole in one reply. The program checks it as it checks
+    the staged run; the fixes of all units go back to that conversation together, a round at a time."""
+    lines = self.raw_lines()
+    every = self.dir / 'all'
+    self.prepare({'id': '全片', 'start': 0, 'end': self.length}, lines, every)
+    if read(self.dir / 'one.md') is None:
+      prompt = prompts.ONE.format(
+        start=clock(0),
+        end=clock(self.length),
+        gap=GAP_S,
+        sheets='、'.join((read(every / 'sheets.txt') or '').split()) or '（没有）',
+        rules=rules('ONE'),
+        frames='\n'.join(self.listing(every)) or '（没有画面）',
+        transcript='\n'.join(lines),
+      )
+      if not (found := self.turn('ONE', prompt)):
+        raise StagedError('那个对话没有交出总结；再运行同一条命令接着写')
+      with LOCK:
+        self.record['conversation'] = found['conversation']
+      self.save()
+      write(self.dir / 'one.md', found['response'])
+    if self.units() is None:
+      self.split_one(read(self.dir / 'one.md'), every)
+    units = self.units()
+    if problems := unit_problems(units, self.length):
+      raise StagedError('单元表不对：' + '；'.join(problems))
+    writing = [u for u in units if not u['skip']]
+    self.say(f'{len(units)} 个单元，要写 {len(writing)} 个')
+    self.fix_run(writing)
+    return self.finish(units, writing, overwrite)
+
+  def listing(self, folder):
+    """A picture list as the writer is given it: number, time, kind and the labelled single picture."""
+    found = []
+    for line in (read(folder / 'frames.md') or '').splitlines():
+      if match := re.match(r'- #(\d+) (`[^`]+`) (\S+) (\S+)', line):
+        single = folder / 'labelled' / f'{int(match[1]):03d}.jpg'
+        found.append(f'- #{match[1]} {match[2]} {match[3]} 单张图：{posix(single)}')
+    return found
+
+  def split_one(self, text, every):
+    """The one reply cut into the files of a staged run: the unit table, each unit's draft with its share of the
+    picture list (numbers kept), the parts about the whole. A unit the reply left out gets an empty draft, which the
+    checks send back."""
+    parts, name = {}, None
+    for line in text.splitlines():
+      if marker := re.match(r'^\s*=+\s*(单元表|全局|U\d{6})\b[^\n]*?=+\s*$', line):
+        name = marker[1]
+        parts[name] = []
+      elif name:
+        parts[name].append(line)
+    parts = {k: '\n'.join(v).strip() + '\n' for k, v in parts.items()}
+    write(self.dir / 'regular.md', '## 改正\n无\n\n## 锚点\n无\n\n## 无内容\n无\n')
+    write(self.dir / 'global.md', parts.get('全局', ''))
+    write(self.dir / 'units.md', '## 单元\n' + (section(parts.get('单元表', ''), '单元') or '') + '\n')
+    pictures = (read(every / 'frames.md') or '').splitlines()
+    for unit in self.units() or []:
+      if unit['skip']:
+        continue
+      folder = self.dir / 'units' / unit['id']
+      own = [
+        line
+        for line in pictures
+        if (match := re.match(rf'- #\d+ `{CLOCK}`', line)) and unit['start'] <= seconds(match[1]) < unit['end']
+      ]
+      write(folder / 'frames.md', '\n'.join(own or ['（这个单元没有画面）']) + '\n')
+      write(folder / 'body.md', parts.get(unit['id'], ''))
+
   # ---- the loop ------------------------------------------------------------------------------------------------------
 
   def go(self, parallel=0, overwrite=False):
@@ -1019,6 +1193,8 @@ class Run:
     if not self.raw_lines():
       raise StagedError('这个视频没有字幕，写不了总结')
     self.take_samples()
+    if self.record['mode'] == 'one':
+      return self.go_one(overwrite)
     if self.regular() is None or self.units() is None:
       self.m1()
     if self.regular() is None or self.units() is None:
@@ -1046,10 +1222,13 @@ class Run:
       }
       if 'M2-bounds' in self.record['turns']:
         waiting = set()
-      going = [pool.submit(self.write_unit, u) for u in writing if u['id'] not in waiting]
+      # units written in one conversation are fixed together, so they wait together
+      shared = self.by_conversation(writing)
+      held = {u['id'] for run in shared if any(u['id'] in waiting for u in run) for u in run}
+      going = [pool.submit(self.fix_run, run) for run in shared if not any(u['id'] in held for u in run)]
       units = self.bounds(units, notes)
       writing = [u for u in units if not u['skip']]
-      for unit in (fresh := [u for u in writing if u['id'] in waiting or u['id'] not in order]):
+      for unit in (fresh := [u for u in writing if u['id'] in held or u['id'] not in order]):
         self.prepare(unit, lines)
       going += [pool.submit(self.write_run, run) for run in groups(fresh)]
       for future in going:
@@ -1067,6 +1246,10 @@ class Run:
           repeated.items(),
         )
       )
+    return self.finish(units, writing, overwrite)
+
+  def finish(self, units, writing, overwrite):
+    """The parts about the whole, then the data and the summary saved as a version."""
     missing = [u['id'] for u in writing if not (self.dir / 'units' / u['id'] / 'body.md').is_file()]
     if missing:
       raise StagedError(f'{len(missing)} 个单元没有写成（{"、".join(missing)}）；再运行同一条命令接着写')
@@ -1088,7 +1271,7 @@ class Run:
       self.workspace,
       text,
       overwrite=overwrite,
-      source=f'{self.channel.NAME} 分阶段',
+      source=f'{self.channel.NAME} {"一个对话" if self.record["mode"] == "one" else "分阶段"}',
       note=f'{model}；{usage_text(total)}',
       template=templates.STANDARD,
       usage=total,
@@ -1100,7 +1283,9 @@ class Run:
     return target
 
 
-def summarize(video, workspace, *, model=None, fix_model=None, restart=False, overwrite=False, status=print):
-  """`summarize --staged`: goes on with the video's unfinished staged run, or starts one; returns the path written."""
+def summarize(video, workspace, *, model=None, fix_model=None, restart=False, one=False, overwrite=False, status=print):
+  """`summarize --staged`: goes on with the video's unfinished staged run, or starts one; returns the path written.
+  `one`: the whole summary in one conversation (Run.go_one)."""
   staged_agy.prepare(evidence.processed(video, workspace)[2])
-  return Run(video, workspace, model=model, fix_model=fix_model, restart=restart, status=status).go(overwrite=overwrite)
+  run = Run(video, workspace, model=model, fix_model=fix_model, restart=restart, one=one, status=status)
+  return run.go(overwrite=overwrite)
