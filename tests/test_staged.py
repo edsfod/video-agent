@@ -589,6 +589,18 @@ def test_one_conversation_writes_the_whole_summary_and_is_checked_like_the_stage
   assert staged.Run(video, workspace, one=True, status=lambda message: None, channel=channel).dir == run.dir
 
 
+def test_the_length_suggests_a_way_and_the_command_only_says_so(processed, monkeypatch):
+  assert [staged.suggested(s * 60) for s in (10, 15, 20, 30, 100)] == ['one', 'one', None, 'staged', 'staged']
+  video, workspace = processed
+  monkeypatch.setattr(staged.Run, 'go', lambda self, overwrite=False: self.record['mode'])
+  said = []
+  assert staged.summarize(video, workspace, status=said.append) == 'staged'  # a short video, still written in stages
+  assert any('可以加 --one-conversation' in line for line in said)
+  said.clear()
+  assert staged.summarize(video, workspace, one=True, restart=True, status=said.append) == 'one'
+  assert not any('建议分阶段' in line for line in said)
+
+
 def test_what_the_model_copies_from_the_prompt_is_taken_out_of_the_body():
   text = '## 正文\n\n- **S1** 甲\n  - 子行：乙\n  - 画面读出（上半、左下）：丙\n\n## 画面\n\n- #1 用在 S1：图。读出（上半）：丁\n'
   assert (

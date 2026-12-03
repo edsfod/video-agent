@@ -26,6 +26,8 @@ CHANGED = 0.03  # share of gray pixels that differ by more than 16 above which a
 MARGIN_S = 60  # transcript shown around a unit, and how far outside it a proposition's time may be
 GAP_S = 30  # a stretch of transcript this long with no proposition time near it is reported
 MAX_FIXES = 2
+SHORT_S = 15 * 60  # up to this long a video is short: one conversation is suggested for it
+LONG_S = 30 * 60  # from this long it is long: the staged run is suggested
 GROUP_S = 300  # neighbouring units are written in one conversation while together they last no longer than this
 DUPLICATE = 0.5  # share of shared 4-character pieces above which two propositions of different units count as one
 SCALE = 2  # single pictures are given at this many times their size: the screen region of a lecture can be 726×410
@@ -173,6 +175,12 @@ def groups(units):
     else:
       found.append([unit])
   return found
+
+
+def suggested(length):
+  """The way suggested for a video this long: 'one' (one conversation), 'staged', or None in between, where either
+  does. Only a suggestion: the user chooses."""
+  return 'one' if length <= SHORT_S else 'staged' if length >= LONG_S else None
 
 
 def unit_problems(units, length):
@@ -1288,4 +1296,9 @@ def summarize(video, workspace, *, model=None, fix_model=None, restart=False, on
   `one`: the whole summary in one conversation (Run.go_one)."""
   staged_agy.prepare(evidence.processed(video, workspace)[2])
   run = Run(video, workspace, model=model, fix_model=fix_model, restart=restart, one=one, status=status)
+  minutes = round(run.length / 60)
+  if not one and suggested(run.length) == 'one':
+    status(f'这个视频 {minutes} 分钟，算短：可以加 --one-conversation 一个对话写完，用量约为分阶段的四分之一')
+  elif one and suggested(run.length) == 'staged':
+    status(f'这个视频 {minutes} 分钟，算长：一个对话写完时细节容易压成一句，长视频建议分阶段')
   return run.go(overwrite=overwrite)

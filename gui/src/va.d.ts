@@ -38,6 +38,8 @@ export interface Settings {
   hiddenAccounts?: string[];
   routeModels?: Record<string, string>;
   routeEfforts?: Record<string, string>;
+  /** How the staged route writes: '' as the video's length suggests, 'staged' in stages, 'one' in one conversation. */
+  stagedWay?: '' | 'staged' | 'one';
   lastUpdateCheck?: unknown;
   lastVersion?: string;
   skillCopies?: string[];

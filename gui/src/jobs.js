@@ -106,6 +106,7 @@ function cliArgs(task) {
       const args = ['summarize', task.video, ...out];
       if (task.model) args.push('--model', task.model);
       if (task.route === 'staged') args.push('--staged');
+      if (task.oneConversation) args.push('--one-conversation');
       if (task.fixModel) args.push('--fix-model', task.fixModel);
       if (task.effort) args.push('--effort', task.effort);
       if (task.template) args.push('--template', task.template);
