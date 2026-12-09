@@ -21,6 +21,8 @@ npm run screenshots -- <工作区> <视频>   # 重新生成 README 的截图
   - `gui/test/agents.test.js` 只在设了 `VA_E2E_AGENTS` 时调用真的 Agent。
 - 测试等状态，不等时间。
 - 界面改动除跑测试外，也在本地打开开发窗口实查（用户定）。
+- 给用户看界面：直接在用户屏幕上启动开发窗口，打开到要看的那一页，用单独的 `--user-data` 和测试用的工作区，不碰用户的设置和数据；或者在用户说发布以后装 beta 版，用户从桌面快捷方式打开。不让用户自己去找、启动程序（用户定）。
+- 沙箱里的进程读不了 `gui/node_modules/electron/dist`（启动报 `install_dir_access`）时，把 `dist` 复制到临时目录，用复制出的 `electron.exe` 启动，不改原目录的权限。
 
 ## 在哪里跑
 

@@ -114,6 +114,12 @@ function fakeDeepSeekApi() {
 // bundled CLI and FFmpeg, the plugin and skill files under resources, the licence and privacy files, the terminal's
 // native module, the tray icon and cookie encryption. The rest, declared with devTest, run on the unpackaged app alone
 // so the whole suite does not run twice.
+// The list of videos and collections is on the library page; a test that works on it goes back there first.
+async function library() {
+  if (await page.isVisible('#go-library')) await page.click('#go-library');
+  await page.waitForSelector('.app[data-screen=library]');
+}
+
 const devTest = (name, fn) => test(name, { skip: !!process.env.VA_E2E_EXE && 'runs on the unpackaged app' }, fn);
 
 let app;
@@ -299,7 +305,7 @@ test.after(async () => {
 
 test('process the video from the window', async () => {
   await page.click('#run-process');
-  await page.waitForSelector('#video-list .video-item .badge:text("已处理")', { timeout: 60_000 });
+  await page.waitForSelector('#video-list .video-item .badge:text("已处理")', { state: 'attached', timeout: 60_000 });
   const facts = await page.textContent('#facts');
   assert.match(facts, /2 段 · 同名字幕文件/); // the file name, long for downloads, only as the card's tooltip
   assert.equal(await page.getAttribute('#facts .fact:nth-child(2)', 'title'), 'sample clip [e2e].srt');
@@ -313,7 +319,7 @@ devTest('the same processing is queued once, and the queue empties when it ends'
   await page.waitForFunction(() => document.querySelector('#task-note').textContent.includes('已经在队列里'));
   assert.equal(await page.locator('.task-item', { hasText: '处理：' }).count(), 2); // the first run and this one
   await page.waitForFunction(() => document.querySelector('#open-tasks').textContent === '任务', null, { timeout: 60_000 });
-  await page.waitForSelector('#video-list .video-item .badge:text("已处理")');
+  await page.waitForSelector('#video-list .video-item .badge:text("已处理")', { state: 'attached' });
 });
 
 devTest('transcript tab lists the lines', async () => {
@@ -379,7 +385,7 @@ test('summary through the model API, with one frame tool round', async () => {
   assert.equal(model.requests.length, 2);
   assert.equal(model.requests[0].tools[0].function.name, 'frame');
   assert.equal(model.requests[1].messages.at(-1).content[1].type, 'image_url');
-  await page.waitForSelector('#video-list .video-item .badge:text("已总结")');
+  await page.waitForSelector('#video-list .video-item .badge:text("已总结")', { state: 'attached' });
   // 要点: the picture of P1 as a chip under its point, without the ' · ' it was joined with or an underline; a point
   // whose items have no picture gets no row of chips.
   const points = await page.$$eval('#summary h2:text-is("要点") + ul > li', (items) => items.map((item) => ({
@@ -585,6 +591,7 @@ devTest('a folder for a chat AI holds the prompt and pictures within the file li
 });
 
 devTest('a collection lists its videos and copies the material for its overview', async () => {
+  await library();
   await page.click('#new-collection');
   await page.fill('#collection-dialog-name', '测试合集');
   await page.click('#collection-dialog button[value=save]');
@@ -616,13 +623,13 @@ devTest('a collection lists its videos and copies the material for its overview'
   await refuse(false);
   await page.click('#collection-unfollow');
   await page.waitForSelector('#collection-follow-form:not([hidden])');
-  // A video in a collection is not under 视频 and not spread out in the sidebar: it opens from the collection's page,
+  // A video in a collection is not under 视频 and not spread out on the library page: it opens from the collection's page,
   // which its page leads back to; taking it out brings it back under 视频.
   assert.equal(await page.$$eval('#video-list .video-item', (all) => all.length), 0);
   assert.equal(await page.$$eval('#collection-list .video-item', (all) => all.length), 1);
   await page.click('#collection-members .member .name');
   await page.waitForSelector('#video:not([hidden])');
-  assert.equal(await page.isVisible('#collection-list .collection-item.active'), true, 'its collection is marked');
+  assert.equal(await page.locator('#collection-list .collection-item.active').count(), 1, 'its collection is marked');
   assert.match(await page.textContent('#video-collection'), /测试合集 · 第 1 集/);
   // A list that cannot be read keeps what was shown and is read again instead of dumping episodes under 视频.
   const stored = path.join(WORKSPACE, '合集', '测试合集', 'collection.json');
@@ -636,15 +643,16 @@ devTest('a collection lists its videos and copies the material for its overview'
   await page.waitForSelector('#collection-list .collection-error', { state: 'detached', timeout: 15_000 });
   await page.click('#video-collection');
   await page.click('#collection-members .member button:text("移出")');
+  await library();
   await page.waitForSelector('#video-list .video-item');
   await page.click('#video-list .video-item');
   await page.waitForSelector('#video:not([hidden])');
-  // Clicking the open video or collection again goes back to the start page.
-  await page.click('#video-list .video-item.active');
+  // ← 视频库 goes back to the library page, from a video's page and from a collection's.
+  await page.click('#go-library');
   await page.waitForSelector('#empty:not([hidden])');
   await page.click('#collection-list .collection-item');
   await page.waitForSelector('#collection:not([hidden])');
-  await page.click('#collection-list .collection-item.active');
+  await page.click('#go-library');
   await page.waitForSelector('#empty:not([hidden])');
   await page.click('#video-list .video-item');
   await page.waitForSelector('#video:not([hidden])');
@@ -778,6 +786,7 @@ devTest('settings close at once without changes and ask first with them', async 
 });
 
 devTest('logs record every job and never the API key', async () => {
+  await page.click('#open-settings');
   await page.click('#open-logs');
   await page.waitForSelector('#logs[open] .log-entry');
   const titles = await page.locator('.log-entry').allTextContents();
@@ -786,6 +795,7 @@ devTest('logs record every job and never the API key', async () => {
   await page.locator('.log-entry', { hasText: '处理：' }).first().click(); // newest of the two processing runs
   await page.waitForFunction(() => document.querySelector('#log-view').textContent.includes('evidence saved'));
   await page.click('#close-logs');
+  await page.click('#close-settings');
 
   const dir = path.join(ROOT, 'gui-data', 'logs');
   const files = [path.join(dir, 'main.log'), ...fs.readdirSync(path.join(dir, 'jobs')).map((name) => path.join(dir, 'jobs', name))];
@@ -968,6 +978,7 @@ devTest('accounts are listed in an order of one\'s own, can be hidden, and take 
   await page.waitForSelector('#accounts .account[data-account=youtube] .account-state:text("没有登录")');
   await page.click('#close-settings');
   // The hint under the link names what a link from such a site needs.
+  await library();
   await page.fill('#download-url', 'https://www.douyin.com/video/7300000000000000000');
   await page.waitForSelector('#download-hint:not([hidden]) #download-login:text("打开")');
   await page.fill('#download-url', 'https://www.youtube.com/watch?v=abc');
@@ -1027,12 +1038,13 @@ devTest('added local videos are processed at once, and those without subtitles a
     globalThis.vaRestoreDialogs = () => Object.assign(dialog, { showOpenDialog: open });
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: chosen });
   }, [withSubs, bare]);
+  await library();
   await page.click('#add-videos');
   await page.waitForSelector('#nosubs-dialog[open]');
   await app.evaluate(() => globalThis.vaRestoreDialogs());
   assert.equal(await page.textContent('#nosubs-list'), 'bare.mp4');
   await page.click('#nosubs-dialog button[value=later]');
-  await page.waitForSelector('#video-list .video-item:has-text("with subs") .badge:text("已处理")', { timeout: 60_000 });
+  await page.waitForSelector('#video-list .video-item:has-text("with subs") .badge:text("已处理")', { state: 'attached', timeout: 60_000 });
   assert.match(await page.textContent('#video-list .video-item:has-text("bare")'), /未处理/);
 });
 
@@ -1047,12 +1059,14 @@ devTest('chosen videos are deleted together: a downloaded one with its file, a l
     globalThis.vaRestoreDialogs = () => Object.assign(dialog, { showOpenDialog: open });
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: chosen });
   }, [got]);
+  await library();
   await page.click('#add-videos');
-  await page.waitForSelector('#video-list .video-item:has-text("got [BV1]") .badge:text("已处理")', { timeout: 60_000 });
+  await page.waitForSelector('#video-list .video-item:has-text("got [BV1]") .badge:text("已处理")', { state: 'attached', timeout: 60_000 });
   await app.evaluate(() => globalThis.vaRestoreDialogs());
   const local = path.join(ROOT, 'local', 'with subs.mp4');
   const folders = () => fs.readdirSync(WORKSPACE).filter((name) => /^(got|with-subs)/.test(name));
   assert.equal(folders().length, 2);
+  await library();
   await page.click('#choose-videos');
   await page.click('#video-list .video-item:has-text("got [BV1]")');
   await page.click('#video-list .video-item:has-text("with subs")');
@@ -1082,6 +1096,7 @@ devTest('ticked tasks stop together, and 全部停止 stops the rest', async () 
   await page.evaluate((all) => Promise.all(all.map((video, i) => window.va.addTask({
     kind: 'summary', route: 'custom', agent: 'custom', title: `等待${'甲乙丙'[i]}`, video, folder: video,
   }))), videos);
+  await library();
   if (await page.isHidden('#log')) await page.click('#open-tasks');
   const item = (name) => `#task-list .task-item:has-text("等待${name}")`;
   const states = () => page.evaluate(async () => {

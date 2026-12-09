@@ -1,10 +1,10 @@
-// Collections: the sidebar list and a collection's page (docs/collections-design.md).
+// Collections: the list on the library page and a collection's page (docs/collections-design.md).
 
 import { askSkip, renderSource } from './lists.js';
 import { $, $$, baseName, CLI_JSON_VERSION, current, element, joinPath, markdown, state } from './state.js';
 import { routeMissing } from './summary.js';
 import { sameVideo, videoTask } from './task-panel.js';
-import { addVideos, isVideo, renderList, select, showHome } from './video-list.js';
+import { addVideos, cover, isVideo, renderList, select, showHome } from './video-list.js';
 import { renderVideo } from './video-view.js';
 
 // A collection is an ordered set of related videos with an overview and a study guide
@@ -62,7 +62,7 @@ async function readCollections() {
 }
 
 // Each collection, and under it its videos when it is open: on its page, playing one of its videos, or opened with ▸.
-// The sidebar lists collections only; their videos are opened from the collection's page, where there is room. A
+// The library lists collections only; their videos are opened from the collection's page, where there is room. A
 // collection holding the video shown is marked as well.
 export function renderCollectionList() {
   const failed = state.collectionsError
@@ -75,9 +75,20 @@ export function renderCollectionList() {
       const holdsCurrent = state.view === 'video' && item.videos.some((member) => isVideo(member.video, current()));
       const active = (state.view === 'collection' && item.name === state.collection) || holdsCurrent;
       const busy = item.videos.filter((member) => videoTask({ path: member.video })).length; // queued or running
+      // A collection's card: the pictures of its first episodes fanned out, so it reads as a pile of videos.
+      const known = item.videos.map((member) => state.videos.find((video) => isVideo(member.video, video))).filter((video) => !!video?.info);
+      const covers = known.slice(0, 3).map((video) => cover(video));
+      const summarized = item.videos.filter((member) => member.summary).length;
       const row = element('div', { className: 'video-item collection-item' + (active ? ' active' : '') }, [
-        element('span', { className: 'name', textContent: item.name, title: item.folder }),
-        element('span', { className: 'badge', textContent: `${item.videos.length} 集` + (busy ? ` · ${busy} 个任务` : '') }),
+        element('span', { className: 'cover pile' }, covers.length ? covers : [element('span', { className: 'cover empty-cover' }, [element('span', { textContent: '合集' })])]),
+        element('span', { className: 'card-body' }, [
+          element('span', { className: 'name', textContent: item.name, title: `${item.name}\n${item.folder}` }),
+          element('span', { className: 'card-meta' }, [
+            element('span', { className: 'badge', textContent: `${item.videos.length} 集` + (busy ? ` · ${busy} 个任务` : '') }),
+            ...(summarized ? [element('span', { className: 'fact-word', textContent: `已总结 ${summarized}` })] : []),
+          ]),
+          element('span', { className: 'origin', textContent: '合集 · 点开看各集' }),
+        ]),
       ]);
       // Its own page open: back to the start page; one of its videos open: to its page.
       row.onclick = () => (state.view === 'collection' && item.name === state.collection ? showHome() : openCollection(item.name));

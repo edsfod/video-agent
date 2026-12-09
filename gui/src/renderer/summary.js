@@ -39,7 +39,7 @@ const routeNote = (route) =>
 function otherRouteLabels() {
   const others = state.env.others.length ? state.env.others : [{ key: 'other', name: '其他 Agent' }];
   return others.map(({ key, name }) =>
-    element('label', { className: 'route-agent' }, [element('input', { type: 'radio', name: 'route', value: key }), ` ${name}`]),
+    element('label', { className: 'route route-agent' }, [element('input', { type: 'radio', name: 'route', value: key }), ` ${name}`]),
   );
 }
 
@@ -154,7 +154,7 @@ $('route-effort').onchange = () =>
 
 function renderRoutes() {
   for (const label of $$('#routes .route-agent')) label.remove();
-  $('routes').querySelector('input[value=api]').parentElement.before(...otherRouteLabels());
+  $('route-agents').append(...otherRouteLabels());
   if (state.route && !document.querySelector(`input[name=route][value="${state.route}"]`)) state.route = null;
   for (const input of $$('input[name=route]')) {
     const missing = routeMissing(input.value);
@@ -232,7 +232,7 @@ export async function renderSummary(video) {
   if (entry?.data) {
     const found = await window.va.cliJson(['outlines', entry.data, '--json']);
     if (!failed(found)) {
-      renderOutlines(article, found, (href) => openTarget(info, href));
+      renderOutlines(article, found, (href) => openTarget(info, href), { video: video.path, folder: info.folder, zoom: showImage });
       banner();
       return;
     }

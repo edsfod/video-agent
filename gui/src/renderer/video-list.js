@@ -1,7 +1,7 @@
-// The 视频 list in the sidebar: adding videos, reading each one's state, choosing one.
+// The 视频 list on the library page: adding videos, reading each one's state, choosing one.
 
 import { loadCollections, renderCollectionList } from './collections.js';
-import { $, baseName, element, failed, state } from './state.js';
+import { $, baseName, element, failed, fileUrl, joinPath, state } from './state.js';
 import { addTask, sameVideo, videoTask } from './task-panel.js';
 import { renderVideo } from './video-view.js';
 
@@ -69,10 +69,47 @@ function badge(video) {
   return element('span', { className: 'badge', textContent: '未处理' });
 }
 
+// A video's card on the library page: a picture from the video once it is processed (one of its representative frames,
+// a little way in, past a title page), its length, and what processing found.
+export function cover(video) {
+  const frames = video.info?.manifest?.representative_frames || [];
+  const frame = frames[Math.min(frames.length - 1, Math.floor(frames.length / 10) + 1)];
+  const length = video.info?.duration_s ? element('span', { className: 'cover-length', textContent: length_(video.info.duration_s) }) : '';
+  if (!frame || !video.info) return element('span', { className: 'cover empty-cover' }, [element('span', { textContent: '处理后显示画面' }), length]);
+  const file = /^[a-z]:/i.test(frame.path) ? frame.path : joinPath(video.info.folder, frame.path);
+  return element('span', { className: 'cover' }, [element('img', { src: fileUrl(file), alt: '', loading: 'lazy' }), length]);
+}
+const length_ = (/** @type {number} */ seconds) => {
+  const s = Math.round(seconds);
+  const mm = String(Math.floor(s / 60) % 60).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return s >= 3600 ? `${Math.floor(s / 3600)}:${mm}:${ss}` : `${Math.floor(s / 60)}:${ss}`;
+};
+function facts(video) {
+  const manifest = video.info?.manifest;
+  if (!manifest) return [];
+  const pages = manifest.screen_pages?.length || 0;
+  const frames = manifest.representative_frames?.length || 0;
+  const words = [pages ? `屏幕页 ${pages}` : '', frames ? `画面 ${frames}` : ''].filter(Boolean);
+  return words.map((word) => element('span', { className: 'fact-word', textContent: word }));
+}
+
+// Where the file is, which decides what deleting does: a download lives in the workspace and goes with it; a video added
+// from the user's disk stays where it is, and only what this program made from it is deleted.
+function origin(video) {
+  if (!video.info) return '';
+  const folder = video.path.replace(/[\\/][^\\/]*$/, '');
+  return element('span', {
+    className: 'origin',
+    textContent: video.info.downloaded ? '下载的 · 文件在工作区里' : `本地文件 · ${folder}`,
+    title: video.info.downloaded ? '删除时连视频文件一起删' : '删除时只删本程序做的字幕、画面和总结，视频文件留着',
+  });
+}
+
 // The window keeps a path as it was added; the CLI, and so a collection, holds it resolved (a short 8.3 name such as
 // RUNNER~1 in %TEMP% comes back long). A video matches a path by either.
 export const isVideo = (path, video) => [video?.path, video?.info?.video].some((own) => sameVideo(own, path));
-// A video in a collection is listed under the collection in the sidebar, not here.
+// A video in a collection is listed under the collection on the library page, not here.
 export const inCollection = (video) => state.collections.some((item) => item.videos.some((member) => isVideo(member.video, video)));
 
 export function renderList() {
@@ -82,7 +119,11 @@ export function renderList() {
   list.replaceChildren(
     ...shown.map((video) => {
       const active = state.view === 'video' && video.path === state.current;
-      const text = [element('span', { className: 'name', textContent: baseName(video.path), title: video.path }), badge(video)];
+      const text = [cover(video), element('span', { className: 'card-body' }, [
+        element('span', { className: 'name', textContent: baseName(video.path), title: video.path }),
+        element('span', { className: 'card-meta' }, [badge(video), ...facts(video)]),
+        origin(video),
+      ])];
       if (chosen) {
         const ticked = chosen.has(video.path);
         const box = element('input', { type: 'checkbox', checked: ticked, tabIndex: -1 });
@@ -111,6 +152,7 @@ export function renderList() {
     list.append(element('p', { className: 'muted small-text list-note', textContent: '视频都在上面的合集里。' }));
   }
   renderCollectionList();
+  search();
 }
 
 export async function refresh(video) {
@@ -135,7 +177,7 @@ export async function select(path) {
   renderVideo();
 }
 
-// The start page, with nothing open: clicking the open video or collection in the sidebar again leads here (user
+// The start page, with nothing open: the library page; ← 视频库, or clicking the open video or collection again, leads here (user
 // request, 2026-10-29: once something was open, there was no way back).
 export function showHome() {
   state.view = 'video';
@@ -145,6 +187,7 @@ export function showHome() {
 }
 
 $('add-videos').onclick = async () => addLocalVideos(await window.va.pickVideos());
+$('empty-add').onclick = () => $('add-videos').click(); // the start page's button does what the library's does
 
 // Deleting videos (one or several at once): their processing folders with transcript,
 // pictures and every summary, their place in collections, and the file itself only when this program downloaded it
@@ -187,3 +230,33 @@ $('choose-videos').onclick = () => {
   renderList();
 };
 $('delete-chosen').onclick = () => state.chosen?.size && deleteVideos([...state.chosen]);
+
+// Two screens: the library (the search, adding, collections and videos) and the tool page of what was opened from it.
+// The start page shows exactly when nothing is open, so it says which screen is up; ← 视频库 goes back.
+new MutationObserver(() => {
+  const library = !$('empty').hidden;
+  /** @type {HTMLElement} */ (document.querySelector('.app')).dataset.screen = library ? 'library' : 'tool';
+  $('go-library').hidden = library;
+}).observe($('empty'), { attributes: true, attributeFilter: ['hidden'] });
+$('go-library').onclick = () => showHome();
+
+// The search on the library: collections and videos whose name has every word typed.
+function search() {
+  const words = $('library-search').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  for (const item of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('#collection-list .video-item, #video-list .video-item'))) {
+    const name = (item.querySelector('.name')?.textContent || '').toLowerCase();
+    item.hidden = !words.every((word) => name.includes(word));
+    if (!item.hidden) shown++;
+  }
+  $('library-none').hidden = !words.length || shown > 0;
+}
+$('library-search').oninput = search;
+
+// 全部 / 合集 / 视频 above the cards: which of the two kinds the grid shows.
+for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('.library-filter button'))) {
+  button.onclick = () => {
+    for (const other of document.querySelectorAll('.library-filter button')) other.setAttribute('aria-pressed', String(other === button));
+    /** @type {HTMLElement} */ (document.querySelector('.library')).dataset.filter = button.dataset.filter || 'all';
+  };
+}

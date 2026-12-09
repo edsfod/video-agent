@@ -3,7 +3,7 @@
 import { COMPRESSION, openCollection, renderCollection } from './collections.js';
 import { $, $$, baseName, clock, current, element, failed, fileUrl, joinPath, pageVideo, state } from './state.js';
 import { renderSummary } from './summary.js';
-import { addTask } from './task-panel.js';
+import { addTask, renderVideoTask } from './task-panel.js';
 import { renderTerminal } from './terminal.js';
 import { deleteVideos, inCollection, isVideo, refresh } from './video-list.js';
 
@@ -19,6 +19,7 @@ export function renderVideo() {
   $('video').hidden = !video;
   $('empty-pick').hidden = !(state.videos.length || state.collections.length);
   if (!video) return;
+  renderVideoTask();
   $('video-name').textContent = baseName(video.path);
   $('video-path').textContent = video.path;
   $('reveal-folder').disabled = !video.info?.processed;

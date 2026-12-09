@@ -129,7 +129,19 @@ export function videoTask(video) {
   return tasks.find((task) => task.status === 'running') || tasks[0];
 }
 
+// On a video's page, only that video's task: what it is doing, and a click shows its output. The list of every task is
+// on the library page.
+export function renderVideoTask() {
+  const video = state.view === 'video' && state.current ? { path: state.current } : null;
+  const task = video && videoTask(video);
+  $('video-task').hidden = !task;
+  if (!task) return;
+  $('video-task').textContent = `${task.title} · ${STATUS[task.status]} · 看输出`;
+  $('video-task').onclick = () => showTask(task.id);
+}
+
 export function renderTasks() {
+  renderVideoTask();
   const tasks = state.tasks;
   const active = tasks.filter((task) => ACTIVE.has(task.status)).length;
   $('open-tasks').textContent = active ? `任务（${active}）` : '任务';

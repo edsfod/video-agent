@@ -56,3 +56,4 @@ window.__screenshot = async ({ select: index, tab }) => {
 };
 
 const ready = init();
+

@@ -4,60 +4,93 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; img-src file: data:; font-src file: data:"
+      content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; img-src file: data:; media-src file:; font-src file: data:"
     />
     <title>Video Agent</title>
     <link rel="stylesheet" href="../../node_modules/@xterm/xterm/css/xterm.css" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <div class="app">
-      <aside class="sidebar">
-        <div class="brand">Video Agent</div>
-        <button id="add-videos" class="primary wide">添加本地视频…</button>
-        <form id="download-form" class="download">
-          <input id="download-url" type="text" placeholder="或粘贴视频链接下载" spellcheck="false" />
-          <button type="submit">下载</button>
-        </form>
-        <label class="check download-then"><input id="download-then-process" type="checkbox" /><span>下载或添加后自动处理</span></label>
-        <div id="download-hint" class="download-hint" hidden><span id="download-hint-text"></span><a href="#" id="download-login">登录</a></div>
-        <div class="list-title row-title"><span>合集</span><button id="new-collection" class="ghost small" type="button">新建</button></div>
-        <div id="collection-list" class="video-list collection-list"></div>
-        <div class="list-title row-title">
-          <span>视频</span>
-          <span class="row-tools">
-            <button id="choose-videos" class="ghost small" type="button">选择</button>
-            <button id="delete-chosen" class="ghost small danger" type="button" hidden>删除</button>
-          </span>
-        </div>
-        <div id="video-list" class="video-list"></div>
-        <div class="sidebar-foot">
-          <button id="open-tasks" class="ghost">任务</button>
-          <button id="open-logs" class="ghost">日志</button>
-          <button id="open-settings" class="ghost">设置</button>
+    <div class="app" data-screen="library">
+      <header class="appbar">
+        <button id="go-library" type="button" class="ghost appbar-back" hidden>← 视频库</button>
+        <span class="brand">Video Agent</span>
+        <span class="spacer"></span>
+        <button id="open-tasks" class="ghost">任务</button>
+        <button id="open-settings" class="ghost">设置</button>
+      </header>
+
+      <aside class="sidebar library">
+        <div class="library-inner">
+          <div class="library-head">
+            <div class="library-find">
+              <input id="library-search" type="search" placeholder="搜索合集和视频" spellcheck="false" />
+              <div class="library-filter" role="group" aria-label="只看">
+                <button type="button" data-filter="all" aria-pressed="true">全部</button>
+                <button type="button" data-filter="collections" aria-pressed="false">合集</button>
+                <button type="button" data-filter="videos" aria-pressed="false">视频</button>
+              </div>
+            </div>
+            <div class="library-add">
+              <div class="library-add-row">
+                <button id="add-videos" class="primary">添加本地视频…</button>
+                <form id="download-form" class="download">
+                  <input id="download-url" type="text" placeholder="或粘贴视频链接下载" spellcheck="false" />
+                  <button type="submit">下载</button>
+                </form>
+              </div>
+              <label class="check download-then"><input id="download-then-process" type="checkbox" /><span>下载或添加后自动处理</span></label>
+              <div id="download-hint" class="download-hint" hidden><span id="download-hint-text"></span><a href="#" id="download-login">登录</a></div>
+            </div>
+          </div>
+          <section id="empty" class="empty">
+            <h1>总结任何视频</h1>
+            <p id="empty-pick" class="empty-pick" hidden>点一个合集或视频，进入它的工具页。</p>
+            <div class="drop-zone">
+              <p class="drop-title">把视频文件拖到这里</p>
+              <p class="muted">也可以点下面的按钮添加本地视频，或在上面粘贴链接下载。</p>
+              <button id="empty-add" type="button" class="primary">添加本地视频…</button>
+            </div>
+            <ol class="steps">
+              <li><strong>添加</strong><span>本地文件、网页链接或整个播放列表。</span></li>
+              <li><strong>处理</strong><span>先找视频自带的字幕，没有时可以用必剪转录（会上传音频）；再截下屏幕页和画面。</span></li>
+              <li><strong>总结</strong><span>选一种写法生成总结，从提纲点开单元，图和视频片段就在旁边。</span></li>
+            </ol>
+          </section>
+          <div class="library-bar">
+            <span class="library-bar-title">合集和视频</span>
+            <span class="row-tools">
+              <button id="new-collection" class="ghost small" type="button">新建合集</button>
+              <button id="choose-videos" class="ghost small" type="button">选择</button>
+              <button id="delete-chosen" class="ghost small danger" type="button" hidden>删除</button>
+            </span>
+          </div>
+          <div class="library-grid">
+            <div id="collection-list" class="video-list collection-list"></div>
+            <div id="video-list" class="video-list"></div>
+          </div>
+          <p id="library-none" class="muted small-text list-note" hidden>没有名字里带这些字的合集或视频。</p>
         </div>
       </aside>
 
       <main>
-        <section id="empty" class="empty">
-          <h1>总结任何视频</h1>
-          <p id="empty-pick" hidden>从左边选一个合集或视频。</p>
-          <p>添加本地视频，或粘贴链接下载，也可以把视频文件拖进窗口。</p>
-          <p class="muted">处理时先找视频自带的字幕；没有字幕时，可以选择用必剪转录（会上传音频）。</p>
-        </section>
-
         <section id="video" class="video" hidden>
           <header class="video-head">
             <div class="video-title">
               <button id="video-collection" type="button" class="ghost crumb" hidden></button>
               <h1 id="video-name"></h1>
               <div id="video-path" class="muted path"></div>
+              <button id="video-task" type="button" class="video-task" hidden></button>
             </div>
             <div class="actions">
-              <button id="reveal-video" class="ghost">打开所在文件夹</button>
-              <button id="reveal-folder" class="ghost">打开处理结果</button>
-              <button id="join-collection" class="ghost">加入合集…</button>
-              <button id="remove-video" class="ghost">移出列表</button>
+              <span class="action-group">
+                <button id="reveal-video" class="ghost">打开所在文件夹</button>
+                <button id="reveal-folder" class="ghost">打开处理结果</button>
+              </span>
+              <span class="action-group">
+                <button id="join-collection" class="ghost">加入合集…</button>
+                <button id="remove-video" class="ghost">移出列表</button>
+              </span>
               <button id="delete-video" class="ghost danger">删除…</button>
             </div>
           </header>
@@ -149,41 +182,61 @@
           </div>
 
           <div class="panel" data-panel="summary" hidden>
-            <div class="card">
-              <div class="routes" id="routes">
-                <label><input type="radio" name="route" value="copy" /> 复制材料</label>
-                <label><input type="radio" name="route" value="deepseek" /> DeepSeek 网页</label>
-                <label><input type="radio" name="route" value="claude" /> Claude Code</label>
-                <label><input type="radio" name="route" value="codex" /> Codex</label>
-                <label><input type="radio" name="route" value="staged" /> 分阶段（agy）</label>
-                <label><input type="radio" name="route" value="api" /> 模型 API</label>
+            <div class="card summary-setup">
+              <div class="setup-routes">
+                <h3 class="setup-title">写法</h3>
+                <div class="routes" id="routes">
+                  <div class="route-group">
+                    <span class="route-group-name">网页 AI</span>
+                    <div class="route-options">
+                      <label class="route"><input type="radio" name="route" value="copy" /> 复制材料</label>
+                      <label class="route"><input type="radio" name="route" value="deepseek" /> DeepSeek 网页</label>
+                    </div>
+                  </div>
+                  <div class="route-group">
+                    <span class="route-group-name">本机 Agent</span>
+                    <div class="route-options" id="route-agents">
+                      <label class="route"><input type="radio" name="route" value="claude" /> Claude Code</label>
+                      <label class="route"><input type="radio" name="route" value="codex" /> Codex</label>
+                    </div>
+                  </div>
+                  <div class="route-group">
+                    <span class="route-group-name">本程序调模型</span>
+                    <div class="route-options">
+                      <label class="route"><input type="radio" name="route" value="staged" /> 分阶段（agy）</label>
+                      <label class="route"><input type="radio" name="route" value="api" /> 模型 API</label>
+                    </div>
+                  </div>
+                </div>
+                <p id="route-note" class="route-note"></p>
+                <p id="summary-pictures" class="muted small-text" hidden></p>
               </div>
-              <p id="route-note" class="muted"></p>
-              <p id="summary-pictures" class="muted small-text" hidden></p>
-              <div class="route-model" title="合集页的合集总结和学习提纲也用这里选的模板">
-                <label>模板<select id="route-template"></select></label>
-                <span id="route-template-note" class="muted small-text"></span>
+              <div class="setup-options">
+                <div class="route-model" title="合集页的合集总结和学习提纲也用这里选的模板">
+                  <label>模板<select id="route-template"></select></label>
+                  <span id="route-template-note" class="muted small-text"></span>
+                </div>
+                <div id="route-model-label" class="route-model" hidden title="合集页用同一种方式时也用这里选的">
+                  <label>模型<select id="route-model"></select></label>
+                  <input id="route-model-custom" type="text" spellcheck="false" placeholder="模型名" hidden />
+                  <label id="route-effort-label">思考强度<select id="route-effort"></select></label>
+                  <label id="route-fix-model-label" hidden title="修改轮只处理程序查出的问题">修改轮<select id="route-fix-model"></select></label>
+                  <input id="route-fix-model-custom" type="text" spellcheck="false" placeholder="修改轮的模型名" hidden />
+                  <label id="route-way-label" hidden title="一个对话写完：分单元、写单元、写全局在一个对话里做完，用量约为分单元写的四分之一，细处少一些；按时长时，20 分钟以内建议一个对话写完，更长的建议分单元写">写法<select id="route-way"></select></label>
+                  <span id="route-model-note" class="muted small-text"></span>
+                </div>
+                <textarea id="summary-request" rows="2" placeholder="对总结的要求（可不填），例如：写详细一点，重点讲数据"></textarea>
+                <div class="row">
+                  <button id="run-summary" class="primary">生成总结</button>
+                  <label id="rounds-limit-label" class="limit" hidden title="复查一直在补上或改正时，到这么多轮就停">最多<input id="rounds-limit" type="number" min="1" />轮</label>
+                  <button id="export-zip" hidden>导出 zip…</button>
+                  <button id="export-folder" hidden title="提示词和图片放在一个文件夹里，图片多于上限时，屏幕页和画面拼成总图">导出文件夹…</button>
+                  <label id="export-limit-label" class="limit" hidden>最多<input id="export-limit" type="number" min="2" max="500" />个文件</label>
+                  <button id="import-summary" hidden>导入总结…</button>
+                  <button id="open-summary" class="ghost" hidden>用编辑器打开</button>
+                </div>
+                <p id="summary-state" class="muted small-text state-line"></p>
               </div>
-              <div id="route-model-label" class="route-model" hidden title="合集页用同一种方式时也用这里选的">
-                <label>模型<select id="route-model"></select></label>
-                <input id="route-model-custom" type="text" spellcheck="false" placeholder="模型名" hidden />
-                <label id="route-effort-label">思考强度<select id="route-effort"></select></label>
-                <label id="route-fix-model-label" hidden title="修改轮只处理程序查出的问题">修改轮<select id="route-fix-model"></select></label>
-                <input id="route-fix-model-custom" type="text" spellcheck="false" placeholder="修改轮的模型名" hidden />
-                <label id="route-way-label" hidden title="一个对话写完：分单元、写单元、写全局在一个对话里做完，用量约为分单元写的四分之一，细处少一些；按时长时，20 分钟以内建议一个对话写完，更长的建议分单元写">写法<select id="route-way"></select></label>
-                <span id="route-model-note" class="muted small-text"></span>
-              </div>
-              <textarea id="summary-request" rows="2" placeholder="对总结的要求（可不填），例如：写详细一点，重点讲数据"></textarea>
-              <div class="row">
-                <button id="run-summary" class="primary">生成总结</button>
-                <label id="rounds-limit-label" class="limit" hidden title="复查一直在补上或改正时，到这么多轮就停">最多<input id="rounds-limit" type="number" min="1" />轮</label>
-                <button id="export-zip" hidden>导出 zip…</button>
-                <button id="export-folder" hidden title="提示词和图片放在一个文件夹里，图片多于上限时，屏幕页和画面拼成总图">导出文件夹…</button>
-                <label id="export-limit-label" class="limit" hidden>最多<input id="export-limit" type="number" min="2" max="500" />个文件</label>
-                <button id="import-summary" hidden>导入总结…</button>
-                <button id="open-summary" class="ghost" hidden>用编辑器打开</button>
-              </div>
-              <p id="summary-state" class="muted small-text state-line"></p>
             </div>
             <div id="summary-versions" class="versions row" hidden>
               <label class="grow">版本<select id="summary-version-pick"></select></label>
@@ -282,126 +335,193 @@
           </div>
         </section>
 
-        <section id="log" class="log" hidden>
-          <header>
-            <span id="log-title"></span>
-            <span id="task-note" class="task-note"></span>
-            <span class="spacer"></span>
-            <button id="cancel-job" class="ghost small" hidden>停止</button>
-            <button id="stop-picked" class="ghost small" hidden>停止所选</button>
-            <button id="stop-all" class="ghost small">全部停止</button>
-            <button id="clear-tasks" class="ghost small">清除已结束</button>
-            <button id="close-log" class="ghost small">收起</button>
-          </header>
-          <div class="log-body">
-            <div id="task-list" class="task-list"></div>
-            <pre id="log-text"></pre>
-          </div>
-        </section>
       </main>
+      <section id="log" class="log" hidden>
+        <header>
+          <span id="log-title"></span>
+          <span id="task-note" class="task-note"></span>
+          <span class="spacer"></span>
+          <button id="cancel-job" class="ghost small" hidden>停止</button>
+          <button id="stop-picked" class="ghost small" hidden>停止所选</button>
+          <button id="stop-all" class="ghost small">全部停止</button>
+          <button id="clear-tasks" class="ghost small">清除已结束</button>
+          <button id="close-log" class="ghost small">收起</button>
+        </header>
+        <div class="log-body">
+          <div id="task-list" class="task-list"></div>
+          <pre id="log-text"></pre>
+        </div>
+      </section>
     </div>
 
     <dialog id="settings">
       <form method="dialog" class="settings">
-        <header class="dialog-head">
+        <header class="settings-head">
           <h2>设置</h2>
           <button id="close-settings" type="button" class="ghost close-x" title="关闭（Esc）" aria-label="关闭">×</button>
         </header>
-        <label>工作区（处理结果和下载的视频都放在这里）
-          <span class="row"><input id="set-workspace" type="text" readonly /><button id="pick-workspace" type="button">选择…</button></span>
-        </label>
-        <p id="workspace-lock" class="muted small-text" hidden>有任务在运行或排队，等它们结束后才能换工作区。</p>
-        <div class="limits">
-          <span class="small-text">同时运行的任务数</span>
-          <label>下载<input id="set-limit-download" type="number" min="1" max="8" /></label>
-          <label>处理<input id="set-limit-process" type="number" min="1" max="8" /></label>
-          <label>总结<input id="set-limit-summary" type="number" min="1" max="8" /></label>
-          <label>压缩<input id="set-limit-compress" type="number" min="1" max="8" /></label>
+        <div class="settings-main">
+          <nav class="settings-nav" aria-label="设置的分类">
+            <a href="#set-sec-general">常规</a>
+            <a href="#set-sec-tasks">任务</a>
+            <a href="#set-sec-media">视频处理</a>
+            <a href="#set-sec-accounts">账号</a>
+            <a href="#set-sec-summary">总结</a>
+            <a href="#set-sec-agents">Agent</a>
+            <a href="#set-sec-updates">更新</a>
+            <a href="#set-sec-about">关于</a>
+          </nav>
+          <div class="settings-body">
+            <section id="set-sec-general" class="set-section">
+              <h3>常规</h3>
+              <div class="set-row">
+                <div class="set-label"><label for="set-workspace">工作区</label><p class="set-hint">处理结果和下载的视频都放在这里。</p></div>
+                <div class="set-control">
+                  <span class="row"><input id="set-workspace" type="text" readonly class="grow" /><button id="pick-workspace" type="button">选择…</button></span>
+                  <p id="workspace-lock" class="set-hint warn" hidden>有任务在运行或排队，等它们结束后才能换工作区。</p>
+                </div>
+              </div>
+              <div class="set-row">
+                <div class="set-label"><label for="set-theme">外观</label></div>
+                <div class="set-control"><select id="set-theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
+              </div>
+              <label class="set-check"><input id="set-close-to-tray" type="checkbox" /><span>关闭窗口时收到托盘<small>任务继续在后台运行。</small></span></label>
+              <div class="set-row">
+                <div class="set-label"><label for="set-cli">Video Agent 命令</label><p class="set-hint">留空自动查找。</p></div>
+                <div class="set-control"><input id="set-cli" type="text" placeholder="例如 C:\Users\me\.local\bin\video-agent.exe" spellcheck="false" /></div>
+              </div>
+              <div id="env-info" class="set-note"></div>
+            </section>
+
+            <section id="set-sec-tasks" class="set-section">
+              <h3>任务</h3>
+              <div class="set-row">
+                <div class="set-label"><span>同时运行的任务数</span><p class="set-hint">处理和压缩都很吃 CPU：一个压缩已经用上所有核心，所以默认一次一个，其余的排队。同一个视频的处理、压缩和总结不会同时进行。</p></div>
+                <div class="set-control limits">
+                  <label>下载<input id="set-limit-download" type="number" min="1" max="8" /></label>
+                  <label>处理<input id="set-limit-process" type="number" min="1" max="8" /></label>
+                  <label>总结<input id="set-limit-summary" type="number" min="1" max="8" /></label>
+                  <label>压缩<input id="set-limit-compress" type="number" min="1" max="8" /></label>
+                </div>
+              </div>
+            </section>
+
+            <section id="set-sec-media" class="set-section">
+              <h3>视频处理</h3>
+              <div class="set-row">
+                <div class="set-label"><span>找屏幕页：AutoSlides Extractor</span><p class="set-hint">作者 bit-admin，MIT 许可。装了就默认用它，讲者翻得快的页也不会漏；没装就用本程序自己的规则。免安装版约 90 MB，放在本程序的数据文件夹里，再下载一次就换成最新版。</p></div>
+                <div class="set-control"><button id="download-extractor" type="button">下载免安装版</button><span id="extractor-info" class="set-hint"></span></div>
+              </div>
+              <div class="set-row">
+                <div class="set-label"><span>压缩视频</span><p class="set-hint">用 AV1 重新编码，分辨率不变，看不出画质差别：屏幕录像大约剩原来的五分之一，摄像头画面大约剩一半多。已经是 AV1、HEVC 的不再压缩。压好的先核对时长再替换原文件，路径不变。一节一个半小时的课要几分钟。</p></div>
+                <div class="set-control">
+                  <label class="set-check"><input id="set-compress-downloads" type="checkbox" /><span>压缩下载的视频<small>下载完先压缩，再处理。</small></span></label>
+                  <label class="set-check"><input id="set-compress-local" type="checkbox" /><span>也压缩从本地添加的视频<small class="warn">会用压缩后的文件替换你电脑上的原视频，原文件不保留。</small></span></label>
+                </div>
+              </div>
+            </section>
+
+            <section id="set-sec-accounts" class="set-section">
+              <h3>账号</h3>
+              <p class="set-hint">有的网站要先在这里登录或打开一次，yt-dlp 才拿得到字幕或视频。登录状态只存在本机，只在下载那个网站的视频时交给 yt-dlp。用箭头调整顺序，不用的可以隐藏。</p>
+              <div id="accounts" class="accounts"></div>
+              <p id="accounts-hidden" class="set-hint" hidden></p>
+            </section>
+
+            <section id="set-sec-summary" class="set-section">
+              <h3>总结</h3>
+              <h4>模板</h4>
+              <p class="set-hint">模板是总结的规则和格式，总结页上选用哪个。自带的「标准」可以直接改，更新程序不会覆盖你改过的；也可以照着它新建一份。</p>
+              <div id="rules-list" class="rules-list"></div>
+              <span class="row">
+                <input id="rules-new-name" type="text" spellcheck="false" placeholder="新模板的名字" />
+                <label class="inline-label">照着<select id="rules-new-from"></select></label>
+                <button id="rules-new" type="button">新建并编辑…</button>
+                <button id="skill-view" type="button" class="ghost">查看 skill</button>
+              </span>
+              <p id="rules-status" class="set-hint"></p>
+              <h4>模型 API</h4>
+              <div class="set-row">
+                <div class="set-label"><label for="set-provider">服务商</label></div>
+                <div class="set-control"><select id="set-provider"><option value="anthropic">Anthropic</option><option value="openai">OpenAI 兼容接口</option></select></div>
+              </div>
+              <div class="set-row">
+                <div class="set-label"><label for="set-model">模型</label></div>
+                <div class="set-control"><input id="set-model" type="text" spellcheck="false" /></div>
+              </div>
+              <div class="set-row">
+                <div class="set-label"><label for="set-base-url">接口地址</label></div>
+                <div class="set-control"><input id="set-base-url" type="text" spellcheck="false" /></div>
+              </div>
+              <div class="set-row">
+                <div class="set-label"><label for="set-key">API key</label><p class="set-hint">存在 Windows 凭据管理器，不写进文件。</p></div>
+                <div class="set-control">
+                  <span class="row"><input id="set-key" type="password" placeholder="不修改就留空" autocomplete="off" class="grow" /><button id="delete-key" type="button">删除已存的 key</button></span>
+                  <div id="api-info" class="set-hint"></div>
+                </div>
+              </div>
+            </section>
+
+            <section id="set-sec-agents" class="set-section">
+              <h3>Agent</h3>
+              <h4>把 skill 装进 Agent</h4>
+              <p class="set-hint">装好以后在 Agent 里直接说「总结这个视频」。从本机安装，不用 git 也不用联网；再点一次会刷新已装的版本，程序更新后也会自动刷新。在本程序里用它们写总结不需要先装。</p>
+              <span class="row">
+                <button id="install-claude" type="button">安装到 Claude Code</button>
+                <button id="install-codex" type="button">安装到 Codex</button>
+              </span>
+              <span class="row" id="skill-targets">
+                <button type="button" data-skill="pi">复制到 pi</button>
+                <button type="button" data-skill="hermes">复制到 Hermes Agent</button>
+                <button type="button" data-skill="dsh">复制到 DeepSeek Harness</button>
+                <button type="button" data-skill="folder">复制到其他文件夹…</button>
+              </span>
+              <pre id="plugin-output" class="plugin-output" hidden></pre>
+              <h4>其他 Agent 写总结</h4>
+              <p class="set-hint">勾上的每一个都会出现在总结的方式里，命令可以改，也可以填你自己的。它们读同一份 skill 照着做，以你的身份运行命令，不像 Codex 那样只能动工作区。命令里写 <code>{prompt}</code> 的，任务放在这个位置；不写的，任务从标准输入传进去。</p>
+              <div id="set-agents" class="agent-rows"></div>
+            </section>
+
+            <section id="set-sec-updates" class="set-section">
+              <h3>更新</h3>
+              <p id="update-status" class="set-hint"></p>
+              <span class="row">
+                <button id="update-check" type="button">检查更新</button>
+                <button id="update-download" type="button" class="primary" hidden>下载并更新</button>
+                <button id="update-install" type="button" class="primary" hidden>重启并安装</button>
+                <button id="update-releases" type="button" class="ghost">打开发布页</button>
+              </span>
+              <progress id="update-progress" max="100" value="0" hidden></progress>
+              <div id="update-notes" class="markdown update-notes" hidden></div>
+              <label class="set-check"><input id="set-check-updates" type="checkbox" /><span>启动时检查一次更新<small>只提示，不会自己下载。</small></span></label>
+              <label class="set-check"><input id="set-beta-updates" type="checkbox" /><span>接收测试版<small>检查更新时也找测试版，比正式版早拿到新功能，可能有问题。装了测试版的默认勾选；取消后等下一个正式版。</small></span></label>
+              <div class="set-row">
+                <div class="set-label"><label for="set-update-mirror">下载镜像</label><p class="set-hint">可选；GitHub 连不上时先试它，例如 https://ghfast.top/。</p></div>
+                <div class="set-control"><input id="set-update-mirror" type="text" spellcheck="false" placeholder="留空用内置的镜像" /></div>
+              </div>
+            </section>
+
+            <section id="set-sec-about" class="set-section">
+              <h3>关于</h3>
+              <p id="about-text" class="set-hint"></p>
+              <div class="set-row">
+                <div class="set-label"><span>日志</span><p class="set-hint">每个任务的完整输出和程序的事件；出了问题时看它，或者发给开发者。</p></div>
+                <div class="set-control"><button id="open-logs" type="button">查看日志…</button></div>
+              </div>
+              <span class="row">
+                <button id="about-privacy" type="button">隐私和使用须知</button>
+                <button id="about-license" type="button" class="ghost">许可证</button>
+                <button id="about-notices" type="button" class="ghost">第三方组件</button>
+                <button id="about-source" type="button" class="ghost">源码</button>
+              </span>
+            </section>
+          </div>
         </div>
-        <p class="muted small-text">处理和压缩都很吃 CPU：一个压缩已经用上所有核心，同时压几个总共只快一点，各自都变慢，所以默认一次一个，其余的排队。同一个视频的处理、压缩和总结不会同时进行。</p>
-        <label>Video Agent 命令（留空自动查找）
-          <input id="set-cli" type="text" placeholder="例如 C:\Users\me\.local\bin\video-agent.exe" spellcheck="false" />
-        </label>
-        <label>外观
-          <select id="set-theme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select>
-        </label>
-        <label class="check"><input id="set-close-to-tray" type="checkbox" /><span>关闭窗口时收到托盘，任务继续在后台运行</span></label>
-        <div id="env-info" class="muted small-text"></div>
-        <h3>AutoSlides Extractor</h3>
-        <p class="muted small-text">找屏幕页用，作者 bit-admin，MIT 许可。装了就默认用它，讲者翻得快的页也不会漏；没装就用本程序自己的规则。免安装版从作者的 GitHub 发布页下载（约 90 MB），放在本程序的数据文件夹里，再下载一次就换成最新版。</p>
-        <div class="toolbar"><button id="download-extractor" type="button">下载免安装版</button><span id="extractor-info" class="muted small-text"></span></div>
-        <h3>压缩视频</h3>
-        <p class="muted small-text">用 AV1 重新编码，分辨率不变，看不出画质差别：屏幕录像（画面基本不动）降到每秒 10 帧，大约剩原来的五分之一；摄像头画面大约剩一半多。已经是 AV1、HEVC 的视频（比如 B 站的）不再压缩。压好的文件先和原文件核对时长，再替换原文件，路径不变，处理结果和总结照常可用。压一节一个半小时的课要几分钟。</p>
-        <label class="check"><input id="set-compress-downloads" type="checkbox" /><span>压缩下载的视频（下载完先压缩，再处理）</span></label>
-        <label class="check"><input id="set-compress-local" type="checkbox" /><span>也压缩从本地添加的视频<br /><small class="warn">会用压缩后的文件替换你电脑上的原视频，原文件不保留。</small></span></label>
-        <h3>账号</h3>
-        <p class="muted small-text">有的网站要先在这里登录或打开一次，yt-dlp 才拿得到字幕或视频。登录状态只存在本机，只在下载那个网站的视频时交给 yt-dlp。用箭头调整顺序，不用的可以隐藏。</p>
-        <div id="accounts" class="accounts"></div>
-        <p id="accounts-hidden" class="muted small-text" hidden></p>
-        <h3>Agent 插件</h3>
-        <p class="muted small-text">把总结用的 skill 装进 Agent，之后在它们里面直接说“总结这个视频”即可。从本机安装，不需要 git，也不用联网；重复点击会刷新已装的版本，程序更新后也会自动刷新。pi、Hermes Agent、DeepSeek Harness 没有插件，是把 skill 文件夹复制到它们读 skill 的地方；别的 Agent 选它读 skill 的文件夹。在本程序里用它们写总结不需要先装。</p>
-        <span class="row">
-          <button id="install-claude" type="button">安装到 Claude Code</button>
-          <button id="install-codex" type="button">安装到 Codex</button>
-        </span>
-        <span class="row" id="skill-targets">
-          <button type="button" data-skill="pi">复制到 pi</button>
-          <button type="button" data-skill="hermes">复制到 Hermes Agent</button>
-          <button type="button" data-skill="dsh">复制到 DeepSeek Harness</button>
-          <button type="button" data-skill="folder">复制到其他文件夹…</button>
-        </span>
-        <pre id="plugin-output" class="plugin-output" hidden></pre>
-        <h3>其他 Agent</h3>
-        <p class="muted small-text">除了 Claude Code 和 Codex，也可以让别的命令行 Agent 在后台写总结：勾上的每一个都会出现在总结的方式里，命令可以改，也可以填你自己的。它们读同一份 skill 照着做。注意：这些 Agent 不像 Codex 那样只能动工作区，它们以你的身份运行命令。命令里写 <code>{prompt}</code> 的，任务放在这个位置；不写的，任务从标准输入传进去。</p>
-        <div id="set-agents" class="agent-rows"></div>
-        <h3>总结模板</h3>
-        <p class="muted small-text">模板是总结的规则和格式。几种总结方式和「复制材料」都按总结页上选的模板写。自带一份「标准」：可以直接改，更新程序不会覆盖你改过的；也可以照着它新建，起个名字，改成你自己的写法。</p>
-        <div id="rules-list" class="rules-list"></div>
-        <span class="row">
-          <input id="rules-new-name" type="text" spellcheck="false" placeholder="新模板的名字" />
-          <label>照着<select id="rules-new-from"></select></label>
-          <button id="rules-new" type="button">新建并编辑…</button>
-          <button id="skill-view" type="button" class="ghost">查看 skill</button>
-        </span>
-        <p id="rules-status" class="muted small-text"></p>
-        <h3>更新</h3>
-        <p id="update-status" class="muted small-text"></p>
-        <span class="row">
-          <button id="update-check" type="button">检查更新</button>
-          <button id="update-download" type="button" class="primary" hidden>下载并更新</button>
-          <button id="update-install" type="button" class="primary" hidden>重启并安装</button>
-          <button id="update-releases" type="button" class="ghost">打开发布页</button>
-        </span>
-        <progress id="update-progress" max="100" value="0" hidden></progress>
-        <div id="update-notes" class="markdown update-notes" hidden></div>
-        <label class="check"><input id="set-check-updates" type="checkbox" /><span>启动时检查一次更新（只提示，不会自己下载）</span></label>
-        <label class="check"><input id="set-beta-updates" type="checkbox" /><span>接收测试版<br /><small class="muted">检查更新时也找测试版（预发布版本），比正式版早拿到新功能，可能有问题。装了测试版的默认勾选；取消后等下一个正式版。</small></span></label>
-        <label>下载镜像（可选；GitHub 连不上时先试它，例如 https://ghfast.top/）
-          <input id="set-update-mirror" type="text" spellcheck="false" placeholder="留空用内置的镜像" />
-        </label>
-        <h3>模型 API</h3>
-        <label>服务商
-          <select id="set-provider"><option value="anthropic">Anthropic</option><option value="openai">OpenAI 兼容接口</option></select>
-        </label>
-        <label>模型<input id="set-model" type="text" spellcheck="false" /></label>
-        <label>接口地址<input id="set-base-url" type="text" spellcheck="false" /></label>
-        <label>API key（存在 Windows 凭据管理器，不写进文件）
-          <span class="row"><input id="set-key" type="password" placeholder="不修改就留空" autocomplete="off" /><button id="delete-key" type="button">删除已存的 key</button></span>
-        </label>
-        <div id="api-info" class="muted small-text"></div>
-        <h3>关于</h3>
-        <p id="about-text" class="muted small-text"></p>
-        <span class="row">
-          <button id="about-privacy" type="button">隐私和使用须知</button>
-          <button id="about-license" type="button" class="ghost">许可证</button>
-          <button id="about-notices" type="button" class="ghost">第三方组件</button>
-          <button id="about-source" type="button" class="ghost">源码</button>
-        </span>
-        <div class="row end dialog-foot">
+        <footer class="settings-foot">
           <span id="settings-unsaved" class="unsaved" hidden>有改动还没保存</span>
           <button id="discard-settings" value="cancel" class="ghost">取消</button>
           <button id="save-settings" value="save" class="primary">保存</button>
-        </div>
+        </footer>
       </form>
     </dialog>
 

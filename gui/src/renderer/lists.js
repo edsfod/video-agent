@@ -192,7 +192,7 @@ $('collection-terms-form').onsubmit = async (event) => {
   }
 };
 
-// One dialog to make a collection (from the sidebar) or to put the current video into one (from the video view).
+// One dialog to make a collection (from the library) or to put the current video into one (from the video view).
 let joining = null; // the video to add, or null when only making a collection
 
 function openCollectionDialog(video) {

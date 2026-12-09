@@ -156,3 +156,28 @@ export function renderWorkspaceLock() {
   $('pick-workspace').disabled = active > 0;
   $('workspace-lock').hidden = active === 0;
 }
+
+// The list of sections on the left: a click scrolls to the section; the one being read is marked as it scrolls.
+{
+  const body = /** @type {HTMLElement} */ (document.querySelector('#settings .settings-body'));
+  const links = /** @type {HTMLAnchorElement[]} */ ([...document.querySelectorAll('#settings .settings-nav a')]);
+  const mark = () => {
+    const top = body.getBoundingClientRect().top;
+    let current = links[0];
+    for (const link of links) {
+      const section = document.querySelector(link.getAttribute('href') || '');
+      if (section && section.getBoundingClientRect().top - top < 80) current = link;
+    }
+    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 4) current = links[links.length - 1];
+    for (const link of links) link.classList.toggle('current', link === current);
+  };
+  for (const link of links) {
+    link.onclick = (event) => {
+      event.preventDefault();
+      document.querySelector(link.getAttribute('href') || '')?.scrollIntoView({ block: 'start' });
+    };
+  }
+  body.addEventListener('scroll', mark);
+  $('settings').addEventListener('toggle', mark);
+  mark();
+}

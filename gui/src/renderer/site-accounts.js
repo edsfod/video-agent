@@ -207,7 +207,7 @@ $('reveal-folder').onclick = () => {
 };
 $('remove-video').onclick = async () => {
   state.videos = state.videos.filter((video) => video.path !== state.current);
-  state.current = state.videos[0]?.path || null;
+  state.current = null; // back to the library page
   await persistList();
   renderList();
   renderVideo();
