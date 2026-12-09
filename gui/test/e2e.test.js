@@ -305,6 +305,11 @@ test.after(async () => {
 
 test('process the video from the window', async () => {
   await page.click('#run-process');
+  // The video's page shows its own task under its name; a click shows the task's output.
+  await page.waitForSelector('#video-task:not([hidden]):has-text("处理")');
+  await page.click('#video-task');
+  await page.waitForSelector('#log:not([hidden])');
+  assert.match(await page.textContent('#log-title'), /处理/);
   await page.waitForSelector('#video-list .video-item .badge:text("已处理")', { state: 'attached', timeout: 60_000 });
   const facts = await page.textContent('#facts');
   assert.match(facts, /2 段 · 同名字幕文件/); // the file name, long for downloads, only as the card's tooltip
@@ -312,6 +317,7 @@ test('process the video from the window', async () => {
   assert.match(facts, /布局整个画面是屏幕/);
   await page.waitForSelector('#layout-card:not([hidden]) #layout-image');
   assert.match(await page.textContent('#log-text'), /完成/);
+  await page.waitForSelector('#video-task', { state: 'hidden' }); // only while the task is queued or running
 });
 
 devTest('the same processing is queued once, and the queue empties when it ends', async () => {
@@ -658,6 +664,28 @@ devTest('a collection lists its videos and copies the material for its overview'
   await page.waitForSelector('#video:not([hidden])');
 });
 
+devTest('the library page finds by name, and shows collections or videos alone', async () => {
+  await library();
+  const shown = (selector) => page.$$eval(selector, (all) => all.filter((item) => item.checkVisibility()).length);
+  assert.deepEqual([await shown('#collection-list .collection-item'), await shown('#video-list .video-item')], [1, 1]);
+  // The name holds every word typed; with none found, it says so.
+  await page.fill('#library-search', '测试 合集');
+  assert.deepEqual([await shown('#collection-list .collection-item'), await shown('#video-list .video-item')], [1, 0]);
+  assert.equal(await page.isHidden('#library-none'), true);
+  await page.fill('#library-search', '没有这个名字');
+  assert.deepEqual([await shown('#collection-list .collection-item'), await shown('#video-list .video-item')], [0, 0]);
+  assert.equal(await page.isVisible('#library-none'), true);
+  await page.fill('#library-search', '');
+  await page.click('.library-filter button[data-filter=videos]');
+  assert.deepEqual([await shown('#collection-list .collection-item'), await shown('#video-list .video-item')], [0, 1]);
+  assert.equal(await page.getAttribute('.library-filter button[data-filter=videos]', 'aria-pressed'), 'true');
+  await page.click('.library-filter button[data-filter=collections]');
+  assert.deepEqual([await shown('#collection-list .collection-item'), await shown('#video-list .video-item')], [1, 0]);
+  await page.click('.library-filter button[data-filter=all]');
+  await page.click('#video-list .video-item');
+  await page.waitForSelector('#video:not([hidden])');
+});
+
 test('settings list the summary templates, a new one shows on the summary page, and the skill reads only', async () => {
   await page.click('#open-settings');
   await page.waitForSelector('#rules-list .rules-row:has-text("标准"):has-text("正在用")');
@@ -730,6 +758,10 @@ test('settings show the version, the licence and PRIVACY.md', async () => {
   assert.match(text, /检查更新/);
   assert.doesNotMatch(text, /隐私和使用须知/); // the title is the dialog's, not repeated
   await page.click('#close-privacy');
+  // The list of sections on the left scrolls to one and marks it.
+  await page.click('#settings .settings-nav a[href="#set-sec-about"]');
+  await page.waitForSelector('#settings .settings-nav a.current[href="#set-sec-about"]');
+  assert.equal(await page.$$eval('#settings .settings-nav a.current', (all) => all.length), 1);
   // The notices exist in a source tree only after a CLI build.
   if (process.env.VA_E2E_EXE) assert.equal(await page.isVisible('#about-notices'), true);
   await page.click('#settings button[value=cancel]');
@@ -1019,6 +1051,71 @@ devTest('a folder of slide images is taken and placed by the screen pages', asyn
   await page.click('#import-slides');
   await page.waitForSelector('#pages-title:text("课件（1）")', { timeout: 60_000 });
   await app.evaluate(() => globalThis.vaRestoreDialogs());
+});
+
+// A summary written by the staged route is kept with its data, which the summary page draws; it is saved here from
+// data made up for the test, as a version beside the current summary.
+devTest('a unit opens beside its footage: pictures under its items, and every time written plays the video from there', async () => {
+  const { folder } = JSON.parse(cli(['show', VIDEO, '-o', WORKSPACE]));
+  const pictures = fs.readdirSync(path.join(folder, 'frames'), { recursive: true })
+    .filter((name) => name.endsWith('.jpg') && !name.includes('layout'))
+    .map((name) => `frames/${name.split(path.sep).join('/')}`);
+  assert.ok(pictures.length >= 3, pictures.join(', '));
+  const item = (id, parent, edge, time, text, shots = []) => ({ id, parent, edge, time, labels: ['事实'], text, details: '', pictures: shots });
+  const data = {
+    format: 1, title: '测试视频', video: '视频：测试', meta: ['类型：测试'], notices: [], abstract: '讲者先放测试图案，再放彩条。',
+    unsure: ['`00:00:06` 彩条的颜色顺序没听清'],
+    units: [
+      { id: 'U000000', start: 0, end: 4, title: '测试图案', kind: '演示', attach: { line: 'L1' }, items: [
+        item('S0', null, null, 1, '讲者先放测试图案。', [{ path: pictures[0], caption: '测试图案', time: 1 }, { path: pictures[1], caption: '测试图案', time: 2 }]),
+        item('S1', 'S0', '展开', 2, '图案在 `00:00:03` 换了一格。', [{ path: pictures[2], caption: '换格以后', time: 3 }]),
+      ] },
+      { id: 'U000004', start: 4, end: 8, title: '彩条', kind: '演示', attach: { line: 'L1' }, items: [item('S0', null, null, 5, '然后放彩条。')] },
+    ],
+    lines: [{ id: 'L1', topic: '测试画面', conclusions: [] }],
+    edges: [],
+  };
+  const file = path.join(ROOT, 'summary-data.json');
+  fs.writeFileSync(file, JSON.stringify(data));
+  const script = [
+    'import json, sys', 'from pathlib import Path', 'from video_agent import importer, summary_data',
+    "data = json.loads(Path(sys.argv[3]).read_text(encoding='utf-8'))",
+    "target, _ = importer.import_summary(sys.argv[1], sys.argv[2], summary_data.markdown(data), source='测试 分阶段', data=data)",
+    'print(json.dumps(Path(target).name))',
+  ].join('\n');
+  const version = JSON.parse(execFileSync(path.join(VENV, 'python.exe'), ['-c', script, VIDEO, WORKSPACE, file], { env: ENV, encoding: 'utf8', windowsHide: true }));
+  await page.click('.tabs button[data-tab=summary]');
+  await page.selectOption('#summary-version-pick', ''); // lists the versions again
+  await page.waitForSelector(`#summary-version-pick option[value="${version}"]`, { state: 'attached' });
+  await page.selectOption('#summary-version-pick', version);
+  await page.waitForSelector('#summary .outline-row');
+  await page.click('#summary .unit-link:has-text("测试图案")');
+  await page.waitForSelector('#unit-dialog[open]');
+  assert.equal(await page.getAttribute('#unit-dialog', 'data-folded'), 'true', 'the footage starts folded');
+  // Pictures under their item; two in a row with one caption are one, which counts them.
+  assert.equal(await page.locator('#unit-dialog .thumb').count(), 2);
+  assert.match(await page.textContent('#unit-dialog .thumb >> nth=0'), /2 张/);
+  await page.click('#unit-dialog .thumb-image >> nth=1');
+  await page.waitForSelector('#unit-dialog[data-folded=false] .stage-image:not([hidden])');
+  assert.ok((await page.getAttribute('#unit-dialog .stage-image', 'src')).includes(path.basename(pictures[2])));
+  await page.click('#unit-dialog .stage-fold');
+  await page.waitForSelector('#unit-dialog[data-folded=true]');
+  // A time in the text unfolds the footage and plays the video from there.
+  const playing = (second) => page.waitForFunction((at) => {
+    const video = document.querySelector('#unit-dialog .stage-video');
+    return !video.hidden && video.readyState >= 1 && Math.abs(video.currentTime - at) < 1;
+  }, second);
+  await page.click('#unit-dialog .time-link:text("00:00:03")');
+  await page.waitForSelector('#unit-dialog[data-folded=false]');
+  await playing(3);
+  await page.click('#unit-dialog .close-x');
+  await page.waitForSelector('#unit-dialog', { state: 'hidden' });
+  // A time in the outline opens the unit it falls in, playing from there.
+  await page.click('#summary .outline-time:has-text("00:00:04")');
+  await page.waitForSelector('#unit-dialog[open] .unit-title:has-text("彩条")');
+  await playing(4);
+  await page.click('#unit-dialog .close-x');
+  await page.selectOption('#summary-version-pick', '');
 });
 
 devTest('remove the video from the list', async () => {
