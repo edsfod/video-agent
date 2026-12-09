@@ -281,7 +281,7 @@ test.before(async () => {
   await answerDialogs();
   await page.waitForSelector('#video-list .video-item .badge:text("未处理")');
   // Nothing is open at start; the tests work on the one video.
-  assert.equal(await page.isVisible('#empty-pick'), true);
+  await page.waitForSelector('.app[data-screen="library"]');
   await page.click('#video-list .video-item');
   await page.waitForSelector('#video:not([hidden])');
 });
@@ -636,7 +636,7 @@ devTest('a collection lists its videos and copies the material for its overview'
   const good = fs.readFileSync(stored, 'utf8');
   fs.writeFileSync(stored, '{ broken');
   await page.evaluate(() => window.vaPage.loadCollections());
-  await page.waitForSelector('#collection-list .collection-error');
+  await page.waitForSelector('#collection-list .collection-error', { state: 'attached' });
   assert.equal(await page.$$eval('#collection-list .collection-item', (all) => all.length), 1, 'the collection stays');
   assert.equal(await page.$$eval('#video-list .video-item', (all) => all.length), 0, 'its video stays out of 视频');
   fs.writeFileSync(stored, good);
@@ -649,11 +649,11 @@ devTest('a collection lists its videos and copies the material for its overview'
   await page.waitForSelector('#video:not([hidden])');
   // ← 视频库 goes back to the library page, from a video's page and from a collection's.
   await page.click('#go-library');
-  await page.waitForSelector('#empty:not([hidden])');
+  await page.waitForSelector('.app[data-screen=library]');
   await page.click('#collection-list .collection-item');
   await page.waitForSelector('#collection:not([hidden])');
   await page.click('#go-library');
-  await page.waitForSelector('#empty:not([hidden])');
+  await page.waitForSelector('.app[data-screen=library]');
   await page.click('#video-list .video-item');
   await page.waitForSelector('#video:not([hidden])');
 });
@@ -984,6 +984,8 @@ devTest('accounts are listed in an order of one\'s own, can be hidden, and take 
   await page.fill('#download-url', 'https://www.youtube.com/watch?v=abc');
   await page.waitForSelector('#download-hint', { state: 'hidden' });
   await page.fill('#download-url', '');
+  await page.click('#video-list .video-item');
+  await page.waitForSelector('#video:not([hidden])');
 });
 
 devTest('a subtitle file of another name replaces the transcript', async () => {
@@ -1021,7 +1023,7 @@ devTest('a folder of slide images is taken and placed by the screen pages', asyn
 
 devTest('remove the video from the list', async () => {
   await page.click('#remove-video');
-  await page.waitForSelector('#empty:not([hidden])');
+  await page.waitForSelector('.app[data-screen=library]');
   assert.equal(await page.locator('#video-list .video-item').count(), 0);
 });
 
