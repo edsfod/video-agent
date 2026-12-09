@@ -203,6 +203,7 @@ export async function renderSummary(video) {
   $('summary-request').hidden = state.route === 'staged';
   $('rounds-limit').value = state.settings.webRounds || 6;
   renderPictureSet(video);
+  $('summary-toc').hidden = true;
   if (!info?.processed) {
     $('summary-versions').hidden = true;
     article.replaceChildren(element('p', { className: 'placeholder', textContent: '先在「处理」里处理这个视频，再生成总结。' }));
@@ -240,6 +241,7 @@ export async function renderSummary(video) {
   const text = await window.va.read(shown);
   article.innerHTML = markdown(text || '');
   banner();
+  renderToc(article);
   gatherPointPictures(article);
   for (const link of article.querySelectorAll('a[href]')) {
     const href = link.getAttribute('href') || '';
@@ -249,6 +251,33 @@ export async function renderSummary(video) {
       openTarget(info, href);
     };
   }
+}
+
+// On a wide window the sections of a summary shown as Markdown are listed beside it, each a jump to its heading, the
+// one being read marked; a summary drawn from data has its own outlines instead.
+function renderToc(article) {
+  const toc = $('summary-toc');
+  const heads = /** @type {HTMLElement[]} */ ([...article.querySelectorAll('h2, h3')]);
+  toc.hidden = heads.length < 3;
+  if (toc.hidden) return toc.replaceChildren();
+  const links = heads.map((head) =>
+    element('button', {
+      type: 'button',
+      className: head.tagName === 'H3' ? 'toc-sub' : '',
+      textContent: head.textContent,
+      title: head.textContent,
+      onclick: () => head.scrollIntoView({ block: 'start' }),
+    }),
+  );
+  toc.replaceChildren(element('p', { className: 'toc-title', textContent: '目录' }), ...links);
+  const panel = /** @type {HTMLElement} */ (article.closest('.panel'));
+  panel.onscroll = () => {
+    const top = panel.getBoundingClientRect().top + 24;
+    let at = 0;
+    heads.forEach((head, index) => head.getBoundingClientRect().top <= top && (at = index));
+    links.forEach((link, index) => link.classList.toggle('current', index === at));
+  };
+  panel.onscroll(new Event('scroll'));
 }
 
 // A link in a summary: a web page, a picture (shown in the app), or a file of the video's folder or an absolute one.

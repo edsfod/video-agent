@@ -355,6 +355,18 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .card textarea { margin-bottom: 10px; }
 
 .markdown { max-width: 920px; line-height: 1.7; }
+/* A summary is read at a width that keeps its lines short; on a wide window its sections are listed beside it. */
+.summary-read { display: grid; grid-template-columns: minmax(0, 920px) minmax(200px, 300px); gap: 40px; align-items: start; }
+.summary-toc { position: sticky; top: 0; max-height: calc(100vh - 140px); overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding: 4px 0 4px 14px; border-left: 1px solid var(--border); font-size: 13px; }
+.summary-toc .toc-title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.summary-toc button { border: 0; background: none; text-align: left; padding: 3px 8px; border-radius: 6px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.summary-toc button.toc-sub { padding-left: 22px; font-size: 12.5px; }
+.summary-toc button:hover { background: var(--bg-hover); color: var(--text); }
+.summary-toc button.current { color: var(--text); font-weight: 600; }
+@media (max-width: 1280px) {
+  .summary-read { display: block; }
+  .summary-toc { display: none; }
+}
 .markdown h1 { font-size: 22px; margin: 8px 0 12px; }
 .markdown h2 { font-size: 17px; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
 .markdown h3 { font-size: 15px; }
