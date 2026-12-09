@@ -361,6 +361,7 @@ class Inspected(TypedDict):
 class ItemPicture(TypedDict):
   path: str
   caption: str
+  time: NotRequired[float | None]  # absent in data written before pictures had times
 
 
 class Item(TypedDict):

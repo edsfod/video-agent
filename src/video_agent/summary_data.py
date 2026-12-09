@@ -132,14 +132,18 @@ def read_pictures(shown, paths):
   return found, problems
 
 
-def unit_data(unit, draft, paths, section):
-  """(the unit as data, problems for its writer); `section` reads a section of the draft."""
+def unit_data(unit, draft, paths, section, times=None):
+  """(the unit as data, problems for its writer); `section` reads a section of the draft; `times` is {number: second}
+  of the pictures, so the window can play the video from a picture's moment."""
   items, problems = read_items(section(draft, '正文'))
   pictures, more = read_pictures(section(draft, '画面'), paths)
+  at = {paths[number]: second for number, second in (times or {}).items() if number in paths}
   ids = {item['id'] for item in items}
   problems += more + [f'「## 画面」里的 {key} 不存在' for key in pictures if key not in ids]
   for item in items:
-    item['pictures'] = [{'path': path, 'caption': caption} for path, caption in pictures.get(item['id'], [])]
+    item['pictures'] = [
+      {'path': path, 'caption': caption, 'time': at.get(path)} for path, caption in pictures.get(item['id'], [])
+    ]
   data = {k: unit[k] for k in ('id', 'start', 'end', 'title', 'kind')} | {'attach': None, 'items': items}
   return data, problems
 

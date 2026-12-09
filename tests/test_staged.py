@@ -123,7 +123,8 @@ def test_a_unit_is_a_tree_under_its_head_and_its_pictures_hang_on_items():
     '- **S4** 支撑 S0 反驳 S1 `00:00:31` 两个父节点。\n- **S5** `推断` ← S1 旧写法。\n\n'
     '## 画面\n\n- #1–#2 用在 S1、S0：表格。读出（上半）：`x`\n- #3 无用：转场\n- #4 用在 S8：图\n'
   )
-  data, problems = summary_data.unit_data(unit, draft, {1: 'a.jpg', 2: 'b.jpg', 3: 'c.jpg', 4: 'd.jpg'}, staged.section)
+  paths, times = {1: 'a.jpg', 2: 'b.jpg', 3: 'c.jpg', 4: 'd.jpg'}, {1: 5, 2: 12}
+  data, problems = summary_data.unit_data(unit, draft, paths, staged.section, times)
   assert problems == [
     'S2 没有写父节点：在编号后面写「支撑／反驳／步骤／展开 S<n>」',
     'S4 写了 2 个父节点，只能有一个',
@@ -138,7 +139,10 @@ def test_a_unit_is_a_tree_under_its_head_and_its_pictures_hang_on_items():
     10,
     '- 细节',
   )
-  assert items['S1']['pictures'] == [{'path': 'a.jpg', 'caption': '表格'}, {'path': 'b.jpg', 'caption': '表格'}]
+  assert items['S1']['pictures'] == [
+    {'path': 'a.jpg', 'caption': '表格', 'time': 5},
+    {'path': 'b.jpg', 'caption': '表格', 'time': 12},
+  ]
   assert [(depth, item['id']) for depth, item in summary_data.tree(data)][:3] == [(0, 'S0'), (1, 'S1'), (1, 'S4')]
   ring = summary_data.read_items('- **S0** 头\n- **S1** 支撑 S2 甲\n- **S2** 支撑 S1 乙\n')[1]
   assert 'S1 往上的父节点连成了环' in ring

@@ -317,6 +317,7 @@ export interface Inspected {
 export interface ItemPicture {
   path: string;
   caption: string;
+  time?: number | null;
 }
 
 export interface Item {

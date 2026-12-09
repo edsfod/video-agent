@@ -553,6 +553,14 @@ class Run:
         found[int(match[1])] = match[2]
     return found
 
+  def times(self, folder):
+    """{number: second in the video} of a unit's list."""
+    found = {}
+    for line in (read(folder / 'frames.md') or '').splitlines():
+      if match := re.match(rf'- #(\d+) `{CLOCK}`', line):
+        found[int(match[1])] = seconds(match[2])
+    return found
+
   # ---- the main conversation -----------------------------------------------------------------------------------------
 
   def main_conversation(self):
@@ -673,7 +681,8 @@ class Run:
     return problems
 
   def unit_data(self, unit, draft):
-    return summary_data.unit_data(unit, draft or '', self.paths(self.dir / 'units' / unit['id']), section)
+    folder = self.dir / 'units' / unit['id']
+    return summary_data.unit_data(unit, draft or '', self.paths(folder), section, self.times(folder))
 
   def data(self, units):
     """The summary as data, from the units' drafts and the main conversation's last turn."""
