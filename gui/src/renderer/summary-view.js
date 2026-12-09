@@ -67,7 +67,7 @@ export function renderOutlines(article, found, open) {
     element('button', {
       type: 'button',
       className: 'unit-link',
-      textContent: `「${units.get(id)?.title || id}」`,
+      textContent: units.get(id)?.title || id,
       onclick: () => openUnit(id, from),
     });
 
@@ -101,14 +101,15 @@ export function renderOutlines(article, found, open) {
         group.rows.map((row) => {
           const unit = /** @type {Unit} */ (units.get(row.unit));
           const marks = [row.side ? SIDES[row.side] : '', row.conclusion ? '主结论' : ''].filter(Boolean);
-          return element('li', { className: 'outline-row', style: `margin-left: ${row.depth * 1.6}em` }, [
-            element('code', { textContent: clock(unit.start) }),
-            ' ',
-            unitLink(row.unit, 'points'),
-            ...marks.map((mark) => element('span', { className: 'outline-mark', textContent: mark })),
-            '：',
-            html('span', head(unit), 'points'),
-            ...moreUnder(row.unit, 'points'),
+          return element('li', { className: 'outline-row timed' }, [
+            element('span', { className: 'outline-time', textContent: clock(unit.start) }),
+            element('div', { className: `outline-text${row.depth ? ' nested' : ''}`, style: `margin-left: ${row.depth * 1.6}em` }, [
+              unitLink(row.unit, 'points'),
+              ...marks.map((mark) => element('span', { className: 'outline-mark', textContent: mark })),
+              '：',
+              html('span', head(unit), 'points'),
+              ...moreUnder(row.unit, 'points'),
+            ]),
           ]);
         }),
       ),
@@ -120,8 +121,9 @@ export function renderOutlines(article, found, open) {
       { className: 'outline' },
       view.argument.map((row) => {
         const style = `margin-left: ${row.depth * 1.6}em`;
+        const className = `outline-row${row.depth ? ' nested' : ''}`;
         if (row.unit === null) {
-          return element('li', { className: 'outline-row', style }, [
+          return element('li', { className, style }, [
             element('span', { className: 'outline-mark', textContent: '总结者归纳' }),
             html('span', row.text, 'argument'),
           ]);
@@ -129,7 +131,7 @@ export function renderOutlines(article, found, open) {
         const unit = /** @type {Unit} */ (units.get(row.unit));
         const kind = row.kind ? [element('span', { className: 'outline-edge', textContent: row.kind })] : [];
         if (row.repeat) {
-          return element('li', { className: 'outline-row', style }, [...kind, unitLink(row.unit, 'argument'), '（在别处展开）']);
+          return element('li', { className, style }, [...kind, unitLink(row.unit, 'argument'), html('span', '（在别处展开）', 'argument', 'muted')]);
         }
         const source = row.source;
         const said = !source
@@ -137,7 +139,7 @@ export function renderOutlines(article, found, open) {
           : source.by === '讲者'
             ? `（讲者 \`${clock(source.time || 0)}\`：${source.said || ''}）`
             : '（总结者归纳）';
-        return element('li', { className: 'outline-row', style }, [
+        return element('li', { className, style }, [
           ...kind,
           unitLink(row.unit, 'argument'),
           '：',
@@ -186,30 +188,35 @@ export function renderOutlines(article, found, open) {
       const last = trail[trail.length - 1];
       openUnit(last.id, last.from, true);
     };
-    /** @type {HTMLElement} */ (dialog.querySelector('.unit-title')).textContent =
-      `${unit.title}  ${clock(unit.start)}–${clock(unit.end)}`;
+    /** @type {HTMLElement} */ (dialog.querySelector('.unit-title')).replaceChildren(
+      unit.title,
+      element('span', { className: 'unit-span', textContent: `${clock(unit.start)}–${clock(unit.end)}` }),
+    );
     /** @type {HTMLElement} */ (dialog.querySelector('.unit-where')).textContent = `${unit.kind} · ${where(unit)}`;
     const items = new Map(unit.items.map((item) => [item.id, item]));
     const pictures = new Set(); // a picture used for several items shows under the first of them
     const rows = (view.units[id]?.[from] || []).map(({ item: key, depth }) => {
       const item = /** @type {import('../cli-types').Item} */ (items.get(key));
       const line = element('div', { className: 'unit-item-line' }, [
-        element('strong', { textContent: item.id }),
-        ...(depth && item.edge ? [element('span', { className: 'outline-edge', textContent: item.edge })] : []),
-        ...item.labels.map((label) => element('code', { textContent: label })),
-        ...(item.time === null ? [] : [element('code', { textContent: clock(item.time) })]),
-        html('span', item.text, from),
+        element('span', { className: 'item-meta' }, [
+          element('span', { className: 'item-id', textContent: item.id }),
+          ...(depth && item.edge ? [element('span', { className: 'outline-edge', textContent: item.edge })] : []),
+          ...item.labels.map((label) => element('span', { className: 'item-label', textContent: label })),
+          ...(item.time === null ? [] : [element('span', { className: 'item-time', textContent: clock(item.time) })]),
+        ]),
+        html('span', item.text, from, depth ? '' : 'item-head'),
       ]);
       const parts = [line];
       if (item.details) parts.push(wire(element('div', { className: 'markdown', innerHTML: markdown(rich(item.details)) }), from));
+      const shown = [];
       for (const picture of item.pictures) {
         if (pictures.has(picture.path)) continue;
         pictures.add(picture.path);
-        parts.push(
+        shown.push(
           element('a', {
             href: '#',
             className: 'unit-picture',
-            textContent: picture.caption || '画面',
+            innerHTML: inline(picture.caption || '画面'),
             onclick: (/** @type {MouseEvent} */ event) => {
               event.preventDefault();
               open(picture.path);
@@ -217,7 +224,8 @@ export function renderOutlines(article, found, open) {
           }),
         );
       }
-      return element('li', { className: 'unit-item', style: `margin-left: ${depth * 1.6}em` }, parts);
+      if (shown.length) parts.push(element('div', { className: 'unit-pictures' }, shown));
+      return element('li', { className: `unit-item${depth ? ' nested' : ''}`, style: `margin-left: ${depth * 1.4}em` }, parts);
     });
     /** @type {HTMLElement} */ (dialog.querySelector('.unit-body')).replaceChildren(element('ul', { className: 'unit-items' }, rows));
     if (!dialog.open) dialog.showModal();
