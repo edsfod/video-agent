@@ -1082,7 +1082,11 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
     "target, _ = importer.import_summary(sys.argv[1], sys.argv[2], summary_data.markdown(data), source='测试 分阶段', data=data)",
     'print(json.dumps(Path(target).name))',
   ].join('\n');
-  const version = JSON.parse(execFileSync(path.join(VENV, 'python.exe'), ['-c', script, VIDEO, WORKSPACE, file], { env: ENV, encoding: 'utf8', windowsHide: true }));
+  // The CLI's own Python: the checkout's .venv, or the environment `uv tool install .` made (in CI).
+  const local = path.join(VENV, 'python.exe');
+  const tools = () => execFileSync('uv', ['tool', 'dir'], { encoding: 'utf8', windowsHide: true }).trim();
+  const python = fs.existsSync(local) ? local : path.join(tools(), 'video-agent', 'Scripts', 'python.exe');
+  const version = JSON.parse(execFileSync(python, ['-c', script, VIDEO, WORKSPACE, file], { env: ENV, encoding: 'utf8', windowsHide: true }));
   await page.click('.tabs button[data-tab=summary]');
   await page.selectOption('#summary-version-pick', ''); // lists the versions again
   await page.waitForSelector(`#summary-version-pick option[value="${version}"]`, { state: 'attached' });
