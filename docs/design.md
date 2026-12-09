@@ -22,14 +22,14 @@
 
 1. **下载**（可选）：`download URL` 运行 yt-dlp，把视频和网站字幕存进一个文件夹（桌面程序用 `<工作区>\下载\`）。它不开始处理；桌面程序在开着「下载完自动处理」时随后排一个 `process`。
 2. **处理**：`process VIDEO` 读视频，在工作区里写它的文件夹：字幕（旁边或内嵌的字幕，否则加了 `--allow-remote-asr` 用必剪）、画面布局、屏幕区域里的屏幕页、代表画面，以及 `summary-context.md`（字幕和当时屏幕上的画面穿插排列）。
-3. **写总结**，都按选定的模板：
+3. **写总结**：分阶段用自己的规则写单元和两个提纲，其余按选定的模板写线性的「详细内容」加两种视图，两种结构并存（[ADR-0015](adr/0015-staged-only.md)）：
    - 模型 API：`summarize` 发出字幕和画面，写下结果；
    - Agent：Claude Code、Codex 或其他 Agent 照 skill 做，写 `总结.draft.md`，用 `summarize --import` 保存；
    - 分阶段：`summarize --staged` 经 agy 命令行，主对话分单元、写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查、合并、组装，再走同一个导入（[staged-design.md](staged-design.md)）；
    - 网页 AI：`pack` 生成提示词、zip 或文件夹，回答经 `summarize --import` 存回（修好链接）；DeepSeek 网页版由桌面程序一轮轮自动跑；
    - 用户自己的文字，走同一个导入。
 
-   保存时程序照详细内容排出「主线与单元」，并给「要点」加上编号跳转链接和对应画面。新文字只在还没有总结或明确要求时成为 `总结.md`，否则存成一个版本。
+   按模板写的，保存时程序照详细内容排出「主线与单元」，并给「要点」加上编号跳转链接和对应画面。分阶段的成稿是数据（`summary_data.py`），由它生成 Markdown 导入，数据随版本存成同名的 `.json`，总结页从数据画提纲和单元窗口。新文字只在还没有总结或明确要求时成为 `总结.md`，否则存成一个版本。
 4. **合集**：`collection` 把视频编成组；`summarize --collection` 从各集的总结写合集总结或学习提纲。
 
 ## 接口契约
@@ -65,6 +65,8 @@
     pictures.json                             画面集树
     picture-review.json、summary-review.json   网页 AI 多轮复查的状态
     总结.md、总结 (<时间>).md、总结.versions.json   当前总结、其他版本和它们的记录
+    总结.json、总结 (<时间>).json               分阶段写的版本的数据，跟着文字走
+    staged\                                   分阶段：samples\ 各次运行共用，每次运行一个 <开始时间>\（单元表、各单元的稿子、run.json、summary.json）
     .lock                                     process、summarize、fix 运行时持有
   合集\<名字>\
     collection.json                           成员顺序、共用的改正、跳过的视频、跟随的来源
