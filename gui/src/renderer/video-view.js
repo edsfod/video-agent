@@ -23,6 +23,7 @@ export function renderVideo() {
   $('video-name').textContent = baseName(video.path);
   $('video-path').textContent = video.path;
   $('reveal-folder').disabled = !video.info?.processed;
+  $('reveal-folder').title = video.info?.processed ? video.info.folder : '';
   // A collection's video is not in the 视频 list, so there is nothing to take it out of; its page leads back instead.
   $('remove-video').hidden = inCollection(video);
   const holder = state.collections.find((item) => item.videos.some((member) => isVideo(member.video, video)));
@@ -88,13 +89,13 @@ function renderProcess(video) {
       facts.push(['字幕', `${transcript.segments} 段 · ${source}`, '', transcript.source.replace(/^sidecar:/, '')]);
       if (transcript.error) facts.push(['字幕问题', transcript.error]);
       if (manifest.layout) facts.push(['布局', LAYOUT_TEXT[manifest.layout.kind] + (manifest.layout.given ? '（手动指定）' : '')]);
-      if (manifest.screen_pages) facts.push(['屏幕页', `${manifest.screen_pages.length} 页`]);
-      facts.push(['整幅画面', `${manifest.representative_frames.length} 张，补截 ${info.extra_frames.length} 张`]);
+      // Slides from a folder stand for the screen pages; AutoSlides Extractor's are screen pages found another way.
       const slides = manifest.slide_extraction;
       if (slides.imported) facts.push(['课件', `${slides.slides.length} 张`, '', slides.imported]);
-      else if (slides.enabled) facts.push(['PPT', `${slides.slides.length} 张`]);
+      else if (slides.enabled && slides.slides.length) facts.push(['屏幕页', `${slides.slides.length} 页`, '', '由 AutoSlides Extractor 找出']);
+      else if (manifest.screen_pages) facts.push(['屏幕页', `${manifest.screen_pages.length} 页`]);
+      facts.push(['整幅画面', `${manifest.representative_frames.length} 张` + (info.extra_frames.length ? `，补截 ${info.extra_frames.length} 张` : '')]);
       facts.push(['总结', info.summary ? '已生成' : '还没有']);
-      facts.push(['处理结果', info.folder, 'wide']);
     }
     $('process-state').textContent = info.processed ? '已处理过；再次处理会重新抽取画面，已有字幕保留。' : '';
     $('run-process').textContent = info.processed ? '重新处理' : '开始处理';
@@ -400,7 +401,14 @@ async function renderFrames(video) {
   const slides = (manifest.slide_extraction?.slides || []).filter((slide) => slide.time_s !== null);
   const pages = (slides.length ? slides : manifest.screen_pages || []).filter((page) => wanted(page.path));
   $('pages-title').hidden = !pages.length;
-  $('pages-title').textContent = slides.length ? `课件（${pages.length}）` : `屏幕页（${pages.length}）`;
+  const imported = !!manifest.slide_extraction?.imported;
+  $('pages-title').replaceChildren(
+    slides.length && imported ? `课件（${pages.length}）` : `屏幕页（${pages.length}）`,
+    element('span', {
+      className: 'frames-hint',
+      textContent: slides.length && imported ? '从文件夹导入的课件，按时间排' : slides.length ? '由 AutoSlides Extractor 找出的屏幕上出现过的每一页' : '屏幕区域里出现过的每一页',
+    }),
+  );
   $('pages').replaceChildren(...pages.map((page) => card(/** @type {number} */ (page.time_s), page.path)));
   /** @type {[number, string, boolean][]} */
   const items = manifest.representative_frames.map((frame) => [frame.time_s, frame.path, false]);
@@ -409,7 +417,7 @@ async function renderFrames(video) {
     if (match) items.push([+match[1] * 3600 + +match[2] * 60 + +match[3], path, true]);
   }
   const shown = items.filter(([, path]) => wanted(path)).sort((a, b) => a[0] - b[0]);
-  $('frames-title').textContent = `整幅画面（${shown.length}）`;
+  $('frames-title').replaceChildren(`整幅画面（${shown.length}）`, element('span', { className: 'frames-hint', textContent: '按间隔和场景变化抽取，需要时在右上角按时间补截' }));
   box.replaceChildren(...shown.map(([time, path, extra]) => card(time, path, extra)));
 }
 

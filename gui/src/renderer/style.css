@@ -242,9 +242,6 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   box-shadow: 0 1px 2px var(--shadow);
   margin-bottom: 16px;
 }
-.options { display: flex; gap: 16px; margin: 12px 0; }
-.options label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
-.options input { width: 140px; }
 .check { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; cursor: pointer; }
 .check input { margin-top: 4px; }
 .download-then { margin: -2px 0 0; padding: 0 6px; font-size: 12px; color: var(--text-muted); }
@@ -252,18 +249,37 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .limits { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
 .settings .limits label { flex-direction: row; align-items: center; gap: 6px; margin: 0; }
 .limits input { width: 56px; }
-.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; align-items: start; }
-.fact.wide { grid-column: 1 / -1; }
-.fact { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+/* The 处理 tab: what the video has, in one strip; then its options as rows like the settings', buttons at the foot. */
+.facts { display: flex; flex-wrap: wrap; margin-bottom: 16px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 1px 2px var(--shadow); overflow: hidden; }
+.facts:empty { display: none; }
+.fact { flex: 1 1 150px; min-width: 0; padding: 10px 16px; box-shadow: -1px 0 0 var(--border); }
 .fact .label { font-size: 12px; color: var(--text-muted); }
-.fact .value { font-weight: 600; overflow-wrap: anywhere; }
+.fact .value { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.tool-card { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 0; overflow: hidden; }
+.tool-head { display: flex; flex-direction: column; gap: 4px; }
+.tool-head h2 { margin: 0; font-size: 16px; }
+.tool-card .set-row { grid-template-columns: minmax(180px, 32%) minmax(0, 1fr); }
+.tool-card input.narrow { width: 140px; }
+.tool-card label.set-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; cursor: pointer; }
+.tool-foot { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 2px -20px 0; padding: 12px 20px; border-top: 1px solid var(--border); background: var(--bg-sidebar); }
+.tool-foot > button { flex: none; white-space: nowrap; }
+.layout-region { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
 .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
 .toolbar input[type='search'], .toolbar input[type='text'] { width: 280px; }
 
 .transcript { font-size: 14px; }
 .check.inline { margin: 0; align-items: center; font-size: 13px; }
 .check.inline input { margin-top: 0; }
-.corrections { margin-bottom: 12px; }
+/* The 字幕 tab: the lines, with the corrections in a column of their own beside them that stays in view. */
+.transcript-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 20px; align-items: start; }
+.transcript-layout .corrections { position: sticky; top: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.corrections h3 { margin: 0; font-size: 15px; }
+.correction-form { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; }
+.correction-form button { grid-column: 1 / -1; justify-self: end; }
+@media (max-width: 900px) {
+  .transcript-layout { grid-template-columns: minmax(0, 1fr); }
+  .transcript-layout .corrections { position: static; order: -1; }
+}
 .members { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
 .member { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 8px; }
 .member:hover { background: var(--bg-hover); }
@@ -272,10 +288,10 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .member.skipped .name { color: var(--text-muted); text-decoration: line-through; }
 .doc-tabs { padding: 0; margin: 16px 0 12px; }
 #collection-request { width: 100%; box-sizing: border-box; margin-top: 8px; }
-.corrections summary { cursor: pointer; font-weight: 600; }
-.corrections-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.corrections-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.corrections-list:empty { display: none; }
 .correction { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; }
-.corrections form input { flex: 1; min-width: 0; }
+.corrections form input { min-width: 0; }
 .line { display: flex; gap: 12px; padding: 3px 6px; border-radius: 6px; }
 .line:hover { background: var(--bg-hover); }
 .line time { font-family: var(--mono); color: var(--text-muted); font-size: 12px; padding-top: 2px; flex-shrink: 0; }
@@ -289,11 +305,18 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .frame.dropped img { opacity: 0.35; }
 .frame .frame-toggle { position: absolute; top: 6px; right: 6px; padding: 2px 8px; font-size: 12px; opacity: 0; }
 .frame:hover .frame-toggle, .frame.dropped .frame-toggle { opacity: 1; }
-.frames-title { font-size: 13px; color: var(--text-muted); margin: 16px 0 8px; font-weight: 600; }
+/* The 画面 tab: the set of pictures on the left of its bar, taking more pictures on the right; a note after each title. */
+.frames-bar { gap: 10px 14px; }
+.picture-sets { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; min-width: 0; }
+.picture-sets > label:first-child { font-size: 13px; color: var(--text-muted); }
+.picture-sets select { max-width: 420px; }
+.frame-form { display: flex; gap: 6px; }
+.toolbar .frame-form input[type='text'] { width: 210px; }
+.frames-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 14px; color: var(--text); margin: 18px 0 10px; font-weight: 600; }
+.frames-hint { font-size: 12.5px; font-weight: 400; color: var(--text-muted); }
 .pages .frame img { object-fit: contain; }
-.layout-card { margin-top: 12px; }
 .layout-view { position: relative; display: inline-block; max-width: 100%; cursor: crosshair; user-select: none; }
-.layout-view img { display: block; max-width: 100%; }
+.layout-view img { display: block; max-width: 100%; max-height: 440px; }
 .layout-box { position: absolute; border: 2px dashed #f5c518; background: rgba(245, 197, 24, 0.15); pointer-events: none; }
 
 /* The summary's setup: the ways to write it, grouped by who writes, on the left; what the chosen way takes on the
@@ -573,6 +596,7 @@ button.outline-time:hover:not(:disabled) { background: var(--bg-hover); color: v
 .set-check input { margin-top: 4px; flex: none; }
 .set-check span { display: flex; flex-direction: column; gap: 2px; }
 .set-check small { font-size: 12.5px; line-height: 1.55; color: var(--text-muted); }
+.set-check small.warn { color: var(--warn); }
 #settings .settings label.inline-label { flex-direction: row; align-items: center; gap: 6px; }
 .settings-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 24px; border-top: 1px solid var(--border); background: var(--bg-card); }
 @media (max-width: 760px) {

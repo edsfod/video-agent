@@ -338,7 +338,6 @@ devTest('transcript tab lists the lines', async () => {
 
 devTest('a correction gives a cleaned transcript and keeps the original', async () => {
   await page.fill('#transcript-filter', '');
-  await page.click('#corrections summary');
   await page.fill('#correction-wrong', '测试视频');
   await page.fill('#correction-right', '示例视频');
   await page.click('#corrections-form button[type=submit]');
