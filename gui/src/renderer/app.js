@@ -52,6 +52,7 @@ window.__screenshot = async ({ select: index, tab }) => {
   if (tab) {
     state.tab = tab;
     renderTab();
+    if (tab === 'terminal') $('new-terminal').click();
   }
 };
 

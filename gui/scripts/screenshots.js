@@ -1,4 +1,5 @@
 // Regenerates the README screenshots: node scripts/screenshots.js <workspace> <video> [frames-dark ...]
+// The window is 1440 x 900 so the summary's table of contents shows, and off-screen.
 // The video must already be processed (and summarized) in <workspace>. Use publishable content and a neutral path:
 // the path, the summary and the frames all appear in the images. Writes docs/images/<view>-<theme>.webp and
 // <view>-split.webp, light on the left and dark on the right, which the README shows so that every reader sees both
@@ -30,8 +31,8 @@ try {
       fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ workspace, videos: [video], shell: 'cmd' }));
       const png = path.join(temp, `${view}-${theme}.png`);
       execFileSync(require('electron'), [
-        '.', `--user-data=${userData}`, `--screenshot=${png}`, '--select=0', `--tab=${view}`, `--theme=${theme}`, '--wait=4000',
-      ], { cwd: GUI, stdio: 'ignore' });
+        '.', `--user-data=${userData}`, `--screenshot=${png}`, '--select=0', `--tab=${view}`, `--theme=${theme}`, '--wait=4000', '--size=1440x900',
+      ], { cwd: GUI, stdio: 'ignore', env: { ...process.env, VA_E2E_BACKGROUND: '1' } });
       if (!fs.existsSync(png)) throw new Error(`no screenshot for ${view}-${theme}`);
       const webp = path.join(OUT, `${view}-${theme}.webp`);
       execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', png, '-c:v', 'libwebp', '-quality', '88', webp]);

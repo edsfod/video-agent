@@ -51,10 +51,12 @@ function createWindow() {
   });
   win.webContents.on('will-navigate', (event) => event.preventDefault());
 
-  // --screenshot=<file> [--select=<n>] [--tab=<name>]: render, save a PNG and quit (for checks without a person).
+  // --screenshot=<file> [--select=<n>] [--tab=<name>] [--size=<w>x<h>]: render, save a PNG and quit (for checks without a person).
   const option = (name) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.split('=').slice(1).join('=');
   const target = option('screenshot');
   if (target) {
+    const size = option('size')?.match(/^(\d+)x(\d+)$/);
+    if (size) win.setContentSize(Number(size[1]), Number(size[2]));
     if (option('theme')) nativeTheme.themeSource = /** @type {'light' | 'dark'} */ (option('theme')); // light or dark
     win.webContents.once('did-finish-load', async () => {
       await win.webContents.executeJavaScript(

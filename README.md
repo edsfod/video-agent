@@ -22,7 +22,7 @@ QQ 群：1132547729，用 QQ 扫码也可以加入。问题和建议也可以提
 ## 简介
 
 <p align="center">
-  <img src="docs/images/summary-split.webp" width="90%" alt="总结页：选择总结方式，下方是生成的总结；左边浅色，右边深色" />
+  <img src="docs/images/summary-split.webp" width="90%" alt="总结页：选择总结方式，下方是生成的总结，右边是总结的目录；左边浅色，右边深色" />
 </p>
 
 看一个视频（课堂录像、讲座、访谈、教程、新闻）很费时间，看完也记不住。Video Agent 把视频变成一份能代替看视频的笔记：视频讲了什么、要照办的事、日后能用上的内容，每一点都能回到视频的时间点，画面上的内容也写在里面。
@@ -88,7 +88,7 @@ FFmpeg 和 yt-dlp 会作为依赖一起装上，不需要 git。电脑上已经�
 ## 桌面程序
 
 <p align="center">
-  <img src="docs/images/process-split.webp" width="90%" alt="处理页：抽帧间隔、是否用必剪转录、是否用 AutoSlides Extractor 找屏幕页；左边浅色，右边深色" />
+  <img src="docs/images/process-split.webp" width="90%" alt="处理页：最上面是视频的现状，下面是抽帧间隔、是否用必剪转录、是否用 AutoSlides Extractor 找屏幕页；左边浅色，右边深色" />
 </p>
 
 添加本地视频（也可以拖进窗口），或在左上角粘贴链接下载。下载 B 站视频前，先在「设置 → 账号」里登录一次哔哩哔哩，字幕（包括 AI 字幕）会一起下载；抖音要在那里打开一次网页（不用登录）；YouTube 一般不用登录，遇到年龄限制或「确认你不是机器人」时再登录。
@@ -102,7 +102,7 @@ FFmpeg 和 yt-dlp 会作为依赖一起装上，不需要 git。电脑上已经�
 - **终端**：在这个视频的处理结果文件夹里打开 PowerShell、命令提示符或 Git Bash，可以直接运行 `video-agent` 或交互式的 `claude`、`codex`。
 
 <p align="center">
-  <img src="docs/images/frames-split.webp" width="90%" alt="画面页：代表画面和补截的画面；左边浅色，右边深色" />
+  <img src="docs/images/frames-split.webp" width="90%" alt="画面页：上方选画面集、补截和导入课件，下面是屏幕页和代表画面；左边浅色，右边深色" />
 </p>
 
 <p align="center">

@@ -381,7 +381,9 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .markdown .placeholder { color: var(--text-muted); }
 
 .terminal-panel { display: flex; flex-direction: column; }
-.terminal { flex: 1; min-height: 0; background: #1b1a18; border-radius: 10px; padding: 8px; }
+/* Not .terminal: xterm.js puts that class on its own element. content-box, as the fit addon takes the computed height for the space inside. */
+#terminal { flex: 1; min-height: 0; box-sizing: content-box; background: #1b1a18; border-radius: 10px; padding: 8px; }
+#terminal .xterm-viewport { background-color: #1b1a18; }
 .terminal-note { color: #a8a69e; margin: 8px; }
 
 .log { border-top: 1px solid var(--border); background: var(--bg-sidebar); height: 220px; display: flex; flex-direction: column; }
