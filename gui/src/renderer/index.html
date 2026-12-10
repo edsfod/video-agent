@@ -177,7 +177,7 @@
             <div class="toolbar frames-bar">
               <div id="picture-sets" class="picture-sets" hidden>
                 <label for="picture-set">画面集</label>
-                <select id="picture-set" title="总结拿到的画面：处理得到的全部，或网页 AI 筛过、你手动改过的某一套"></select>
+                <select id="picture-set" title="总结拿到的画面：处理得到的全部，或另存的某一套（比如你手动去掉、放回过图的）"></select>
                 <button id="picture-set-use" type="button" class="ghost" title="以后的总结，不管哪种方式，都只拿这套里的画面">以后的总结用这套</button>
                 <label class="check inline"><input id="picture-show-dropped" type="checkbox" /><span id="picture-dropped-label">显示不用的画面</span></label>
               </div>
@@ -229,7 +229,7 @@
                 </div>
                 <div class="row">
                   <button id="run-summary" class="primary">生成总结</button>
-                  <label id="rounds-limit-label" class="limit" hidden title="复查一直在补上或改正时，到这么多轮就停">最多<input id="rounds-limit" type="number" min="1" />轮</label>
+                  <label id="rounds-limit-label" class="limit" hidden title="程序检查一直查出要改的地方时，到这么多轮就停">最多<input id="rounds-limit" type="number" min="1" />轮</label>
                   <button id="export-zip" hidden>导出 zip…</button>
                   <button id="export-folder" hidden title="提示词和图片放在一个文件夹里，图片多于上限时，屏幕页和画面拼成总图">导出文件夹…</button>
                   <label id="export-limit-label" class="limit" hidden>最多<input id="export-limit" type="number" min="2" max="500" />个文件</label>
