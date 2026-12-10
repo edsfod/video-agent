@@ -57,9 +57,8 @@ subprocess.run(
   check=True,
 )
 EXE = OUT / 'video-agent' / 'video-agent.exe'
-# Fail here, not in the installer: the frozen CLI must start, find its template and run the bundled yt-dlp ...
-for args in (['template'], ['_yt-dlp', '--version']):
-  subprocess.run([str(EXE), *args], check=True, capture_output=True)
+# Fail here, not in the installer: the frozen CLI must start and run the bundled yt-dlp ...
+subprocess.run([str(EXE), '_yt-dlp', '--version'], check=True, capture_output=True)
 
 # ... and process a video and pack it with nothing but its own FFmpeg, which exercises every filter it uses.
 work = OUT / 'smoke'
@@ -88,6 +87,8 @@ for args in (
 manifest = next((work / 'out').glob('*/manifest.json'))
 if '"screen_pages"' not in manifest.read_text(encoding='utf-8'):
   sys.exit('frozen CLI wrote no screen pages')
+if not (work / 'm.zip').is_file():  # pack reads the rules from video_agent/prompts
+  sys.exit('frozen CLI wrote no prompt zip')
 shutil.rmtree(work)
 
 sys.path.insert(0, str(ROOT / 'packaging'))
