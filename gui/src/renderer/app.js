@@ -17,9 +17,6 @@ import { renderTab, renderVideo } from './video-view.js';
 async function init() {
   state.settings = await window.va.settings();
   state.env = await window.va.env();
-  for (const button of $$('#skill-targets button[data-skill]:not([data-skill=folder])')) {
-    button.title = `复制到 ${state.env.agents[button.dataset.skill].skills}`;
-  }
   renderUpdate(await window.va.updateState());
   window.va.accounts().then((list) => ((state.accounts = list), renderAccounts()));
   state.videos = state.settings.videos.map((path) => ({ path, info: null }));

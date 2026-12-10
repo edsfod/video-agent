@@ -12,7 +12,7 @@
 | [design.md](design.md) | 数据怎么流、命令行和桌面程序之间的契约、磁盘上的文件、并发；各子系统设计的索引 |
 | [processing-design.md](processing-design.md) | 下载和网站账号、字幕、画面布局和屏幕页、课件、代表画面、补截、压缩 |
 | [summary-design.md](summary-design.md) | 总结的规则和模板、主线与单元、版本和谱系、画面集、导入时做什么和查什么 |
-| [routes-design.md](routes-design.md) | 几种写总结的方式：Agent、分阶段（agy）、模型 API、网页 AI 和 DeepSeek 网页版 |
+| [routes-design.md](routes-design.md) | 几种写总结的方式：分阶段（agy）、模型 API、网页 AI 和 DeepSeek 网页版 |
 | [staged-design.md](staged-design.md) | 分阶段写总结：步骤、状态文件、程序检查、画面、agy 通道、代价 |
 | [app-design.md](app-design.md) | 桌面程序：技术、任务队列和并发、自动处理、界面、终端、日志、托盘 |
 | [collections-design.md](collections-design.md) | 合集、跟随播放列表、合集总结和学习提纲 |

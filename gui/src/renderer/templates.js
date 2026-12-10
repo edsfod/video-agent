@@ -1,6 +1,5 @@
 // Summary templates: the summary page's choice and 设置 → 总结模板, and 设置 → 关于.
 
-import { agentRowsShown, agentRowsValue } from './settings.js';
 import { $, element, failed, LIMITED, markdown, pageVideo, state } from './state.js';
 import { renderSetup } from './summary.js';
 import { SOURCE_PAGE } from './updates.js';
@@ -85,11 +84,6 @@ $('rules-new').onclick = async () => {
   await renderRules();
   window.va.open(/** @type {import('../cli-types').Template} */ (info).path);
 };
-$('skill-view').onclick = async () => {
-  $('skill-text').innerHTML = markdown(await window.va.readSkill());
-  $('skill-dialog').showModal();
-};
-$('close-skill').onclick = () => $('skill-dialog').close();
 
 // 关于: the version and licence, PRIVACY.md shown in a dialog, the licence and third-party notices opened as files.
 export async function renderAbout() {
@@ -133,8 +127,6 @@ $('settings').addEventListener('close', async () => {
   state.settings = await window.va.saveSettings({
     workspace: $('set-workspace').value,
     cli: $('set-cli').value.trim(),
-    // Left as they were shown, the agents stay as saved, so presets installed later still show while none were chosen.
-    agents: JSON.stringify(agentRowsValue()) === agentRowsShown ? state.settings.agents : agentRowsValue(),
     closeToTray: $('set-close-to-tray').checked,
     compressDownloads: $('set-compress-downloads').checked,
     compressLocal: $('set-compress-local').checked,
@@ -156,6 +148,6 @@ $('settings').addEventListener('close', async () => {
   $('set-key').value = '';
   if (result.code !== 0) alert(`API 设置没有保存：${result.err || result.out}`);
   state.env = await window.va.env();
-  renderVideo(); // the routes follow the agent chosen here
+  renderVideo(); // the routes follow the settings: the model API's, and whether agy is found
   if (workspaceChanged) await Promise.all(state.videos.map(refresh));
 });

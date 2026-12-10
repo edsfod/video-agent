@@ -12,7 +12,7 @@
 |---|---|
 | [processing-design.md](processing-design.md) | 下载和网站账号、字幕、画面布局和屏幕页、课件、代表画面、补截、压缩 |
 | [summary-design.md](summary-design.md) | 总结的规则和模板、主线与单元、版本和谱系、画面集、导入时做什么和查什么 |
-| [routes-design.md](routes-design.md) | 几种写总结的方式：Agent、分阶段、模型 API、网页 AI 和 DeepSeek 网页版 |
+| [routes-design.md](routes-design.md) | 几种写总结的方式：分阶段、模型 API、网页 AI 和 DeepSeek 网页版 |
 | [staged-design.md](staged-design.md) | 分阶段写总结：步骤、状态文件、程序检查、画面、agy 通道、代价 |
 | [app-design.md](app-design.md) | 桌面程序：任务队列和并发、自动处理、界面、终端、日志、托盘 |
 | [collections-design.md](collections-design.md) | 合集、跟随播放列表、合集总结和学习提纲 |
@@ -24,7 +24,6 @@
 2. **处理**：`process VIDEO` 读视频，在工作区里写它的文件夹：字幕（旁边或内嵌的字幕，否则加了 `--allow-remote-asr` 用必剪）、画面布局、屏幕区域里的屏幕页、代表画面，以及 `summary-context.md`（字幕和当时屏幕上的画面穿插排列）。
 3. **写总结**：分阶段用自己的规则写单元和两个提纲，其余按选定的模板写线性的「详细内容」加两种视图，两种结构并存（[ADR-0015](adr/0015-one-structure.md)）：
    - 模型 API：`summarize` 发出字幕和画面，写下结果；
-   - Agent：Claude Code、Codex 或其他 Agent 照 skill 做，写 `总结.draft.md`，用 `summarize --import` 保存；
    - 分阶段：`summarize --staged` 经 agy 命令行，主对话分单元、写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查、合并、组装，再走同一个导入（[staged-design.md](staged-design.md)）；
    - 网页 AI：`pack` 生成提示词、zip 或文件夹，回答经 `summarize --import` 存回（修好链接）；DeepSeek 网页版由桌面程序一轮轮自动跑；
    - 用户自己的文字，走同一个导入。
@@ -76,7 +75,7 @@
 %APPDATA%\Video Agent\                        桌面程序：settings.json、logs\、cookies\（临时）、登录分区
 ```
 
-文件夹和文件名（包括中文的）被桌面程序、skill 和总结里的链接读取，改名要做迁移（不变量 `A7`）。
+文件夹和文件名（包括中文的）被桌面程序和总结里的链接读取，改名要做迁移（不变量 `A7`）。
 
 ### 并发
 

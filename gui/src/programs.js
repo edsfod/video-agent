@@ -1,11 +1,10 @@
-// Finding and running programs: the Video Agent CLI (the bundled one, this checkout's, or one on PATH), Claude Code,
-// Codex and the other agents, the shells for the terminal, the plugin and licence files.
+// Finding and running programs: the Video Agent CLI (the bundled one, this checkout's, or one on PATH), agy, the shells
+// for the terminal, and the licence files.
 
 const { app } = require('electron');
 const { execFileSync, spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
-const os = require('node:os');
 const { loadSettings } = require('./settings');
 
 const VERSION = app.getVersion(); // package.json, kept equal to the CLI version
@@ -17,7 +16,7 @@ const UVX_CLI = [
 ];
 
 // An .exe first (started without a shell), then a .cmd or .bat; where.exe may list first a file with no extension that
-// only Git Bash runs (pi's installer puts `pi` beside `pi.cmd`) or Hermes's `hermes.cmd` before its `hermes.exe`.
+// only Git Bash runs, or a .cmd before the .exe beside it.
 function which(name) {
   try {
     const found = execFileSync('where.exe', [name], { encoding: 'utf8', windowsHide: true }).split(/\r?\n/).filter(Boolean);
@@ -49,7 +48,7 @@ function cliCommand() {
   return which('video-agent') ? ['video-agent'] : UVX_CLI;
 }
 
-// Child processes and terminals see the app's own CLI as `video-agent`, so agents and shells can run it too.
+// Child processes and terminals see the app's own CLI as `video-agent`, so shells can run it too.
 function childEnv(extra = {}) {
   /** @type {Record<string, string | undefined>} */
   const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', ...extra };
@@ -68,102 +67,6 @@ function childEnv(extra = {}) {
 
 function splitCommand(text) {
   return (text.match(/"[^"]*"|\S+/g) || []).map((part) => part.replace(/^"|"$/g, ''));
-}
-
-// Agents besides Claude Code and Codex that run one task and exit, with the commands their help gives for that (pi
-// 0.99, Hermes Agent 0.21, DeepSeek Harness's README; dsh is in developer preview). Each reads the skill file as Codex
-// does. None is limited to the workspace the way Codex's sandbox and Claude Code's allowed tools are: they run commands
-// as the user. The user may edit the command in the settings.
-// `installed`: where the program sits inside its desktop app, for one not on PATH: DeepSeek Harness's installer puts
-// `dsh` there and adds nothing to PATH.
-// `model`: the option that names a model for one run (each agent's --help, checked 2026-10-29); DeepSeek Harness has
-// none and takes a patch file instead (dshModel). `skills`: the folder it finds skills in without a plugin (each
-// agent's documentation, checked 2026-10-29): pi reads the Agent Skills folder
-// ~/.agents/skills; Hermes Agent <HERMES_HOME>/skills, one category folder deep (its own skills sit in categories);
-// DeepSeek Harness <dshHome>/skills (its skill-source table).
-// Antigravity's CLI `agy` (winget Google.AntigravityCLI, checked on 1.5.9): `-p` runs one prompt and exits; in that
-// mode an action that would ask is refused, so --dangerously-skip-permissions lets it run the CLI and write the draft,
-// as the other presets do; skills from ~/.gemini/antigravity-cli/skills (its documentation). The effort is part of its
-// model ids (gemini-4-hydrogen-high), so it takes no effort option here.
-const AGENTS = {
-  agy: {
-    name: 'Antigravity CLI',
-    command: 'agy --dangerously-skip-permissions -p {prompt}',
-    model: '--model',
-    skills: () => path.join(os.homedir(), '.gemini', 'antigravity-cli', 'skills'),
-  },
-  pi: { name: 'pi', command: 'pi -p', model: '--model', skills: () => path.join(os.homedir(), '.agents', 'skills') },
-  hermes: {
-    name: 'Hermes Agent',
-    command: 'hermes chat --query-file - -Q',
-    model: '-m',
-    skills: () => path.join(process.env.HERMES_HOME || path.join(os.homedir(), '.hermes'), 'skills', 'media'),
-  },
-  dsh: {
-    name: 'DeepSeek Harness',
-    command: 'dsh --profile headless {prompt}',
-    installed: { app: 'DeepSeek Harness', file: 'resources/runtime/cli/bin/dsh.cmd' },
-    model: 'patch',
-    skills: () => path.join(process.env.DSH_HOME || path.join(os.homedir(), '.dsh'), 'skills'),
-  },
-};
-
-// The folders an app was installed to, from the uninstall entries Windows keeps (any drive), and the default ones.
-function installFolders(app) {
-  const folders = [];
-  for (const hive of ['HKCU', 'HKLM']) {
-    try {
-      const key = `${hive}\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall`;
-      // /f prints only the matching values (DisplayName), so each matching entry is read for its InstallLocation.
-      const reg = (args) => execFileSync('reg.exe', ['query', ...args], { encoding: 'utf8', windowsHide: true });
-      for (const entry of reg([key, '/s', '/f', app, '/d']).match(/^HKEY_\S.*$/gm) || []) {
-        try {
-          const location = /InstallLocation\s+REG_\w+\s+(.+?)\s*$/m.exec(reg([entry.trim(), '/v', 'InstallLocation']))?.[1];
-          if (location) folders.push(location);
-        } catch {
-          // an entry without InstallLocation
-        }
-      }
-    } catch {
-      // no entry, or reg.exe found nothing
-    }
-  }
-  for (const root of [process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs'), process.env.ProgramFiles]) {
-    if (root) folders.push(path.join(root, app));
-  }
-  return folders;
-}
-
-// A preset's program: on PATH, or else inside its app's install folder.
-function presetProgram(key) {
-  const preset = AGENTS[key];
-  const name = splitCommand(preset.command)[0];
-  if (which(name) || !preset.installed) return name;
-  const inside = installFolders(preset.installed.app).map((folder) => path.join(folder, preset.installed.file));
-  return inside.find((file) => fs.existsSync(file)) || name;
-}
-
-const commandFound = (file) => (path.isAbsolute(file) ? fs.existsSync(file) : !!which(file));
-
-// The other agents the summary routes offer, each with its command split and whether that command is here.
-function otherAgents() {
-  const { agents } = loadSettings();
-  const chosen = agents ?? Object.keys(AGENTS).filter((key) => commandFound(presetProgram(key))).map((key) => ({ key }));
-  return chosen.flatMap(({ key, command }) => {
-    const line = (command || '').trim() || AGENTS[key]?.command || '';
-    if (!line) return [];
-    let [file, ...args] = splitCommand(line);
-    if (AGENTS[key] && file === splitCommand(AGENTS[key].command)[0]) file = presetProgram(key); // as the preset names it
-    const name = AGENTS[key]?.name || path.basename(file).replace(/\.(exe|cmd|bat)$/i, '');
-    // A command of your own takes a model where it says {model}.
-    const model = AGENTS[key]?.model || (args.includes('{model}') ? '{model}' : null);
-    return [{ key, name, command: line, file, args, found: commandFound(file), model: !!model }];
-  });
-}
-
-// The folder that holds .claude-plugin/ and skills/: the repository in development, resources/plugin when packaged.
-function pluginRoot() {
-  return app.isPackaged ? path.join(process.resourcesPath, 'plugin') : path.resolve(__dirname, '..', '..');
 }
 
 // PRIVACY.md, the licence and the third-party notices: where the installer puts them, or in the source tree (where
@@ -232,4 +135,4 @@ function runToEnd(command, args, stdin) {
   });
 }
 
-module.exports = { AGENTS, VERSION, aboutFiles, bundledCli, childEnv, cliCommand, commandFound, installFolders, launch, otherAgents, pluginRoot, presetProgram, runToEnd, shells, which };
+module.exports = { VERSION, aboutFiles, bundledCli, childEnv, cliCommand, launch, runToEnd, shells, which };

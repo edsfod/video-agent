@@ -10,38 +10,16 @@ import { renderOutlines } from './summary-view.js';
 import { pictureSetLabel, showImage } from './video-view.js';
 
 const ROUTE_NOTES = {
-  claude: '在后台运行 Claude Code，按 video-agent skill 写总结，会按需补截画面。使用你的 Claude 订阅。',
-  codex: '在后台运行 Codex，按同一份 skill 写总结。使用你的 Codex 订阅。',
   staged: '用 Antigravity 命令行（agy）分阶段写：主对话分单元，几个对话同时写单元（相邻的短单元合在一个对话里），程序检查后只把问题发回原对话改，最后由主对话写全局的部分；短视频可以一个对话写完，检查和修改照旧。只给模型看图的工具，不运行命令。用你的 Antigravity 账号和额度；只能用自带的「标准」模板。',
   api: '用设置里的模型 API 写总结（字幕和画面会发给该服务商）。支持工具调用的模型会按需补截画面。',
   deepseek: '在 DeepSeek 网页版里写总结：程序打开 DeepSeek 窗口（第一次要在里面登录），发去提示词和画面，开着深度思考和智能搜索，写完自动导入。之后每一轮请它对照字幕复查上一稿，补上漏掉的内容，并把程序查出的问题（缺的节、没写到的时间段）和它要补的画面一起发过去，直到复查不再补上或改正，最多的轮数在下面设。每一轮都能在窗口里看到。',
   copy: '把规则、模板和字幕材料复制到剪贴板，贴进任何聊天 AI。要连画面一起给，用「导出 zip」；不收 zip、文件数有上限的（如 DeepSeek 网页版最多 50 个），用「导出文件夹」，屏幕页和画面会拼成总图凑进上限。写好后用「导入总结」存回来，画面链接照样能点开。',
 };
 
-// Each other agent the settings show is a route of its own, keyed as in the settings (pi, hermes, dsh, custom).
-const otherRoute = (route) => state.env.others.find((agent) => agent.key === route);
-// The route's name in task titles; another agent goes by the name the settings give it.
-export const routeName = (route) =>
-  ({ api: '模型 API', claude: 'Claude Code', codex: 'Codex', deepseek: 'DeepSeek 网页', staged: '分阶段 agy' })[route] || otherRoute(route)?.name;
-export const routeMissing = (route) =>
-  (route === 'claude' && !state.env.claude) ||
-  (route === 'codex' && !state.env.codex) ||
-  (route === 'staged' && !state.env.agy) ||
-  otherRoute(route)?.found === false;
-const routeNote = (route) =>
-  (!route && '选一种总结方式。') ||
-  ROUTE_NOTES[route] ||
-  (otherRoute(route)
-    ? `在后台运行 ${otherRoute(route)?.name}，按同一份 skill 写总结。它以你的身份运行命令，不限于工作区。`
-    : '还没有其他 Agent：在「设置」→「其他 Agent」里勾上 pi、Hermes Agent、DeepSeek Harness、Antigravity CLI，或填你自己的命令。');
-
-// With no other agent, a 其他 Agent route still shows, so it can be found, and says where to add one.
-function otherRouteLabels() {
-  const others = state.env.others.length ? state.env.others : [{ key: 'other', name: '其他 Agent' }];
-  return others.map(({ key, name }) =>
-    element('label', { className: 'route route-agent' }, [element('input', { type: 'radio', name: 'route', value: key }), ` ${name}`]),
-  );
-}
+// The route's name in task titles.
+export const routeName = (route) => ({ api: '模型 API', deepseek: 'DeepSeek 网页', staged: '分阶段 agy', copy: '复制材料' })[route];
+export const routeMissing = (route) => route === 'staged' && !state.env.agy;
+const routeNote = (route) => (!route && '选一种总结方式。') || ROUTE_NOTES[route] || '';
 
 // The model and thinking level each route runs with, chosen on the summary page and kept per route. Empty means the
 // route's own default. The lists come from models.js through the main process, read once per route while the window is
@@ -49,7 +27,7 @@ function otherRouteLabels() {
 const CUSTOM_MODEL = '\u0000custom';
 export const modelFor = (route) => (state.settings.routeModels || {})[route] || '';
 export const effortFor = (route) => (state.settings.routeEfforts || {})[route] || '';
-export const modelTakes = (route) => ['api', 'claude', 'codex', 'staged'].includes(route) || !!otherRoute(route)?.model;
+export const modelTakes = (route) => ['api', 'staged'].includes(route);
 // The staged route's fix turns run on a model of their own, kept as the route 'staged-fix'.
 export const FIX_ROUTE = 'staged-fix';
 // How the staged route writes (staged.suggested): by default as the video's length suggests, up to 20 minutes in one
@@ -92,7 +70,7 @@ async function renderModel() {
     select.replaceChildren(
       element('option', {
         value: '',
-        textContent: { api: '默认（设置里的模型）', staged: '默认（gemini-4-hydrogen-high）' }[route] || `默认（${routeName(route)} 自己的设置）`,
+        textContent: { api: '默认（设置里的模型）', staged: '默认（gemini-4-hydrogen-high）' }[route],
       }),
       ...list.models.map((model) => element('option', { value: model.value, textContent: model.label })),
       element('option', { value: CUSTOM_MODEL, textContent: '自定义…' }),
@@ -100,7 +78,7 @@ async function renderModel() {
     select.value = !saved ? '' : known ? saved : CUSTOM_MODEL;
     $('route-model-custom').hidden = select.value !== CUSTOM_MODEL;
     if (select.value === CUSTOM_MODEL) $('route-model-custom').value = saved;
-    // Codex lists the levels each model takes; the others one list for all.
+    // A model may list the levels it takes; otherwise the route's list is for all.
     const levels = list.models.find((model) => model.value === saved)?.efforts || list.efforts;
     $('route-effort-label').hidden = !levels.length;
     $('route-effort').replaceChildren(
@@ -153,14 +131,12 @@ $('route-effort').onchange = () =>
   saveRouteChoice({ routeEfforts: { ...(state.settings.routeEfforts || {}), [String(state.route)]: $('route-effort').value } });
 
 function renderRoutes() {
-  for (const label of $$('#routes .route-agent')) label.remove();
-  $('route-agents').append(...otherRouteLabels());
   if (state.route && !document.querySelector(`input[name=route][value="${state.route}"]`)) state.route = null;
   for (const input of $$('input[name=route]')) {
     const missing = routeMissing(input.value);
     input.disabled = missing;
     input.parentElement.classList.toggle('unavailable', missing);
-    input.parentElement.title = !missing ? '' : input.value === 'staged' ? '没有找到 agy（winget install Google.AntigravityCLI）' : `没有找到 ${otherRoute(input.value)?.file || input.value} 命令`;
+    input.parentElement.title = missing ? '没有找到 agy（winget install Google.AntigravityCLI）' : '';
     input.checked = input.value === state.route;
     // Only the setup above changes: the text below is the same whichever route writes the next one.
     input.onchange = () => {
@@ -192,7 +168,7 @@ export function renderSetup(video) {
   const info = video.info;
   // The staged route writes to the built-in template only: its steps take that template's sections apart.
   const ownTemplate = state.route === 'staged' && chosenTemplate() !== STANDARD_TEMPLATE;
-  $('run-summary').disabled = !info?.processed || !state.route || state.route === 'other' || ownTemplate;
+  $('run-summary').disabled = !info?.processed || !state.route || ownTemplate;
   if (ownTemplate) $('route-note').textContent = `${ROUTE_NOTES.staged} 现在选的是「${chosenTemplate()}」模板，换回「${STANDARD_TEMPLATE}」才能用。`;
   $('run-summary').textContent = state.route === 'copy' ? '复制材料' : info?.summary ? '重新生成总结' : '生成总结';
   $('open-summary').hidden = !info?.summary;
@@ -437,7 +413,6 @@ $('run-summary').onclick = async () => {
     kind: 'summary',
     title: `总结（${name}）：${baseName(video.path)}`,
     route,
-    agent: ['api', 'deepseek', 'staged'].includes(route) ? undefined : route,
     maxFiles: route === 'deepseek' ? state.settings.webFiles || 50 : undefined,
     maxRounds: route === 'deepseek' ? state.settings.webRounds || 6 : undefined,
     video: video.path,
@@ -447,47 +422,6 @@ $('run-summary').onclick = async () => {
     overwrite: false,
   });
 };
-
-// Claude Code stream-json: show text and tool calls; skip the rest.
-export function claudeLine(line) {
-  let event;
-  try {
-    event = JSON.parse(line);
-  } catch {
-    return logAppend(line + '\n');
-  }
-  if (event.type === 'assistant') {
-    for (const block of event.message?.content || []) {
-      if (block.type === 'text' && block.text.trim()) logAppend(block.text.trim() + '\n');
-      if (block.type === 'tool_use') {
-        const input = block.input || {};
-        logAppend(`▸ ${block.name}: ${input.command || input.file_path || input.skill || ''}\n`);
-      }
-    }
-  } else if (event.type === 'result') {
-    if (event.is_error) logAppend(`出错：${event.result || event.subtype}\n`);
-    const cost = event.total_cost_usd ? `，约 ${event.total_cost_usd.toFixed(2)} 美元` : '';
-    logAppend(`\n用时 ${Math.round((event.duration_ms || 0) / 1000)} 秒，${event.num_turns} 轮${cost}\n`);
-  }
-}
-
-// Codex exec --json: show commands and messages.
-export function codexLine(line) {
-  let event;
-  try {
-    event = JSON.parse(line);
-  } catch {
-    return logAppend(line + '\n');
-  }
-  if (event.type === 'error' || event.type === 'turn.failed') {
-    return logAppend(`出错：${event.message || event.error?.message}\n`);
-  }
-  const item = event.item;
-  if (event.type !== 'item.completed' || !item) return;
-  if (item.type === 'error') return logAppend(`提示：${item.message}\n`);
-  if (item.type === 'command_execution') logAppend(`▸ ${item.command}\n`);
-  else if (item.type === 'agent_message' && item.text) logAppend(item.text.trim() + '\n');
-}
 
 // The prompt comes from the CLI (`pack`), the same text the zip holds.
 const packArgs = (video) => [

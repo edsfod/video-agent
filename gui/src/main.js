@@ -1,4 +1,4 @@
-// Electron main process: runs the Video Agent CLI, the Agent CLIs and terminal shells for the window.
+// Electron main process: runs the Video Agent CLI and terminal shells for the window.
 // All media and summary work happens in the CLI; this process only starts processes and relays their output.
 
 const { app, nativeTheme } = require('electron');
@@ -10,7 +10,6 @@ const { Logs } = require('./logs');
 const { createUpdater } = require('./updater');
 const { THEMES, cookiesDir, loadSettings, saveSettings } = require('./settings');
 const { createQueue } = require('./jobs');
-const { refreshPluginsAfterUpdate } = require('./plugins');
 const { registerIpc } = require('./ipc');
 const { createTray, createWindow, showWindow } = require('./window');
 
@@ -42,7 +41,6 @@ if (!app.requestSingleInstanceLock()) {
     createTray();
     nativeTheme.themeSource = THEMES.includes(loadSettings().theme) ? loadSettings().theme : 'system';
     createWindow();
-    if (app.isPackaged) refreshPluginsAfterUpdate().catch((error) => shared.logs.line('warn', `plugin refresh: ${error.message}`));
     // One quiet check a little after start; it only tells the window, it downloads nothing.
     if (loadSettings().checkUpdates !== false && (app.isPackaged || process.env.VA_UPDATE_ROOT)) {
       setTimeout(() => shared.updater.check().catch(() => {}), Number(process.env.VA_UPDATE_DELAY_MS || 8000));

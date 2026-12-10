@@ -109,14 +109,13 @@ $('collection-process-all').onclick = async () => {
 };
 $('collection-summarize-all').onclick = async () => {
   const route = $('collection-route').value;
-  if (route === 'copy') return alert('复制材料这条路线要一集一集地在网页 AI 里写，不能批量。换成 Claude Code、Codex 或模型 API。');
+  if (route === 'copy') return alert('复制材料这条路线要一集一集地在网页 AI 里写，不能批量。换成模型 API。');
   const name = routeName(route);
   for (const member of pageCollection().videos.filter((entry) => !entry.skipped && entry.processed && !entry.summary)) {
     await addTask({
       kind: 'summary',
       title: `总结（${name}）：${baseName(member.video)}`,
       route,
-      agent: route === 'api' ? undefined : route,
       video: member.video,
       folder: member.folder,
       request: '',
@@ -154,7 +153,6 @@ async function writeCollectionFile(guide) {
     folder: item.folder,
     guide,
     route,
-    agent: route === 'api' ? undefined : route,
     request,
     overwrite: false,
   });

@@ -9,8 +9,7 @@ const { send } = shared;
 const models = require('./models');
 const accounts = require('./accounts');
 const { THEMES, cookiesDir, loadSettings, saveSettings } = require('./settings');
-const { AGENTS, VERSION, aboutFiles, bundledCli, childEnv, cliCommand, commandFound, otherAgents, pluginRoot, presetProgram, runToEnd, shells, which } = require('./programs');
-const { installPlugin, installSkill } = require('./plugins');
+const { VERSION, aboutFiles, bundledCli, childEnv, cliCommand, runToEnd, shells, which } = require('./programs');
 
 function insideWorkspace(target) {
   const root = path.resolve(loadSettings().workspace).toLowerCase() + path.sep;
@@ -30,37 +29,19 @@ function registerIpc() {
   ipcMain.handle('theme:preview', (_, theme) => (nativeTheme.themeSource = THEMES.includes(theme) ? theme : 'system'));
   ipcMain.handle('env:info', () => ({
     cli: cliCommand(),
-    claude: which('claude'),
-    codex: which('codex'),
     agy: which('agy'),
-    others: otherAgents(),
-    agents: Object.fromEntries(
-      Object.entries(AGENTS).map(([key, { name, command, skills }]) => [
-        key, { name, command, found: commandFound(presetProgram(key)), skills: skills() },
-      ]),
-    ),
     shells: shells().map(({ id, label }) => ({ id, label })),
-    pluginRoot: pluginRoot(),
     bundled: !!bundledCli(),
   }));
 
-  ipcMain.handle('plugin:install', (_, agent) => installPlugin(agent));
   ipcMain.handle('models:list', (_, route) => {
     const [command, ...prefix] = cliCommand();
-    // The staged route runs agy itself, whether or not it is one of the other agents in the settings.
-    const staged = route === 'staged' ? { key: 'agy', file: which('agy') || 'agy', args: [] } : null;
-    return models.list(staged ? 'agy' : route, {
-      other: staged || otherAgents().find((entry) => entry.key === route),
+    return models.list(route, {
+      agy: which('agy') || 'agy',
       run: (file, args) => runToEnd(file, args),
       cli: (args) => runToEnd(command, [...prefix, ...args]),
     });
   });
-  ipcMain.handle('skill:install', async (_, target) => {
-    if (target !== 'folder') return installSkill(target);
-    const picked = await dialog.showOpenDialog(parent(), { title: '选择 Agent 读 skill 的文件夹', properties: ['openDirectory', 'createDirectory'] });
-    return picked.canceled ? null : installSkill(picked.filePaths[0]);
-  });
-  ipcMain.handle('skill:read', () => fs.readFileSync(path.join(pluginRoot(), 'skills', 'video-agent', 'SKILL.md'), 'utf8'));
   ipcMain.handle('about:info', () => {
     const files = aboutFiles();
     return { version: VERSION, ...files, privacy: fs.readFileSync(files.privacy, 'utf8') };

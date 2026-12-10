@@ -33,9 +33,6 @@ function defaults() {
     bcut: true,
     // AutoSlides Extractor finds the screen pages where it is installed.
     extractor: true,
-    // Other agents shown as summary routes, [{ key, command }]: a key of AGENTS or 'custom', and its command line, where
-    // {prompt} stands for the task if it takes no standard input. null shows the presets found on this computer.
-    agents: null,
     webFiles: 50, // files a chat AI takes at once, for 导出文件夹 (DeepSeek's web chat: 50)
     webRounds: 6, // rounds of the DeepSeek route at most, set on the summary page
   };
@@ -50,10 +47,8 @@ function loadSettings() {
   }
   // Up to 0.2.0 every processing run saved the old fixed cap of 36 frames; it was not a choice, so it no longer caps.
   if (saved.maxFrames === 36) saved.maxFrames = null;
-  // 0.8.2 and 0.8.3 kept one other agent, or none, as `agent` and `agentCommand`.
-  if (!('agents' in saved) && 'agent' in saved) saved.agents = saved.agent ? [{ key: saved.agent, command: saved.agentCommand || '' }] : null;
-  delete saved.agent;
-  delete saved.agentCommand;
+  // Agent routes and copies of the skill are gone; what they kept is dropped.
+  for (const key of ['agent', 'agentCommand', 'agents', 'skillCopies', 'lastVersion']) delete saved[key];
   return { ...defaults(), ...saved };
 }
 

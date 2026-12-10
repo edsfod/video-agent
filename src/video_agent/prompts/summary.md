@@ -1,6 +1,6 @@
 # 总结的规则和模板
 
-本文件由 Agent skill、`summarize` 命令和网页 AI 的材料共用，所以每条路线写出的是同一种总结。用 `video-agent template` 打印。
+本文件由 `summarize` 命令和网页 AI 的材料共用，所以这些路线写出的是同一种总结。用 `video-agent template` 打印。
 
 ## 一、总结给谁看
 

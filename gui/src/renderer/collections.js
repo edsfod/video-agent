@@ -175,12 +175,6 @@ export async function renderCollection() {
   const live = item.videos.filter((member) => !member.skipped);
   $('collection-process-all').disabled = !live.some((member) => !member.processed);
   $('collection-summarize-all').disabled = !live.some((member) => member.processed && !member.summary);
-  const chosen = $('collection-route').value;
-  for (const option of $('collection-route').querySelectorAll('.route-agent')) option.remove();
-  $('collection-route').querySelector('option[value=api]').before(
-    ...state.env.others.map(({ key, name }) => element('option', { className: 'route-agent', value: key, textContent: name })),
-  );
-  $('collection-route').value = chosen;
   if (!$('collection-route').value) $('collection-route').value = 'api';
   for (const option of $('collection-route').options) option.disabled = routeMissing(option.value);
   if ($('collection-route').selectedOptions[0]?.disabled) $('collection-route').value = 'api';

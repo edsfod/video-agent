@@ -4,7 +4,7 @@
 # HEAD (the pre-push hook passes the commit it pushes).
 #
 # The jobs follow how the parts depend on each other: the window drives the real CLI (it must not duplicate its
-# logic), and the installer bundles the CLI, the window and the skill. The CLI's code runs cli and gui, the window's
+# logic), and the installer bundles the CLI and the window. The CLI's code runs cli and gui, the window's
 # code gui, and documentation none. The installer job, the slowest (about 5 minutes: building, installing, updating),
 # runs only for what changes the package or the install: dependencies, the packaging and installer scripts, the icons
 # and the updater. The release workflow builds and
@@ -46,7 +46,7 @@ else
     [ -n "$file" ] || continue
     case "$file" in
       pyproject.toml | uv.lock) why='CLI dependencies: all'; cli=true gui=true installer=true ;;
-      src/* | skills/* | .claude-plugin/* | .agents/* | plugin.json) why='CLI or skill: cli, gui'; cli=true gui=true ;;
+      src/*) why='CLI: cli, gui'; cli=true gui=true ;;
       tests/* | scripts/*) why='CLI tests or maintenance scripts: cli'; cli=true ;;
       gui/test/installer-path.test.js | gui/test/update-install.test.js)
         why='installer: installer'; installer=true ;;

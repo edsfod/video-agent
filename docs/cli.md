@@ -1,6 +1,6 @@
 # 命令行用法
 
-> 给谁看：用命令行工具的用户和 Agent。回答：从下载到总结怎么一步步做。每个命令和选项的完整说明见 [commands.md](commands.md)。
+> 给谁看：用命令行工具的用户。回答：从下载到总结怎么一步步做。每个命令和选项的完整说明见 [commands.md](commands.md)。
 
 按 [README](../README.md) 安装后运行：
 
@@ -72,7 +72,6 @@ video-agent frame "D:\Videos\lecture.mp4" 12:34 1:02:03 -o "D:\Video-Work"
 
 ## 写总结
 
-- Agent：按 skill 写成 `总结.draft.md`，用 `video-agent summarize "<视频>" -o <工作区> --import --source "<名字>"` 保存。
 - 模型 API：`video-agent config` 设好服务商、模型和 key 后，`video-agent summarize "<视频>" -o <工作区>`。
 - 网页 AI：`video-agent pack "<视频>" -o <工作区>` 打印提示词（`--zip`、`--folder` 连画面一起导出），写好的总结用 `summarize --import <文件>` 存回。
 

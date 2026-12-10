@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/images/icon.png" width="112" alt="Video Agent 图标" />
   <h1>Video Agent</h1>
-  <p>从视频到笔记：下载视频，提取字幕和屏幕画面，再由 Agent 写出带时间点和截图的总结。</p>
+  <p>从视频到笔记：下载视频，提取字幕和屏幕画面，再由模型写出带时间点和截图的总结。</p>
   <p>
     <img src="https://img.shields.io/badge/platform-Windows-lightgrey" alt="平台：Windows" />
     <img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue" alt="许可证：AGPL-3.0-or-later" />
@@ -29,11 +29,10 @@ QQ 群：1132547729，用 QQ 扫码也可以加入。问题和建议也可以提
 
 **适用范围**：只支持 Windows。范围和不做的事见 [docs/requirements.md](docs/requirements.md)。
 
-由三部分组成，按需取用：
+由两部分组成，按需取用：
 
 - **桌面程序**：在窗口里完成全部操作，带内嵌终端、任务队列和托盘。
-- **命令行工具** `video-agent`：下载、处理、写总结，供 Agent 和批量处理用。
-- **Agent 插件**：让 Claude Code、Codex 等按同一套规则调用命令行工具、看画面、写总结。
+- **命令行工具** `video-agent`：下载、处理、写总结，供脚本和批量处理用。
 
 ## 能做什么
 
@@ -41,7 +40,6 @@ QQ 群：1132547729，用 QQ 扫码也可以加入。问题和建议也可以提
 - **字幕**：先用视频自带的、旁边的或下载时网站给的字幕；都没有时可以用必剪（B 站的语音识别）转录，音频要你同意才上传。听错的名字和术语可以改正，原字幕不动。
 - **屏幕页和画面**：认出画面里哪块是屏幕、哪块是摄像头，用原始分辨率截下屏幕上出现过的每一页，同一页逐步出现的几步合成一页；其余画面按间隔和场景变化抽取，写总结时还能按时间补截。装了 [AutoSlides Extractor](https://github.com/bit-admin/AutoSlides-Extractor) 时由它找屏幕页。也可以导入一个放着课件图片的文件夹代替截图。
 - **几种写总结的方式**：
-  - **Agent 应用**：Claude Code 或 Codex 按插件里的 skill 写，自己补截画面；设置里也能换成 pi、Hermes Agent、DeepSeek Harness、Antigravity CLI（`agy`）或你自己的命令。
   - **分阶段**：装了 Antigravity 命令行（`winget install Google.AntigravityCLI`）时可选。视频分成单元，几个对话同时写，相邻的短单元合在一个对话里，程序查出漏写的讲话、画面编号和链接的问题，只发回原对话改。长视频后半段也写得细；只能用自带的「标准」模板。写出的总结按单元组织：总结页上有要点提纲和论证提纲两种看法，点一个单元打开它的全部条目，条目下有画面小图，写出来的时间点一点就从那一刻播放视频。其余方式写的是按时间排的详细内容加要点。
   - **模型 API**：Anthropic，或 OpenAI 兼容接口（例如 ModelScope、本地 Ollama）。
   - **网页 AI**：「复制材料」贴进任何聊天 AI，或连画面导出成 zip、文件夹；写好的总结「导入」存回来。程序查出缺漏时生成下一轮复查。
@@ -63,27 +61,7 @@ uv tool install https://github.com/edsfod/video-agent/releases/download/v1.6.0/v
 
 FFmpeg 和 yt-dlp 会作为依赖一起装上，不需要 git。电脑上已经有的 ffmpeg、ffprobe、yt-dlp（包括 [Media Downloader](https://github.com/mhogomchungu/media-downloader) 自带的 yt-dlp）会优先使用。
 
-**Agent 插件**
-
-- 装了桌面程序：在设置里点「安装到 Claude Code」或「安装到 Codex」，从本机安装，不需要 git。
-- 没装桌面程序：下面两组命令从 GitHub 拉取插件，需要电脑上有 git。
-  - Claude Code：在 Claude Code 里运行
-
-    ```
-    /plugin marketplace add edsfod/video-agent
-    /plugin install video-agent@video-agent
-    ```
-
-  - Codex：在终端里运行
-
-    ```bash
-    codex plugin marketplace add edsfod/video-agent
-    codex plugin add video-agent@video-agent
-    ```
-
-- pi、Hermes Agent、DeepSeek Harness、Antigravity CLI：在设置里点「复制到 pi」等按钮，把 skill 文件夹复制到它们读 skill 的地方。别的 Agent 点「复制到其他文件夹…」，选它读 skill 的文件夹；没装桌面程序时，把 `skills/video-agent/` 复制过去。
-
-插件找不到 `video-agent` 命令时，会用 uv 临时拉取同一版本。AutoSlides Extractor 要另外安装，或在桌面程序的设置里下载免安装版。
+AutoSlides Extractor 要另外安装，或在桌面程序的设置里下载免安装版。
 
 ## 桌面程序
 
@@ -99,7 +77,7 @@ FFmpeg 和 yt-dlp 会作为依赖一起装上，不需要 git。电脑上已经�
 - **画面**：列出屏幕页和代表画面，可以按时间补截，手动去掉或放回某张图。
 - **字幕**：查看字幕，改正识别错的名字和术语；之后的总结都用改正后的字幕。
 - **总结**：选择总结方式和模板，显示结果，点画面链接直接看图；在「版本」里查看、对比、设为当前、写备注。
-- **终端**：在这个视频的处理结果文件夹里打开 PowerShell、命令提示符或 Git Bash，可以直接运行 `video-agent` 或交互式的 `claude`、`codex`。
+- **终端**：在这个视频的处理结果文件夹里打开 PowerShell、命令提示符或 Git Bash，可以直接运行 `video-agent`。
 
 <p align="center">
   <img src="docs/images/frames-split.webp" width="90%" alt="画面页：上方选画面集、补截和导入课件，下面是屏幕页和代表画面；左边浅色，右边深色" />
@@ -138,7 +116,7 @@ video-agent summarize "D:\Videos\lecture.mp4" -o D:\Video-Work --import D:\总�
 
 **桌面程序**
 
-- 升级：启动时检查一次有没有新版本，只提示，不自己下载（可在设置里关掉）。点「下载并更新」只下载变化的部分，再点「重启并安装」，装完自动重新打开。github.com 访问不了时改走 GitHub API 和下载镜像；更新文件带签名，签名对不上就不安装。设置、工作区和已装的插件都保留。
+- 升级：启动时检查一次有没有新版本，只提示，不自己下载（可在设置里关掉）。点「下载并更新」只下载变化的部分，再点「重启并安装」，装完自动重新打开。github.com 访问不了时改走 GitHub API 和下载镜像；更新文件带签名，签名对不上就不安装。设置和工作区都保留。
 - 卸载：在 Windows 的「设置 → 应用 → 已安装的应用」里卸载 Video Agent。卸载会从 PATH 里去掉命令行工具、删掉更新缓存；工作区（默认 `Documents\Video Agent`）、设置（`%APPDATA%\Video Agent`、`%APPDATA%\video-agent`）和 Windows 凭据管理器里的 API key 都留着，不要了就手动删。
 
 **只装了命令行工具**

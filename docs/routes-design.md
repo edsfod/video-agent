@@ -1,6 +1,6 @@
 # 写总结的几种方式
 
-> 给谁看：要改某种写总结方式的人和 AI。回答：Agent 应用、分阶段（agy）、模型 API、网页 AI 和 DeepSeek 网页版各怎么工作、为什么这样做。
+> 给谁看：要改某种写总结方式的人和 AI。回答：分阶段（agy）、模型 API、网页 AI 和 DeepSeek 网页版各怎么工作、为什么这样做。
 > 总结的规则、模板、保存和检查见 [summary-design.md](summary-design.md)；DeepSeek 网页版和 agy 的实测行为见 [reference/](reference/)。
 
 ## 一、共同点
@@ -9,27 +9,11 @@
 - 除了模型 API 由 `summarize` 直接保存，其余都经 `summarize --import` 保存（分阶段在命令行里调同一个导入），所以修链接、排「主线与单元」（带数据的分阶段成稿不排）、检查、版本这些处理只有一处。
 - 总结页上每种方式有自己的「模型」和「思考强度」下拉框，按方式分别记住（`routeModels`、`routeEfforts`），合集页也用；「默认」用这种方式自己的设置，「自定义…」可以手填。列表都从各工具自己存的或打印的东西读，不花 token（`gui/src/models.js`）。任务标题和总结的来源写明选了什么。
 - 进总结页时不预先选方式：用户点了才选，没选时「生成总结」不可用（用户定）。「复制材料」排第一，因为它什么都不用装。
-- 总结页的「写法」按谁来写分三组：网页 AI（复制材料、DeepSeek 网页）、本机 Agent（Claude Code、Codex 和设置里勾上的其他 Agent）、本程序调模型（分阶段、模型 API）。右栏放模板、模型、对总结的要求和「生成总结」；模型和要求只在选中的方式用得上时显示。
+- 总结页的「写法」按谁来写分两组：网页 AI（复制材料、DeepSeek 网页）、本程序调模型（分阶段、模型 API）。不经 Agent 应用（[ADR-0015](adr/0015-one-structure.md)）。右栏放模板、模型、对总结的要求和「生成总结」；模型和要求只在选中的方式用得上时显示。
 
-## 二、Agent 应用
+## 二、分阶段（agy）
 
-- Claude Code（`claude -p`）和 Codex（`codex exec`）用用户自己的订阅，能自己补截画面。
-- 其他 Agent：设置里每个预设一行，加一行用户自己的命令，各自打勾、命令可改，标「已找到」或「没有找到」；每个勾上的都是一种写总结的方式（用户定）。没保存过选择时，本机找得到的预设默认勾上。预设：
-  - pi：`pi -p`，任务从标准输入传；
-  - Hermes Agent：`hermes chat --query-file - -Q`，从标准输入传；
-  - DeepSeek Harness：`dsh --profile headless {prompt}`，任务写进临时文件，命令行里只传一行指向它；
-  - Antigravity 命令行：`agy --dangerously-skip-permissions -p {prompt}`（无人值守模式下会询问的操作一律被拒，所以要这个开关）；
-  - 自己的命令：`{prompt}`、`{model}` 写在哪里就填在哪里；不选模型时去掉 `{model}` 和它前面的选项。
-- 这些 Agent 以用户身份运行命令，不像 Codex 有沙箱、Claude Code 有允许的工具列表；设置里写明了这一点。
-- 任务文字对所有 Agent 都一样（`gui/src/jobs.js`）：视频或合集在哪里、读 skill 文件并照做、命令行工具写全路径（Agent 的终端里不一定有它）、按哪个模板写、不读已有的总结（除非用户的要求提到）、写成草稿再用 `summarize --import --source` 保存、导入列出问题就改好再导入一次。
-- 运行前后桌面程序用 `versions --keep`、`--settle` 保住原来的总结（[summary-design.md](summary-design.md)「版本和谱系」）。
-- 模型和思考强度：Claude Code 用文档里的别名和当前的完整名称，`--effort`；Codex 读它下载的模型目录 `~/.codex/models_cache.json` 和每个模型的推理档位（`-c model_reasoning_effort`）；pi 用 `pi --list-models` 和 `--thinking`；Hermes Agent 读它 `config.yaml` 指定的服务商的缓存列表，`--reasoning`；DeepSeek Harness 读它各配置里的模型，没有思考选项，模型用 `--patch` 文件传（整段替换 `agent-default-model`，所以先从 `--dump-config` 读出服务商保留）；`agy` 用 `agy models`，`--model`，思考强度含在模型名里。
-- 找程序：先找 `.exe`，再找 `.cmd`（`where pi` 先列出 cmd.exe 运行不了的 Git Bash 脚本）；预设不在 `PATH` 上时，按卸载信息里的安装目录（任何盘）或默认安装目录找，例如 DeepSeek Harness 的 `resources\runtime\cli\bin\dsh.cmd`。
-- 没装插件的 Agent：设置 → Agent 插件把 `skills/video-agent/` 复制到各预设读 skill 的地方（pi `~/.agents/skills`；Hermes Agent `<HERMES_HOME>/skills/media`；DeepSeek Harness `<DSH_HOME>/skills`；`agy` `~/.gemini/antigravity-cli/skills`），「复制到其他文件夹…」复制到任选的文件夹。只替换不存在的或以前复制的，从不覆盖另一个叫 `video-agent` 的文件夹；更新后和插件一起刷新。在桌面程序里运行时不需要这些：任务里直接写了 skill 文件的路径。
-
-## 三、分阶段（agy）
-
-- 一种独立的方式（用户定，[ADR-0010](adr/0010-staged-channels.md)）：命令行自己跑 `summarize --staged`，经 Antigravity 命令行 `agy` 调模型，不经任何 Agent 应用。主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后主对话写全局的部分。做法见 [staged-design.md](staged-design.md)。
+- 一种独立的方式（用户定，[ADR-0010](adr/0010-staged-channels.md)）：命令行自己跑 `summarize --staged`，经 Antigravity 命令行 `agy` 调模型。主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后主对话写全局的部分。做法见 [staged-design.md](staged-design.md)。
 - 模型只有看图一个工具，不运行命令，读不了视频文件夹以外的文件（自定义 agent 加钩子）；外壳约 2,900 token。
 - 总结页的「模型」是第一稿和主对话的，默认 `gemini-4-hydrogen-high`；「修改轮」另选，默认 `gemini-4-hydrogen-medium`；两个都能选「自定义…」手填。列表来自 `agy models`；思考强度含在模型名里。「写法」选分单元写还是一个对话写完，默认按视频时长建议（[staged-design.md](staged-design.md)「按时长建议写法」）。这种方式不收「对总结的要求」，总结页上不显示那个输入框（用户定）。
 - 分阶段不读模板，用自己的规则（[staged-design.md](staged-design.md)「步骤」）；选了别的模板时这种方式不可用，并写明原因，免得以为写出的是那个模板（用户定）。合集总结和学习提纲不能用这种方式。
@@ -37,9 +21,9 @@
 
 ### 分阶段接哪些通道
 
-只接 agy 命令行。对通道的要求，以及其余通道为什么不接，见 [ADR-0010](adr/0010-staged-channels.md)。
+现在只接 agy 命令行；模型 API 也要接，还没实现。对通道的要求，以及其余通道为什么不接，见 [ADR-0010](adr/0010-staged-channels.md)。
 
-## 四、模型 API
+## 三、模型 API
 
 - `summarize` 把字幕和画面发给配置好的、能看图的模型：Anthropic，或任何 OpenAI 兼容接口（例如 ModelScope、本地 Ollama），写下结果。
 - 服务商和模型支持工具调用时，模型可以要补截：它给出时间，`summarize` 截图发回去，模型接着写；不支持时只用事先抽好的画面。
@@ -48,7 +32,7 @@
 - API key 存在 Windows 凭据管理器，从标准输入传给命令行，从不写进文件和日志。
 - 总是从头写（谱系记为从头写）。
 
-## 五、网页 AI
+## 四、网页 AI
 
 ### 材料
 
@@ -72,7 +56,7 @@
 - 后一轮覆盖前一轮：覆盖这次轮次最后写的那份文字（当前的或某个版本），前提是它还和轮次写的时候一样（`summary-review.json` 记着摘要），且是同一个模板。其余都是新文字：第一稿、收敛之后的回答、手改过的、换了模板的、别的方式写的。每一轮的备注以「未收敛」或「已收敛」结尾。中途断掉的保留最后一轮，同一视频同一模板的下一次运行在新对话里接着跑（`pack --resume`），轮数接着数。
 - `pack --follow-up` 生成下一轮：复查要求、检查结果、候选和保存的上一稿。对话太长（从第一条消息起超过 100,000 字，讲座大约 4 轮）时，下一轮去新对话（`--new-chat`），只带需要的：规则、字幕、在用的画面、这一轮的候选、要求和上一稿；以前的回答和思考都不带。每条消息都会让模型把整个对话重读一遍。
 
-## 六、DeepSeek 网页版
+## 五、DeepSeek 网页版
 
 - 在桌面程序的窗口里像人一样用官方页面 chat.deepseek.com，用户在里面登录一次，登录状态存在它自己的会话里；不用逆向的接口（[ADR-0011](adr/0011-deepseek-official-page.md)）。
 - 一个任务一个窗口，共用同一个登录；结束了的窗口给下一个任务用。它们和其他总结任务一起算进总结的并发数（设置 → 总结，默认 2）。

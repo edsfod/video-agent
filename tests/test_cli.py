@@ -491,14 +491,12 @@ def test_versions_match():
   script = _bump_script()
   python = script.python(__version__)
   root = Path(__file__).resolve().parents[1]
-  for name in ('plugin.json', '.claude-plugin/plugin.json', 'gui/package.json'):
-    assert json.loads((root / name).read_text(encoding='utf-8'))['version'] == __version__, name
+  assert json.loads((root / 'gui/package.json').read_text(encoding='utf-8'))['version'] == __version__
   lock = json.loads((root / 'gui/package-lock.json').read_text(encoding='utf-8'))
   assert lock['version'] == lock['packages']['']['version'] == __version__
   assert f'name = "video-agent"\nversion = "{python}"\n' in (root / 'uv.lock').read_text(encoding='utf-8')
   assert f'\nversion = "{python}"\n' in (root / 'pyproject.toml').read_text(encoding='utf-8')
   wheel = script.wheel(__version__)
-  assert (root / 'skills/video-agent/SKILL.md').read_text(encoding='utf-8').count(wheel) == 2
   # During a pre-release README.md keeps the last full release's link.
   assert (wheel in (root / 'README.md').read_text(encoding='utf-8')) != script.prerelease(__version__)
 
@@ -545,7 +543,6 @@ def test_bump_version_changes_every_file_or_none(tmp_path):
   assert script.current(tmp_path) == '9.9.10-beta'
   assert '\nversion = "9.9.10b0"\n' in text('pyproject.toml')
   assert 'name = "video-agent"\nversion = "9.9.10b0"\n' in text('uv.lock')
-  assert text('skills/video-agent/SKILL.md').count('v9.9.10-beta/video_agent-9.9.10b0-py3-none-any.whl') == 2
   assert json.loads(text('gui/package.json'))['version'] == '9.9.10-beta'
   assert text('README.md') == readme
   script.bump('9.9.10', tmp_path)

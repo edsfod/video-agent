@@ -4,7 +4,7 @@ import { loadCollections } from './collections.js';
 import { renderWorkspaceLock } from './settings.js';
 import { askPlaylist } from './site-accounts.js';
 import { $, element, state } from './state.js';
-import { FIX_ROUTE, claudeLine, codexLine, effortFor, modelFor, modelTakes } from './summary.js';
+import { FIX_ROUTE, effortFor, modelFor, modelTakes } from './summary.js';
 import { STANDARD_TEMPLATE, chosenTemplate } from './templates.js';
 import { addVideos, refresh, renderList } from './video-list.js';
 
@@ -71,10 +71,8 @@ function taskOutput(task, stream, text) {
   for (const line of lines) if (line.trim()) taskLine(task, line);
 }
 
-// stdout of each kind: result JSON for process and download, the Agent's event stream for summaries.
+// stdout of each kind: result JSON for process and download.
 function taskLine(task, line) {
-  if (task.kind === 'summary' && task.route === 'claude') return claudeLine(line);
-  if (task.kind === 'summary' && task.route === 'codex') return codexLine(line);
   let result;
   try {
     result = JSON.parse(line);

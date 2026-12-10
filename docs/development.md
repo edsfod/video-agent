@@ -13,12 +13,11 @@ npm run screenshots -- <工作区> <视频>   # 重新生成 README 的截图
 
 ## 测试
 
-- 命令行：`tests/`，pytest 加 mypy。用真实的 FFmpeg 处理生成的短片；必剪对着本机的假服务器；有一项测试保证 `pyproject.toml`、插件清单、`gui/package.json`、skill 和 README 里的版本号一致。
+- 命令行：`tests/`，pytest 加 mypy。用真实的 FFmpeg 处理生成的短片；必剪对着本机的假服务器；有一项测试保证 `pyproject.toml`、`gui/package.json` 和 README 里的版本号一致。
 - 桌面程序：`gui/test/`，`node --test`。队列规则、更新器的单元测试，和用 Playwright 驱动真实窗口的端到端测试（`gui/test/e2e.test.js`）。先跑 `npm run typecheck`：TypeScript 借 JSDoc 检查 JavaScript，不编译。
   - 设了 `VA_E2E_BACKGROUND`（测试会设）时，窗口开在屏幕外、没有任务栏按钮、不抢焦点，用户可以照常工作。
   - 每个测试结束都关掉打开的对话框、恢复替换掉的文件对话框，一个失败不连累后面的。
   - 端到端测试平时从源码跑；对着解包后的安装包只重跑打包会影响到的那部分和更新测试，其余用 `devTest` 声明。
-  - `gui/test/agents.test.js` 只在设了 `VA_E2E_AGENTS` 时调用真的 Agent。
 - 测试等状态，不等时间。
 - 界面改动除跑测试外，也在本地打开开发窗口实查（用户定）。
 - 给用户看界面：直接在用户屏幕上启动开发窗口，打开到要看的那一页，用单独的 `--user-data` 和测试用的工作区，不碰用户的设置和数据；或者在用户说发布以后装 beta 版，用户从桌面快捷方式打开。不让用户自己去找、启动程序（用户定）。

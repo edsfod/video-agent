@@ -1,6 +1,6 @@
 # 命令参考
 
-> 给谁看：用命令行工具的用户和 Agent。回答：每个命令、每个选项是什么、默认是什么。它是命令行解析器的权威说明；从头到尾怎么用见 [cli.md](cli.md)。
+> 给谁看：用命令行工具的用户。回答：每个命令、每个选项是什么、默认是什么。它是命令行解析器的权威说明；从头到尾怎么用见 [cli.md](cli.md)。
 
 ## 调用
 
@@ -172,7 +172,7 @@ video-agent frame "D:\Videos\lecture.mp4" 1:10 00:41:20 --output "D:\Video-Work"
 
 ### `summarize`
 
-可选。用模型 API 给处理过的视频写 `总结.md`，代替 Agent skill；加 `--staged` 时改为分阶段写，经 agy 命令行（见下）。先用同样的 `--output` 运行 `process`。模型收到 `summary-context.md` 和代表画面（含 `frames/extra/` 里的），照 `template` 打印的规则和模板写。开着工具调用时，模型可以要补截：`summarize` 把每张存进 `frames/extra/` 并把图发回去，最多 `--max-extra-frames` 张。
+可选。用模型 API 给处理过的视频写 `总结.md`；加 `--staged` 时改为分阶段写，经 agy 命令行（见下）。先用同样的 `--output` 运行 `process`。模型收到 `summary-context.md` 和代表画面（含 `frames/extra/` 里的），照 `template` 打印的规则和模板写。开着工具调用时，模型可以要补截：`summarize` 把每张存进 `frames/extra/` 并把图发回去，最多 `--max-extra-frames` 张。
 
 ```text
 video-agent summarize VIDEO [-o WORKSPACE] [--provider anthropic|openai] [--model NAME] [--base-url URL]
@@ -202,7 +202,7 @@ video-agent summarize VIDEO --staged [-o WORKSPACE] [--model NAME] [--fix-model 
 | `--one-conversation` | 关 | 和 `--staged` 一起用：一个对话写完整篇（分单元、各单元、全局一次交出），检查和修改照旧，给短视频用。没跑完的运行按开始时的方式接着跑。视频 20 分钟以内而没加它、或更长却加了它时，进度里提一句，照样按参数跑 |
 | `--collection NAME` | 无 | 不是给视频，而是从合集各集的总结写合集总结（`合集总结.md`） |
 | `--guide` | 关 | 和 `--collection` 一起用：改写学习提纲（`学习提纲.md`） |
-| `--source TEXT` | `导入` | 和 `--import` 一起用：是谁写的，例如 `网页 AI`、`Claude Code`，记在版本里 |
+| `--source TEXT` | `导入` | 和 `--import` 一起用：是谁写的，例如 `网页 AI`，记在版本里 |
 | `--note TEXT` | 无 | 和 `--import` 一起用：记在版本里的备注，例如模型 |
 | `--import [FILE]` | 无 | 不调用模型，保存别处写的总结：一个文件，`-` 表示标准输入，不给值就读总结旁边的草稿（视频文件夹里的 `总结.draft.md`；合集文件夹里的 `合集总结.draft.md` 或 `学习提纲.draft.md`），存好后删掉草稿 |
 
@@ -210,7 +210,7 @@ video-agent summarize VIDEO --staged [-o WORKSPACE] [--model NAME] [--fix-model 
 
 网页 AI 写的总结最后可以有两节，导入时取出。`## 字幕改正` 列出反复听错的写法（`错的写法 → 正确写法`），套进改正后的字幕。`## 画面调整` 列出它不需要的图（`不用：frames/…` 或课件页的路径），导入时从在用的画面集里去掉（见 `pictures`）；以及它缺图的时间段（`补截：00:02:20–00:02:30 应该看到什么`），导入时在那段时间里截最多四张互不相同的候选到 `frames/extra/`，优先取停在屏幕上的画面。
 
-从文件或标准输入导入的回答算网页 AI 的，走多轮复查。只用 `--import` 导入的草稿算 Agent 的：检查一次 Agent 能改的问题（模板的各节、没覆盖的长时间讲话、要点没指到的段、时间点不在所在段的命题、「主线与单元」排不出来的地方、超出结尾的时间）；查出问题时草稿先存下，导入说明要改什么，再运行同一条命令会覆盖刚存的那份，不另加版本。改一次之后还剩的问题照样说明，文字就这样留下。
+从文件或标准输入导入的回答算网页 AI 的，走多轮复查。只用 `--import` 导入的草稿（`总结.draft.md`）：检查一次写的人能改的问题（模板的各节、没覆盖的长时间讲话、要点没指到的段、时间点不在所在段的命题、「主线与单元」排不出来的地方、超出结尾的时间）；查出问题时草稿先存下，导入说明要改什么，再运行同一条命令会覆盖刚存的那份，不另加版本。改一次之后还剩的问题照样说明，文字就这样留下。
 
 导入检查程序看得出的问题：模板的各节（`--template`，默认选定的那个）；`画面调整` 一节（没有要改的写「无」）；两分钟以上有讲话、却没有哪一段的时间范围覆盖的时间段（只提一次，再略过就不再提）；要点一条都没指到的段（按段里的时间或命题编号）；时间点不在所在段范围里的命题；「主线与单元」排不出来的地方（关系用了不存在的编号，接到主结论的条目在 `接上：` 里没写来源）；超出视频结尾的时间点。
 
@@ -238,7 +238,7 @@ video-agent config --delete-key
 video-agent template [NAME] [--list | --use | --default | --edit | --copy NEW | --reset | --accept | --info]
 ```
 
-打印 Agent skill、`summarize` 和 `pack` 遵循的总结规则和 Markdown 模板：选定的那个，或指名的那个。几个模板并存：自带的「标准」（把说法拆成编号的命题，标出事实、观点、推断或引用；要点不漏重要的；自成一体的单元和它们连成的主线；总结者加的以拓展和核对标出），以及用户在 `%APPDATA%\video-agent\templates` 里自己的模板。从没改过的「标准」副本在自带模板更新后让位给新版。`summarize` 和 `pack` 可以用 `--template NAME` 只指定这一次。
+打印 `summarize` 和 `pack` 遵循的总结规则和 Markdown 模板：选定的那个，或指名的那个。几个模板并存：自带的「标准」（把说法拆成编号的命题，标出事实、观点、推断或引用；要点不漏重要的；自成一体的单元和它们连成的主线；总结者加的以拓展和核对标出），以及用户在 `%APPDATA%\video-agent\templates` 里自己的模板。从没改过的「标准」副本在自带模板更新后让位给新版。`summarize` 和 `pack` 可以用 `--template NAME` 只指定这一次。
 
 - `--list`：以 JSON 列出所有模板，选定的标 `current`。
 - `--use`：以后的总结都用指名的模板。
@@ -292,8 +292,6 @@ video-agent versions --collection NAME [--guide] [...]
 - `--use FILE`：把这一版设为当前，当前的变成一个版本。
 - `--delete FILE`：删掉一个版本（从不删当前的）。
 - `--note FILE TEXT`：设置一个版本的备注（`FILE` 可以是 `总结.md`）。
-- `--keep SOURCE`：在别的东西改写文件之前，把当前文字另存为一个版本。
-- `--settle`：`--keep` 为之准备的事做完之后：别的文件已有同样的文字，这份副本删掉；当前文字被直接改写了，记为来自 SOURCE。
 - `--collection NAME`、`--guide`：合集总结或学习提纲，而不是视频的总结。
 
 每个版本记下它写的时候用的画面集（`--json` 里的 `pictures`，见 `pictures`）。
@@ -384,7 +382,7 @@ video-agent collection update "连载" -o D:\Video-Work
     timeline.json
 ```
 
-取到能用的字幕时才有字幕文件。没声音也没字幕的视频得到空的字幕文件；有讲话却没有识别服务的，没有字幕文件，这次标为不完整。`summary-context.md` 有字幕文字和代表画面、幻灯片的相对路径，是 `skills/video-agent/` 里的 Agent skill 或 `summarize` 命令的材料，二者都把 `总结.md` 写在它旁边。源视频不移动、不修改。以前的抽帧和幻灯片结果保留。完整的文件清单见 [design.md](design.md)。
+取到能用的字幕时才有字幕文件。没声音也没字幕的视频得到空的字幕文件；有讲话却没有识别服务的，没有字幕文件，这次标为不完整。`summary-context.md` 有字幕文字和代表画面、幻灯片的相对路径，是写总结的材料，`总结.md` 写在它旁边。源视频不移动、不修改。以前的抽帧和幻灯片结果保留。完整的文件清单见 [design.md](design.md)。
 
 ## 退出状态
 

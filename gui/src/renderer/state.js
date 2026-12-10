@@ -110,5 +110,5 @@ export function element(tag, props = {}, children = []) {
  */
 export const failed = (result) => !!result && typeof result === 'object' && 'error' in result && !!result.error;
 
-// Markdown as HTML that is safe to show: summaries, the skill, PRIVACY.md and release notes.
+// Markdown as HTML that is safe to show: summaries, PRIVACY.md and release notes.
 export const markdown = (text) => DOMPurify.sanitize(/** @type {string} */ (marked.parse(text)));

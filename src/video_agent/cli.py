@@ -284,9 +284,7 @@ def build_parser():
     '--template', metavar='NAME', help='the summary template to follow (default: the chosen one; see template --list)'
   )
   summarize.add_argument('--note', default='', help='with --import: a note kept with this version, such as the model')
-  summarize.add_argument(
-    '--source', default='', help='with --import: what wrote it, such as 网页 AI or Claude Code (default: 导入)'
-  )
+  summarize.add_argument('--source', default='', help='with --import: what wrote it, such as 网页 AI (default: 导入)')
 
   history = commands.add_parser(
     'versions',
@@ -305,15 +303,6 @@ def build_parser():
   history.add_argument('--use', metavar='FILE', help='make this version current; the current text becomes a version')
   history.add_argument('--delete', metavar='FILE', help='delete this version (never the current text)')
   history.add_argument('--note', nargs=2, metavar=('FILE', 'TEXT'), help="set a version's note (FILE may be 总结.md)")
-  history.add_argument(
-    '--keep', metavar='SOURCE', help='keep a copy of the current text as a version before something rewrites the file'
-  )
-  history.add_argument(
-    '--settle',
-    action='store_true',
-    help='after what --keep was for has finished: drop the copy when the text is unchanged, or record a text written '
-    'over the current one as from that SOURCE',
-  )
   history.add_argument('--json', action='store_true', help='print the versions as JSON')
 
   sets = commands.add_parser(
@@ -762,13 +751,6 @@ def _versions(args):
     target = asset_folder(args.output, video) / SUMMARY_NAME
     lock = files.video_lock(target.parent, 'change versions')
   with lock:
-    if args.keep:
-      kept = versions.keep(target, source=args.keep)
-      print(
-        f'kept {kept}' if kept else 'nothing to keep: no current text, or an identical version exists', file=sys.stderr
-      )
-    if args.settle:
-      versions.settle(target)
     if args.note:
       versions.set_note(target, *args.note)
     if args.use:

@@ -29,8 +29,6 @@ export interface Settings {
   compressLocal: boolean;
   bcut: boolean;
   extractor: boolean;
-  /** Other agents shown as summary routes; null shows the presets found on this computer. */
-  agents: { key: string; command?: string }[] | null;
   webFiles: number;
   webRounds: number;
   theme?: 'system' | 'light' | 'dark';
@@ -41,37 +39,12 @@ export interface Settings {
   /** How the staged route writes: '' as the video's length suggests, 'staged' in stages, 'one' in one conversation. */
   stagedWay?: '' | 'staged' | 'one';
   lastUpdateCheck?: unknown;
-  lastVersion?: string;
-  skillCopies?: string[];
-}
-
-export interface OtherAgent {
-  key: string;
-  name: string;
-  command: string;
-  file: string;
-  args: string[];
-  found: boolean;
-  model: boolean;
-}
-
-/** An agent preset (programs.js AGENTS): its name, command line, whether it is installed, where it reads skills. */
-export interface Preset {
-  name: string;
-  command: string;
-  found?: boolean;
-  skills?: string;
 }
 
 export interface EnvInfo {
   cli: string[];
-  claude: string | null;
-  codex: string | null;
   agy: string | null; // the agy command line, for the staged route (summarize --staged)
-  others: OtherAgent[];
-  agents: Record<string, Preset>;
   shells: { id: string; label: string }[];
-  pluginRoot: string;
   bundled: boolean;
 }
 
@@ -94,11 +67,6 @@ export interface CliError {
   error: string;
 }
 
-export interface Outcome {
-  ok: boolean;
-  output: string;
-}
-
 type Updater = ReturnType<typeof createUpdater>;
 
 export interface Va {
@@ -106,8 +74,6 @@ export interface Va {
   saveSettings(changes: Partial<Settings>): Promise<Settings>;
   previewTheme(theme: string): Promise<string>;
   env(): Promise<EnvInfo>;
-  installPlugin(agent: string): Promise<Outcome>;
-  readSkill(): Promise<string>;
   about(): Promise<AboutInfo>;
   accounts(): Answer<typeof accounts.list>;
   accountLogin(key: string): Answer<typeof accounts.login>;
@@ -134,7 +100,6 @@ export interface Va {
   cancelTask(id: string | string[]): Promise<void>;
   retryTask(id: string): Answer<TaskQueue['retry']>;
   models(route: string): Answer<typeof models.list>;
-  installSkill(target: string): Promise<Outcome | null>;
   clearTasks(): Answer<TaskQueue['clearFinished']>;
   onTasks: Listener<ReturnType<TaskQueue['list']>>;
   onJobOutput: Listener<{ id: string; stream: string; text: string }>;

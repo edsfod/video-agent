@@ -12,14 +12,14 @@
 
 Video Agent 把一段视频变成可以读的总结：先整理出字幕和当时屏幕上的画面，再由模型照模板写总结。要解决的问题见 [docs/requirements.md](docs/requirements.md)。
 
-结构是一个核心、三个前端。处理媒体、写总结、保存总结的逻辑都在 Python 命令行工具里；桌面程序、Agent skill 和终端都把它当程序运行，读它的文字或 `--json` 输出。
+结构是一个核心、两个前端。处理媒体、写总结、保存总结的逻辑都在 Python 命令行工具里；桌面程序和终端都把它当程序运行，读它的文字或 `--json` 输出。
 
 ```text
-桌面程序（gui/）            Agent skill（skills/）        终端
-排队、启动 Agent 和终端      Claude Code、Codex 等照着做    用户自己敲命令
-        │                           │                         │
-        └───────────────────────────┼─────────────────────────┘
-                                    ▼
+桌面程序（gui/）                        终端
+排队、DeepSeek 窗口、内嵌终端            用户或脚本敲命令
+        │                                 │
+        └────────────────┬────────────────┘
+                         ▼
                      video-agent 命令行（src/video_agent/）
                                     │
      ┌──────────────┬───────────────┼───────────────┬──────────────────────┐
@@ -49,15 +49,11 @@ Electron。不含处理媒体或写总结的逻辑，只运行命令行和 Agent
 - **主进程**（`gui/src/`）：
   - 启动和共用：`main.js` 启动其余模块和程序；`shared.js` 放各模块共用的窗口、托盘、日志、更新器、任务队列、运行中的任务和终端；`settings.js` 是窗口的设置；`window.js` 管窗口和托盘；`logs.js` 管程序日志和每个任务一份的日志。
   - 页面和主进程之间：`ipc.js` 是页面能调用的全部处理函数；`preload.js` 提供 `window.va`，类型在 `va.d.ts`；`cli-types.d.ts` 是命令行 JSON 的类型，由 `scripts/cli_types.py` 生成。
-  - 任务：`tasks.js` 是队列规则和哪些任务能同时跑，不依赖 Electron；`jobs.js` 拼每种任务的命令行、Agent 路线、下载用的 cookie 和后续任务；`programs.js` 找到并运行命令行、Claude Code、Codex 和其他 Agent、终端，以及插件和许可文件；`models.js` 列出每种写总结的方式提供哪些模型和思考强度。
-  - 外部的程序和网站：`chat-rounds.js`、`deepseek.js` 是 DeepSeek 网页版路线；`accounts.js` 管网站登录和下载用的 cookie；`plugins.js` 安装 Agent 插件、复制 skill；`extractor.js` 把 AutoSlides Extractor 的免安装版下载到数据文件夹，`childEnv` 让命令行用它。
+  - 任务：`tasks.js` 是队列规则和哪些任务能同时跑，不依赖 Electron；`jobs.js` 拼每种任务的命令行、下载用的 cookie 和后续任务；`programs.js` 找到并运行命令行、agy、终端，以及许可文件；`models.js` 列出每种写总结的方式提供哪些模型和思考强度。
+  - 外部的程序和网站：`chat-rounds.js`、`deepseek.js` 是 DeepSeek 网页版路线；`accounts.js` 管网站登录和下载用的 cookie；`extractor.js` 把 AutoSlides Extractor 的免安装版下载到数据文件夹，`childEnv` 让命令行用它。
   - 更新：`updater.js` 管更新源，`update-plan.js` 管差量下载，`update-signature.js` 验证 `latest.yml` 的签名。
 - **页面**（`gui/src/renderer/`）：ES 模块，从 `file://` 加载，没有构建步骤。`app.js` 启动，`state.js` 放状态和共用函数，每个视图一个模块。
 - **安装器**（`gui/installer/`）：NSIS 的补充，PATH 页面和脚本。见 [distribution-design.md](docs/distribution-design.md)。
-
-### `skills/` 和插件清单
-
-`skills/video-agent/SKILL.md` 是给 Agent 的命令行用法；`.claude-plugin/`、`plugin.json` 让 Claude Code 和 Codex 能安装它。桌面程序把它复制到其他 Agent 的 skill 文件夹。
 
 ### `packaging/`、`scripts/`、`.github/`
 
@@ -71,13 +67,13 @@ Electron。不含处理媒体或写总结的逻辑，只运行命令行和 Agent
 
 | 编号 | 不变量 | 违反后果 | 守护位置 |
 |---|---|---|---|
-| `A1` | 处理媒体、写总结、保存总结的逻辑只在命令行里；桌面程序和 skill 只运行命令行、读它的输出 | 三个前端的行为不一致，改一处漏别处 | 无自动检查 |
+| `A1` | 处理媒体、写总结、保存总结的逻辑只在命令行里；桌面程序只运行命令行、读它的输出 | 两个前端的行为不一致，改一处漏别处 | 无自动检查 |
 | `A2` | `--json` 输出、`manifest.json`、`collection.json` 的形状只在 `contract.py` 定义；`gui/src/cli-types.d.ts` 由 `scripts/cli_types.py` 生成，不手改 | 桌面程序读错或读不到字段 | mypy；`tests/conftest.py` 的 `checked_json`；`test_the_apps_types_are_written_from_the_contract` |
 | `A3` | `contract.JSON_VERSION` 只在去掉字段或字段改变含义时加一；`gui/src/renderer/state.js` 的 `CLI_JSON_VERSION` 和它相同 | 桌面程序配着不兼容的命令行运行而不提示 | `test_the_window_reads_the_json_version_the_cli_prints` |
 | `A4` | `collection.json` 带 `schema_version`；比 `contract.COLLECTION_VERSION` 新的拒绝读并说明 | 旧程序读错新格式的合集 | `test_collection_json_carries_its_version_and_a_newer_one_is_refused` |
 | `A5` | 页面在沙箱里运行（`contextIsolation`、`sandbox`、CSP），只经 `window.va` 找主进程 | 页面能直接读写任意文件 | `gui/src/window.js` 的 `webPreferences`；`preload.js` 由 `npm run typecheck` 对照 `va.d.ts` 检查 |
-| `A6` | 版本号在各处一致，只用 `scripts/bump_version.py` 改 | 安装包、wheel、插件和 README 的版本对不上 | `test_versions_match`、`test_bump_version_changes_every_file_or_none` |
-| `A7` | 视频文件夹和文件的名字（含 `总结.md` 等中文名）被桌面程序、skill 和总结里的链接读取；桌面程序和 skill 写的名字与命令行的常量（`evidence.SUMMARY_NAME`、`collection.OVERVIEW`、`collection.GUIDE`、`cli.DOWNLOADS`）一致；改名必须带迁移 | 桌面程序和 skill 找不到文件；已有工作区里的总结和链接失效 | `tests/test_names.py`（名字一致）；迁移无自动检查 |
+| `A6` | 版本号在各处一致，只用 `scripts/bump_version.py` 改 | 安装包、wheel 和 README 的版本对不上 | `test_versions_match`、`test_bump_version_changes_every_file_or_none` |
+| `A7` | 视频文件夹和文件的名字（含 `总结.md` 等中文名）被桌面程序和总结里的链接读取；桌面程序写的名字与命令行的常量（`evidence.SUMMARY_NAME`、`cli.DOWNLOADS`）一致；改名必须带迁移 | 桌面程序找不到文件；已有工作区里的总结和链接失效 | `tests/test_names.py`（名字一致）；迁移无自动检查 |
 | `A8` | 命令行不依赖任何模型服务商的库，也不依赖界面库；模型 API 只在 `model_api.py` 里用 `requests` 走 HTTP | 装命令行要连带装服务商的库；换服务商要改 `model_api.py` 以外的代码 | `pyproject.toml` 的 `dependencies` 只有 `requests`、`imageio-ffmpeg`、`yt-dlp` |
 
 **数据安全约束**（违反会丢失或弄坏用户的数据，或让用户装上不可信的程序）：
@@ -108,9 +104,9 @@ Electron。不含处理媒体或写总结的逻辑，只运行命令行和 Agent
 | 改 `--json` 输出或 `manifest.json`、`collection.json` 的字段 | `contract.py` 和生成它的代码；`uv run scripts/cli_types.py` 重写 `cli-types.d.ts`；去掉字段或改含义时 `JSON_VERSION` 和 `CLI_JSON_VERSION` 一起加一；[docs/commands.md](docs/commands.md) | `uv run pytest`、`npm run typecheck` |
 | 改 `collection.json` 的格式，旧程序读不了 | `contract.COLLECTION_VERSION`；`collection.py` 的读写 | `uv run pytest tests/test_contract.py` |
 | 页面要主进程做一件新的事 | `ipc.js` 的处理函数、`preload.js`、`va.d.ts` | `npm run typecheck` |
-| 加或改命令、选项 | `cli.py`；[docs/commands.md](docs/commands.md)、[docs/cli.md](docs/cli.md)；Agent 要用的写进 `SKILL.md`；窗口要用的改 `jobs.js` | `uv run pytest` |
+| 加或改命令、选项 | `cli.py`；[docs/commands.md](docs/commands.md)、[docs/cli.md](docs/cli.md)；窗口要用的改 `jobs.js` | `uv run pytest` |
 | 改总结模板要模型做的事 | `prompts/summary.md`；[docs/summary-requirements.md](docs/summary-requirements.md)；`packing.py`、`summary_review.py` 里对应的部分 | `uv run pytest tests/test_summarize.py` |
-| 改视频文件夹或文件的名字 | 命令行的常量和迁移代码；`gui/`；`SKILL.md`；`tests/test_names.py` 的表；[docs/design.md](docs/design.md) 的磁盘文件 | `uv run pytest tests/test_names.py`；端到端测试 |
+| 改视频文件夹或文件的名字 | 命令行的常量和迁移代码；`gui/`；`tests/test_names.py` 的表；[docs/design.md](docs/design.md) 的磁盘文件 | `uv run pytest tests/test_names.py`；端到端测试 |
 | 改版本号 | 只运行 `uv run scripts/bump_version.py <版本>` | `test_versions_match` |
 | 改 `packaging/ffmpeg/build.sh` 的版本或编译命令 | 换预编译包，步骤见 [docs/development.md](docs/development.md)「构建」 | `bash packaging/ffmpeg/fetch.sh --verify` |
 | 移动或改名文档、增删需求或 ADR | 代码注释里的 `docs/` 路径；文档里的相对链接和编号；废弃的编号写进所属文件的「已废弃编号」 | `uv run python scripts/verify_doc_references.py` |

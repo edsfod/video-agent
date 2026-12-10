@@ -29,7 +29,7 @@ ARCH_FILE = ROOT / 'ARCHITECTURE.md'
 RETIRED = '## 已废弃编号'
 
 DOC_FILES = [ROOT / 'README.md', ROOT / 'ARCHITECTURE.md', ROOT / 'PRIVACY.md']
-DOC_DIRS = [ROOT / 'docs', ROOT / '.claude' / 'rules', ROOT / 'skills']
+DOC_DIRS = [ROOT / 'docs', ROOT / '.claude' / 'rules']
 DOC_EXCLUDE = [ROOT / 'docs' / 'releases', ROOT / 'docs' / 'user-notes', ROOT / 'docs' / 'release-log.md']
 CODE_DIRS = [
   ROOT / 'src',

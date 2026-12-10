@@ -37,10 +37,10 @@
     ${if} ${isUpdated}
       Abort
     ${endif}
-    !insertmacro MUI_HEADER_TEXT "命令行工具" "让终端和 Agent 也能运行 video-agent"
+    !insertmacro MUI_HEADER_TEXT "命令行工具" "让终端也能运行 video-agent"
     nsDialogs::Create 1018
     Pop $0
-    ${NSD_CreateLabel} 0 0 100% 56u "安装程序自带命令行工具 video-agent。勾选后，会把它所在的文件夹加到当前用户 PATH 环境变量的末尾：新开的终端里可以直接运行 video-agent，Claude Code、Codex 的插件也会用它。卸载时会从 PATH 里移除。"
+    ${NSD_CreateLabel} 0 0 100% 56u "安装程序自带命令行工具 video-agent。勾选后，会把它所在的文件夹加到当前用户 PATH 环境变量的末尾：新开的终端里可以直接运行 video-agent。卸载时会从 PATH 里移除。"
     Pop $0
     ${NSD_CreateCheckbox} 0 62u 100% 12u "把 video-agent 加入 PATH（推荐）"
     Pop $vaPathCheckbox

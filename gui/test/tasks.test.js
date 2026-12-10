@@ -50,7 +50,7 @@ test('processing and summarizing one video never overlap, other videos go ahead'
   const { tasks, add } = queue();
   const processing = add({ kind: 'process', video: 'C:\\v\\one.mp4' });
   const summary = add({ kind: 'summary', video: 'c:/v/ONE.mp4', route: 'api' });
-  const other = add({ kind: 'summary', video: 'C:\\v\\two.mp4', route: 'claude' });
+  const other = add({ kind: 'summary', video: 'C:\\v\\two.mp4', route: 'staged' });
   const frame = add({ kind: 'frame', video: 'C:\\v\\one.mp4', times: ['1'] });
   assert.equal(tasks.get(summary.id).status, 'queued');
   assert.equal(tasks.get(other.id).status, 'running', 'a waiting task does not hold back later ones');

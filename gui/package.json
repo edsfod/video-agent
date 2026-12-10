@@ -55,16 +55,6 @@
     ],
     "extraResources": [
       {
-        "from": "..",
-        "to": "plugin",
-        "filter": [
-          ".claude-plugin/**",
-          ".agents/**",
-          "skills/**",
-          "plugin.json"
-        ]
-      },
-      {
         "from": "../LICENSE",
         "to": "LICENSE.txt"
       },

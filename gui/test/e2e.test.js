@@ -16,7 +16,7 @@ const WORKSPACE = path.join(ROOT, 'workspace');
 const APPDATA = path.join(ROOT, 'appdata');
 const VIDEO = path.join(ROOT, 'media', 'sample clip [e2e].mp4');
 // From a checkout, the repository's own CLI (.venv) comes first on PATH: an installed Video Agent's copy, which the
-// installer puts on PATH for agents and the terminal, would otherwise answer for an older version.
+// installer puts on PATH for the terminal, would otherwise answer for an older version.
 const VENV = path.resolve(GUI, '..', '.venv', 'Scripts');
 const PATH_KEY = Object.keys(process.env).find((key) => key.toUpperCase() === 'PATH') || 'PATH';
 const SEARCH = fs.existsSync(VENV) && !process.env.VA_E2E_EXE ? `${VENV};${process.env[PATH_KEY]}` : process.env[PATH_KEY];
@@ -111,7 +111,7 @@ function fakeDeepSeekApi() {
 }
 
 // The packaged build (VA_E2E_EXE, in CI's installer job) runs only the tests that reach what packaging changes: the
-// bundled CLI and FFmpeg, the plugin and skill files under resources, the licence and privacy files, the terminal's
+// bundled CLI and FFmpeg, the licence and privacy files, the terminal's
 // native module, the tray icon and cookie encryption. The rest, declared with devTest, run on the unpackaged app alone
 // so the whole suite does not run twice.
 // The list of videos and collections is on the library page; a test that works on it goes back there first.
@@ -500,59 +500,6 @@ devTest('copy material puts the rules and transcript on the clipboard', async ()
   assert.match(copied, /我们看看这张图表/);
 });
 
-// Stands in for pi, Hermes Agent and the like: the task comes on standard input, or in the file its command line
-// names where the command has {prompt}; it saves a summary the way the task says.
-const FAKE_AGENT = `
-const fs = require('node:fs');
-const path = require('node:path');
-const { execFileSync } = require('node:child_process');
-const file = /读 (.+) 并完成里面的任务/.exec(process.argv.slice(2).join(' '))?.[1];
-const task = file ? fs.readFileSync(file, 'utf8') : fs.readFileSync(0, 'utf8');
-const video = /总结这个视频：(.+)/.exec(task)[1].trim();
-const workspace = /工作区是 (.+?)，/.exec(task)[1];
-const draft = /写成 (.+?\\.draft\\.md)，/.exec(task)[1];
-fs.writeFileSync(draft, '# 别的 Agent 写的\\n\\n## 概要\\n\\n这是另一个 Agent 按 skill 写的测试总结，任务来自' + (file ? '文件' : '标准输入') + '。\\n');
-execFileSync('video-agent', ['summarize', video, '-o', workspace, '--import', '--source', /--source "([^"]+)"/.exec(task)[1]]);
-if (fs.existsSync(draft)) throw new Error('the import left the draft');
-`;
-
-devTest('another agent writes a summary from standard input or from a task file', async () => {
-  const script = path.join(ROOT, 'fake-agent.js');
-  fs.writeFileSync(script, FAKE_AGENT);
-  const versions = () => JSON.parse(cli(['versions', VIDEO, '-o', WORKSPACE, '--json'])).versions;
-  for (const [command, from] of [[`"${process.execPath}" "${script}"`, '标准输入'], [`"${process.execPath}" "${script}" {prompt}`, '文件']]) {
-    await page.click('#open-settings');
-    await page.waitForSelector('#settings[open]');
-    await page.check('#set-agents input[data-agent=custom]');
-    await page.fill('#set-agents input[data-agent-command=custom]', command);
-    await page.click('#save-settings');
-    await page.click('.tabs button[data-tab=summary]');
-    await page.waitForSelector('#routes .route-agent:has-text("node")');
-    await page.check('input[name=route][value=custom]');
-    await page.click('#run-summary');
-    let found;
-    for (let i = 0; i < 120 && !found; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      found = versions().find((version) => fs.readFileSync(version.path, 'utf8').includes(`任务来自${from}`));
-    }
-    if (!found) {
-      const logs = path.join(ROOT, 'gui-data', 'logs', 'jobs');
-      const [last] = fs.readdirSync(logs).map((name) => path.join(logs, name)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
-      assert.fail(`no version written from the task on ${from}; the job's log:\n${last && fs.readFileSync(last, 'utf8').slice(-1500)}`);
-    }
-    assert.equal(found.source, 'node');
-  }
-  await page.click('#open-settings');
-  for (const key of ['custom', 'pi', 'hermes', 'dsh', 'agy']) await page.uncheck(`#set-agents input[data-agent=${key}]`);
-  await page.click('#save-settings');
-  await page.waitForSelector('#routes .route-agent:has-text("其他 Agent")');
-  // With none chosen it still shows, says where to choose one, and writes nothing.
-  await page.check('input[name=route][value=other]');
-  assert.match(await page.textContent('#route-note'), /设置.*其他 Agent/);
-  assert.equal(await page.isDisabled('#run-summary'), true);
-  await page.check('input[name=route][value=api]');
-});
-
 devTest('a version note is edited in a dialog that starts from the note it has', async () => {
   const listed = () => JSON.parse(cli(['versions', VIDEO, '-o', WORKSPACE, '--json']));
   const [version] = listed().versions;
@@ -685,7 +632,7 @@ devTest('the library page finds by name, and shows collections or videos alone',
   await page.waitForSelector('#video:not([hidden])');
 });
 
-test('settings list the summary templates, a new one shows on the summary page, and the skill reads only', async () => {
+test('settings list the summary templates and a new one shows on the summary page', async () => {
   await page.click('#open-settings');
   await page.waitForSelector('#rules-list .rules-row:has-text("标准"):has-text("正在用")');
   assert.equal(await page.locator('#rules-list button:has-text("恢复自带的")').count(), 0);
@@ -703,10 +650,6 @@ test('settings list the summary templates, a new one shows on the summary page, 
   await page.click('#rules-list .rules-row:has-text("测试模板") button:has-text("删除")');
   await page.waitForFunction(() => !document.querySelector('#route-template option[value="测试模板"]'));
   await app.evaluate(() => globalThis.vaRestoreDialogs());
-  await page.click('#skill-view');
-  await page.waitForSelector('#skill-dialog[open] #skill-text h2');
-  assert.match(await page.textContent('#skill-text'), /A collection/);
-  await page.click('#close-skill');
   await page.click('#settings button[value=cancel]');
 });
 
@@ -1183,21 +1126,20 @@ devTest('chosen videos are deleted together: a downloaded one with its file, a l
 });
 
 devTest('ticked tasks stop together, and 全部停止 stops the rest', async () => {
-  const waiting = path.join(ROOT, 'waiting-agent.js');
-  fs.writeFileSync(waiting, 'setTimeout(() => {}, 120_000);\n');
-  await page.click('#open-settings');
-  await page.waitForSelector('#settings[open]');
-  await page.check('#set-agents input[data-agent=custom]');
-  await page.fill('#set-agents input[data-agent-command=custom]', `"${process.execPath}" "${waiting}"`);
-  await page.click('#save-settings');
-  await page.waitForSelector('#settings[open]', { state: 'hidden' });
-  // Saved once the agent shows as a route; tasks queued before that would not find it.
-  await saved((settings) => settings.agents?.some((agent) => agent.key === 'custom' && /waiting-agent/.test(agent.command)));
-  // Summaries of three videos by an agent that only waits: two run (the default limit), the third is queued.
-  const videos = ['甲', '乙', '丙'].map((name) => path.join(ROOT, `${name}.mp4`));
-  await page.evaluate((all) => Promise.all(all.map((video, i) => window.va.addTask({
-    kind: 'summary', route: 'custom', agent: 'custom', title: `等待${'甲乙丙'[i]}`, video, folder: video,
-  }))), videos);
+  // A page that never finishes: a byte every half second, so yt-dlp keeps reading it and never times out.
+  const sockets = new Set();
+  const server = http.createServer((request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html' });
+    const timer = setInterval(() => response.write(' '), 500);
+    response.on('close', () => clearInterval(timer));
+  });
+  server.on('connection', (socket) => (sockets.add(socket), socket.on('close', () => sockets.delete(socket))));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
+  // Four downloads of it: three run (the default limit), the fourth is queued.
+  await page.evaluate((url) => Promise.all(['甲', '乙', '丙', '丁'].map((name) => window.va.addTask({
+    kind: 'download', title: `等待${name}`, url: `${url}/${encodeURIComponent(name)}`,
+  }))), `http://127.0.0.1:${port}`);
   await library();
   if (await page.isHidden('#log')) await page.click('#open-tasks');
   const item = (name) => `#task-list .task-item:has-text("等待${name}")`;
@@ -1214,41 +1156,18 @@ devTest('ticked tasks stop together, and 全部停止 stops the rest', async () 
   assert.equal(await page.isDisabled('#stop-all'), false);
   assert.equal(await page.isHidden('#stop-picked'), true, 'nothing ticked yet');
   await page.check(`${item('甲')} .pick`);
-  await page.check(`${item('丙')} .pick`);
+  await page.check(`${item('丁')} .pick`);
   assert.equal(await page.textContent('#stop-picked'), '停止所选（2）');
   await page.click('#stop-picked');
   await page.waitForSelector(`${item('甲')} .badge:text("已停止")`);
-  await page.waitForSelector(`${item('丙')} .badge:text("已停止")`);
-  assert.equal(await page.textContent(`${item('乙')} .badge`), '运行中', 'the one not ticked goes on');
+  await page.waitForSelector(`${item('丁')} .badge:text("已停止")`);
+  assert.equal(await page.textContent(`${item('乙')} .badge`), '运行中', 'the ones not ticked go on');
   await page.click('#stop-all'); // its confirm() is accepted
   await page.waitForSelector(`${item('乙')} .badge:text("已停止")`);
+  await page.waitForSelector(`${item('丙')} .badge:text("已停止")`);
   assert.equal(await page.isDisabled('#stop-all'), true);
   assert.equal(await page.$$eval('#task-list .pick', (all) => all.length), 0);
+  for (const socket of sockets) socket.destroy();
+  server.close();
 });
 
-test('the skill is copied into a picked folder, but never over another folder of that name', async () => {
-  const picked = path.join(ROOT, 'skills-home');
-  const other = path.join(ROOT, 'has-a-project');
-  fs.mkdirSync(path.join(other, 'video-agent'), { recursive: true });
-  fs.writeFileSync(path.join(other, 'video-agent', 'pyproject.toml'), '');
-  const pick = (folder) => app.evaluate(({ dialog }, chosen) => {
-    globalThis.vaRestoreDialogs?.(); // the real one, not the stub of the pick before
-    const open = dialog.showOpenDialog;
-    globalThis.vaRestoreDialogs = () => Object.assign(dialog, { showOpenDialog: open });
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [chosen] });
-  }, folder);
-  await page.click('#open-settings');
-  await page.waitForSelector('#settings[open]');
-  await pick(picked);
-  await page.click('#skill-targets button[data-skill=folder]');
-  await page.waitForFunction(() => /已复制到/.test(document.querySelector('#plugin-output').textContent));
-  assert.ok(fs.existsSync(path.join(picked, 'video-agent', 'SKILL.md')));
-  await page.click('#skill-targets button[data-skill=folder]'); // again: the earlier copy is replaced
-  await page.waitForFunction(() => /已复制到/.test(document.querySelector('#plugin-output').textContent));
-  await pick(other);
-  await page.click('#skill-targets button[data-skill=folder]');
-  await page.waitForFunction(() => /不是之前复制的 skill，没有动它/.test(document.querySelector('#plugin-output').textContent));
-  assert.ok(fs.existsSync(path.join(other, 'video-agent', 'pyproject.toml')), 'the other folder is left alone');
-  await app.evaluate(() => globalThis.vaRestoreDialogs());
-  await page.click('#close-settings');
-});

@@ -1,7 +1,7 @@
 # 写作规范：仓库里的文字怎么写
 
 > 给谁看：在本仓库写任何持久文字的人和 AI（文档、代码注释、提交信息、规则文件、发布说明）。回答：每种文字是干什么的、该怎么写、为什么 AI 总写成过程记录、怎么防。
-> 总结提示词（`src/video_agent/prompts/`）和 skill 是产品的一部分，按它们自己的需求写（[summary-requirements.md](summary-requirements.md)），本篇只管它们的注释和提交信息。
+> 总结提示词（`src/video_agent/prompts/`）是产品的一部分，按它们自己的需求写（[summary-requirements.md](summary-requirements.md)），本篇只管它们的注释和提交信息。
 > 文档怎么分、每类信息放在哪见 [doc-rules.md](doc-rules.md)。
 
 ## 一、问题

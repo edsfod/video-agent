@@ -207,13 +207,6 @@
                     </div>
                   </div>
                   <div class="route-group">
-                    <span class="route-group-name">本机 Agent</span>
-                    <div class="route-options" id="route-agents">
-                      <label class="route"><input type="radio" name="route" value="claude" /> Claude Code</label>
-                      <label class="route"><input type="radio" name="route" value="codex" /> Codex</label>
-                    </div>
-                  </div>
-                  <div class="route-group">
                     <span class="route-group-name">本程序调模型</span>
                     <div class="route-options">
                       <label class="route"><input type="radio" name="route" value="staged" /> 分阶段（agy）</label>
@@ -267,7 +260,7 @@
             <div class="toolbar">
               <select id="shell-choice"></select>
               <button id="new-terminal">启动终端</button>
-              <span class="muted">在这个视频的处理结果文件夹里打开；可以运行 video-agent，或交互式的 claude、codex。</span>
+              <span class="muted">在这个视频的处理结果文件夹里打开；可以运行 video-agent。</span>
             </div>
             <div id="terminal" class="terminal"></div>
           </div>
@@ -321,8 +314,6 @@
               <div class="row">
                 <select id="collection-route">
                   <option value="copy">复制材料（网页 AI）</option>
-                  <option value="claude">Claude Code</option>
-                  <option value="codex">Codex</option>
                   <option value="api">模型 API</option>
                 </select>
                 <button id="collection-overview" class="primary">生成合集总结</button>
@@ -383,7 +374,6 @@
             <a href="#set-sec-media">视频处理</a>
             <a href="#set-sec-accounts">账号</a>
             <a href="#set-sec-summary">总结</a>
-            <a href="#set-sec-agents">Agent</a>
             <a href="#set-sec-updates">更新</a>
             <a href="#set-sec-about">关于</a>
           </nav>
@@ -453,7 +443,6 @@
                 <input id="rules-new-name" type="text" spellcheck="false" placeholder="新模板的名字" />
                 <label class="inline-label">照着<select id="rules-new-from"></select></label>
                 <button id="rules-new" type="button">新建并编辑…</button>
-                <button id="skill-view" type="button" class="ghost">查看 skill</button>
               </span>
               <p id="rules-status" class="set-hint"></p>
               <h4>模型 API</h4>
@@ -478,25 +467,6 @@
               </div>
             </section>
 
-            <section id="set-sec-agents" class="set-section">
-              <h3>Agent</h3>
-              <h4>把 skill 装进 Agent</h4>
-              <p class="set-hint">装好以后在 Agent 里直接说「总结这个视频」。从本机安装，不用 git 也不用联网；再点一次会刷新已装的版本，程序更新后也会自动刷新。在本程序里用它们写总结不需要先装。</p>
-              <span class="row">
-                <button id="install-claude" type="button">安装到 Claude Code</button>
-                <button id="install-codex" type="button">安装到 Codex</button>
-              </span>
-              <span class="row" id="skill-targets">
-                <button type="button" data-skill="pi">复制到 pi</button>
-                <button type="button" data-skill="hermes">复制到 Hermes Agent</button>
-                <button type="button" data-skill="dsh">复制到 DeepSeek Harness</button>
-                <button type="button" data-skill="folder">复制到其他文件夹…</button>
-              </span>
-              <pre id="plugin-output" class="plugin-output" hidden></pre>
-              <h4>其他 Agent 写总结</h4>
-              <p class="set-hint">勾上的每一个都会出现在总结的方式里，命令可以改，也可以填你自己的。它们读同一份 skill 照着做，以你的身份运行命令，不像 Codex 那样只能动工作区。命令里写 <code>{prompt}</code> 的，任务放在这个位置；不写的，任务从标准输入传进去。</p>
-              <div id="set-agents" class="agent-rows"></div>
-            </section>
 
             <section id="set-sec-updates" class="set-section">
               <h3>更新</h3>
@@ -607,17 +577,6 @@
       </form>
     </dialog>
 
-    <dialog id="skill-dialog">
-      <div class="logs">
-        <header class="row">
-          <h2>video-agent skill（只读）</h2>
-          <span class="spacer"></span>
-          <button id="close-skill" class="ghost">关闭</button>
-        </header>
-        <p class="muted small-text">这是 Agent 用 video-agent 时照着做的步骤和命令，每次更新都会覆盖，所以只能查看。想改总结的写法，在设置里编辑「总结模板」。</p>
-        <article id="skill-text" class="markdown skill-text"></article>
-      </div>
-    </dialog>
 
     <dialog id="privacy-dialog">
       <div class="logs">

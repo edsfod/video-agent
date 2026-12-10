@@ -1,7 +1,6 @@
 """Set the version everywhere it is written: `uv run scripts/bump_version.py 0.8.3` (or `0.9.2-beta`, `0.9.2-beta.2`).
 
-The CLI, the plugin manifests, the window's package files, uv.lock and the wheel links in README.md and the skill carry
-the version; tests/test_cli.py::test_versions_match checks they agree. Each file must hold the old version where
+The CLI, the window's package files, uv.lock and the wheel link in README.md carry the version; tests/test_cli.py::test_versions_match checks they agree. Each file must hold the old version where
 expected, or nothing is written. The release notes, docs/releases/v<version>.md, are written by hand; the script says
 when they are missing.
 
@@ -75,16 +74,6 @@ def wheel(version):
   return f'releases/download/v{version}/video_agent-{python(version)}-py3-none-any.whl'
 
 
-def _wheels(count):
-  def change(text, old, new):
-    found = text.count(wheel(old))
-    if found != count:
-      raise ValueError(f'{wheel(old)!r} found {found} times, expected {count}')
-    return text.replace(wheel(old), wheel(new))
-
-  return change
-
-
 def _readme(text, old, new):
   """The one wheel link, of the last full release: left during a pre-release, and replaced by the next full one."""
   links = re.findall(r'releases/download/v[^/\s]+/video_agent-[^-\s]+-py3-none-any\.whl', text)
@@ -98,13 +87,10 @@ def _readme(text, old, new):
 CHANGES = {
   'src/video_agent/__init__.py': _replace("__version__ = '{}'", 1),
   'pyproject.toml': lambda text, old, new: _replace('\nversion = "{}"\n', 1)(text, python(old), python(new)),
-  'plugin.json': lambda text, old, new: _json(text, old, new, [('version',)]),
-  '.claude-plugin/plugin.json': lambda text, old, new: _json(text, old, new, [('version',)]),
   'gui/package.json': lambda text, old, new: _json(text, old, new, [('version',)]),
   'gui/package-lock.json': lambda text, old, new: _json(text, old, new, [('version',), ('packages', '', 'version')]),
   'uv.lock': _uv_lock,
   'README.md': _readme,
-  'skills/video-agent/SKILL.md': _wheels(2),
 }
 
 

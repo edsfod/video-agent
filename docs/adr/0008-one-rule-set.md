@@ -24,4 +24,4 @@
 
 ## 影响
 
-- 和现有实现还不一致的地方：一次写整篇的模板 `src/video_agent/prompts/summary.md`、`video-agent template` 和总结页、设置里的模板选择还在，模型 API、网页 AI、Agent 应用按它写。
+- 和现有实现还不一致的地方：一次写整篇的模板 `src/video_agent/prompts/summary.md`、`video-agent template` 和总结页、设置里的模板选择还在，模型 API 和网页 AI 按它写。

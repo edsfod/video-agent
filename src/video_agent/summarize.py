@@ -1,5 +1,5 @@
-"""Write 总结.md from a processed video's evidence with a model API; the Agent skill and chat AIs (packing.py,
-importer.py) are the other routes.
+"""Write 总结.md from a processed video's evidence with a model API; chat AIs (packing.py, importer.py) and the
+staged run (staged.py) are the other routes.
 
 The model sees the transcript, every screen page and the representative frames, within an image budget (evidence.py).
 Where the provider supports tool calling it can ask for more frames: the `frame` tool saves one into `frames/extra/`
