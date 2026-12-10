@@ -9,7 +9,7 @@
 - **模板**：`src/video_agent/prompts/summary.md`（`video-agent template` 打印）。所有路线都读它：Agent skill、`summarize`、网页 AI 的材料。
 - **网页 AI 的附加部分**：在 `src/video_agent/packing.py` 里，只有网页 AI 的材料会带上。包括 `reminder`（材料末尾重复模板的「自查」，再加三条网页 AI 才有的事）、`review_section`（复查轮的要求）、`CORRECTIONS_SECTION`、`PICTURES_SECTION`，以及认图、总图、新对话的说明。
 - **其他路线的附加部分**：`summarize.py` 的截帧工具提示，`skills/video-agent/SKILL.md` 的步骤，`gui/src/jobs.js` 给 Agent 的任务。
-- **分阶段的规则**：`src/video_agent/prompts/staged.md`，按 `SUM-06` 的结构写（单元、单元树、主线、两个提纲），只给分阶段用；各步取用到的节（`staged.RULES`），步骤怎么做、交回什么写在 `staged_prompts.py`（[ADR-0015](adr/0015-staged-only.md)）。
+- **分阶段的规则**：`src/video_agent/prompts/staged.md`，按 `SUM-06` 的结构写（单元、单元树、主线、两个提纲），只给分阶段用；各步取用到的节（`staged.RULES`），步骤怎么做、交回什么写在 `staged_prompts.py`（[ADR-0015](adr/0015-one-structure.md)）。
 
 「模板」一列写模板里的节（如「二·来源」），「分阶段」一列写 `staged.md` 里的节；也可以是「程序」：不由模型去做、由程序做到的，例如一次写整篇时「主线与单元」由 `src/video_agent/forest.py` 照详细内容里的关系排出（见 [summary-design.md](summary-design.md)），分阶段的两个提纲由 `summary_data.view` 排出。只属于一种结构的要求，另一列写「不适用」。
 
@@ -20,7 +20,7 @@
 | PRM-A1 | 读者没看过视频，要写到他能看懂、能用上 | 一 | 一 |
 | PRM-A2 | 读者要能分清：视频说的、视频引用别人的、总结者加的 | 一、二·来源 | 一、二·来源 |
 | PRM-A3 | 用用户要求的语言写，没有要求就用视频的语言 | 一 | 一 |
-| PRM-A4 | 所有路线共用一份模板 | 开头 | 不适用：分阶段用自己的规则（[ADR-0015](adr/0015-staged-only.md)） |
+| PRM-A4 | 所有路线共用一份模板 | 开头 | 不适用：分阶段用自己的规则（[ADR-0015](adr/0015-one-structure.md)） |
 
 ## 条目和归类
 

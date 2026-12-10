@@ -1,12 +1,12 @@
 # 总结
 
 > 给谁看：要改总结的规则、模板或保存流程的人和 AI。回答：规则怎么组织、模板、「主线与单元」怎么排、「要点」上的链接怎么加、版本和谱系、画面集、导入时做什么和查什么。
-> 两种结构并存（[ADR-0015](adr/0015-staged-only.md)）：分阶段写单元和两个提纲，程序存成数据（[staged-design.md](staged-design.md)）；其余方式按模板写线性的「详细内容」加两种视图。第一、三节只讲按模板写的结构；版本、画面集、导入两种都用。
+> 两种结构并存（[ADR-0015](adr/0015-one-structure.md)）：分阶段写单元和两个提纲，程序存成数据（[staged-design.md](staged-design.md)）；其余方式按模板写线性的「详细内容」加两种视图。第一、三节只讲按模板写的结构；版本、画面集、导入两种都用。
 > 规则要让模型做到的每一件事见 [summary-requirements.md](summary-requirements.md)；几种写总结的方式（Agent、分阶段、模型 API、网页 AI）见 [routes-design.md](routes-design.md)。
 
 ## 一、规则
 
-- 按模板写的方式共用一份规则（[ADR-0008](adr/0008-one-template.md)）：`src/video_agent/prompts/summary.md`（`video-agent template` 打印）。分阶段不读它，用自己的 `prompts/staged.md`（[staged-design.md](staged-design.md)），所以分阶段和别的方式写出的不是同一种总结。改规则先改 summary-requirements.md，再照它改；每条规则只写在一处，用中文（用户定）。
+- 按模板写的方式共用一份规则（[ADR-0008](adr/0008-one-rule-set.md)）：`src/video_agent/prompts/summary.md`（`video-agent template` 打印）。分阶段不读它，用自己的 `prompts/staged.md`（[staged-design.md](staged-design.md)），所以分阶段和别的方式写出的不是同一种总结。改规则先改 summary-requirements.md，再照它改；每条规则只写在一处，用中文（用户定）。
 - 规则从三个原则推出，不针对某个视频出的毛病加特例（用户定）：
   1. **一个正文，两种视图。**「详细内容」是正文，每个条目只写一次、编号；「要点」（按时间）和「主线与单元」（按逻辑）只用编号指向正文。要点由模型写，每条写时间段和编号，不写画面链接；编号的链接和画面由程序从正文带过来（「主线与单元和要点」）。没有「时间线」：详细内容的分段已经按时间排，要点按时间指向它们（用户定）。
   2. **每句话按它做什么归类。** 断言了什么的是命题，进详细内容；对观众的要求或告知是事项，进「需留意」，讲者为它讲的理由才是命题。

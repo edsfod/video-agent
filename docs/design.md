@@ -22,7 +22,7 @@
 
 1. **下载**（可选）：`download URL` 运行 yt-dlp，把视频和网站字幕存进一个文件夹（桌面程序用 `<工作区>\下载\`）。它不开始处理；桌面程序在开着「下载完自动处理」时随后排一个 `process`。
 2. **处理**：`process VIDEO` 读视频，在工作区里写它的文件夹：字幕（旁边或内嵌的字幕，否则加了 `--allow-remote-asr` 用必剪）、画面布局、屏幕区域里的屏幕页、代表画面，以及 `summary-context.md`（字幕和当时屏幕上的画面穿插排列）。
-3. **写总结**：分阶段用自己的规则写单元和两个提纲，其余按选定的模板写线性的「详细内容」加两种视图，两种结构并存（[ADR-0015](adr/0015-staged-only.md)）：
+3. **写总结**：分阶段用自己的规则写单元和两个提纲，其余按选定的模板写线性的「详细内容」加两种视图，两种结构并存（[ADR-0015](adr/0015-one-structure.md)）：
    - 模型 API：`summarize` 发出字幕和画面，写下结果；
    - Agent：Claude Code、Codex 或其他 Agent 照 skill 做，写 `总结.draft.md`，用 `summarize --import` 保存；
    - 分阶段：`summarize --staged` 经 agy 命令行，主对话分单元、写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查、合并、组装，再走同一个导入（[staged-design.md](staged-design.md)）；

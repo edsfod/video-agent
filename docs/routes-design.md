@@ -5,7 +5,7 @@
 
 ## 一、共同点
 
-- 每种方式都按选定的模板写，规则是同一份，写出的是同一种总结（[summary-design.md](summary-design.md)）。
+- 分阶段按自己的规则写新结构，不读模板；其余方式按选定的模板写线性正文（[summary-design.md](summary-design.md)）。都改成写新结构见 [ADR-0015](adr/0015-one-structure.md)，还没实现。
 - 除了模型 API 由 `summarize` 直接保存，其余都经 `summarize --import` 保存（分阶段在命令行里调同一个导入），所以修链接、排「主线与单元」（带数据的分阶段成稿不排）、检查、版本这些处理只有一处。
 - 总结页上每种方式有自己的「模型」和「思考强度」下拉框，按方式分别记住（`routeModels`、`routeEfforts`），合集页也用；「默认」用这种方式自己的设置，「自定义…」可以手填。列表都从各工具自己存的或打印的东西读，不花 token（`gui/src/models.js`）。任务标题和总结的来源写明选了什么。
 - 进总结页时不预先选方式：用户点了才选，没选时「生成总结」不可用（用户定）。「复制材料」排第一，因为它什么都不用装。
@@ -29,7 +29,7 @@
 
 ## 三、分阶段（agy）
 
-- 一种独立的方式（用户定，[ADR-0010](adr/0010-staged-through-agy.md)）：命令行自己跑 `summarize --staged`，经 Antigravity 命令行 `agy` 调模型，不经任何 Agent 应用。主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后主对话写全局的部分。做法见 [staged-design.md](staged-design.md)。
+- 一种独立的方式（用户定，[ADR-0010](adr/0010-staged-channels.md)）：命令行自己跑 `summarize --staged`，经 Antigravity 命令行 `agy` 调模型，不经任何 Agent 应用。主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后主对话写全局的部分。做法见 [staged-design.md](staged-design.md)。
 - 模型只有看图一个工具，不运行命令，读不了视频文件夹以外的文件（自定义 agent 加钩子）；外壳约 2,900 token。
 - 总结页的「模型」是第一稿和主对话的，默认 `gemini-4-hydrogen-high`；「修改轮」另选，默认 `gemini-4-hydrogen-medium`；两个都能选「自定义…」手填。列表来自 `agy models`；思考强度含在模型名里。「写法」选分单元写还是一个对话写完，默认按视频时长建议（[staged-design.md](staged-design.md)「按时长建议写法」）。这种方式不收「对总结的要求」，总结页上不显示那个输入框（用户定）。
 - 分阶段不读模板，用自己的规则（[staged-design.md](staged-design.md)「步骤」）；选了别的模板时这种方式不可用，并写明原因，免得以为写出的是那个模板（用户定）。合集总结和学习提纲不能用这种方式。
@@ -37,7 +37,7 @@
 
 ### 分阶段接哪些通道
 
-只接 agy 命令行。对通道的要求，以及其余通道为什么不接，见 [ADR-0010](adr/0010-staged-through-agy.md)。
+只接 agy 命令行。对通道的要求，以及其余通道为什么不接，见 [ADR-0010](adr/0010-staged-channels.md)。
 
 ## 四、模型 API
 
