@@ -94,8 +94,9 @@ function cliArgs(task) {
     case 'summary': {
       const args = ['summarize', task.video, ...out];
       if (task.model) args.push('--model', task.model);
-      // Both write through the staged run: agy, or the model API set in the settings.
-      args.push('--channel', task.route === 'api' ? 'api' : 'agy');
+      // All write through the staged run: agy (the route 'staged'), the model API set in the settings, or another
+      // command line, whose route is its --channel name.
+      args.push('--channel', task.route === 'staged' ? 'agy' : task.route);
       if (task.oneConversation) args.push('--one-conversation');
       if (task.fixModel) args.push('--fix-model', task.fixModel);
       if (task.effort) args.push('--effort', task.effort);
@@ -122,8 +123,8 @@ function removeLeftovers(video) {
 
 function startTask(task) {
   if (task.kind === 'summary' && task.route === 'deepseek') return chatRounds.startDeepSeek(task);
-  // The staged run is the CLI's own (summarize --staged), through agy or the model API.
-  if (task.kind === 'summary' && !['api', 'staged'].includes(task.route)) {
+  // The staged run is the CLI's own (summarize --staged), through agy, the model API or another command line.
+  if (task.kind === 'summary' && !['api', 'staged', 'claude', 'codex', 'pi', 'grok', 'hermes', 'dsh'].includes(task.route)) {
     shared.queue.output(task.id, 'stderr', `没有「${task.route}」这种写法。\n`);
     return shared.queue.exited(task.id, -1);
   }

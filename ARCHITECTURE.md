@@ -38,7 +38,7 @@ Video Agent 把一段视频变成可以读的总结：先整理出字幕和当�
 - **视频和字幕**：`download.py` 运行 yt-dlp；`transcript.py` 读、挑、写带时间的字幕；`providers/bcut.py` 是必剪语音识别；`corrections.py` 是字幕改正（`fix`）。见 [processing-design.md](docs/processing-design.md)。
 - **画面**：`media.py` 运行 FFmpeg 和 ffprobe；`layout.py` 找屏幕区域和摄像头区域；`page_rules.py` 决定留哪些屏幕页，是纯函数，不运行 FFmpeg，用合成的图测试；`slide_extractor.py` 接 AutoSlides Extractor 和导入的课件；`compress.py` 原地重编码成 AV1。见 [processing-design.md](docs/processing-design.md)。
 - **处理**：`processor.py` 实现 `process`，建视频文件夹、`manifest.json` 和 `summary-context.md`；`evidence.py` 读处理过的文件夹和清单。
-- **写总结**：`staged.py` 是步骤和检查；通道 `staged_agy.py`、`staged_api.py`（经 `model_api.py`）、`staged_chat.py`（网页 AI）；各步的提示 `staged_prompts.py`，规则 `prompts/staged.md`；`summary_data.py` 是成稿的数据。见 [staged-design.md](docs/staged-design.md)。
+- **写总结**：`staged.py` 是步骤和检查；通道 `staged_agy.py`、`staged_cli.py`（其他命令行）、`staged_api.py`（经 `model_api.py`）、`staged_chat.py`（网页 AI）；各步的提示 `staged_prompts.py`，规则 `prompts/staged.md`；`summary_data.py` 是成稿的数据。见 [staged-design.md](docs/staged-design.md)。
 - **总结的保存**：`importer.py` 是唯一的保存入口；`versions.py` 管版本和谱系；`pictures.py` 管画面集。见 [summary-design.md](docs/summary-design.md)。
 - **合集和删除**：`collection.py`、`removal.py`。见 [collections-design.md](docs/collections-design.md)。
 

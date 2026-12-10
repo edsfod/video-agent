@@ -22,6 +22,7 @@ from . import (
   staged_agy,
   staged_api,
   staged_chat,
+  staged_cli,
   summary_data,
   transcript,
   versions,
@@ -109,7 +110,9 @@ def build_parser():
   download.add_argument('--auto', action='store_true', help='with --follow: let the window check the list on its own')
 
   tools = commands.add_parser(
-    'tools', help='the external programs this would use: FFmpeg, ffprobe, yt-dlp and AutoSlides Extractor (null: none)'
+    'tools',
+    help='the external programs this would use: FFmpeg, ffprobe, yt-dlp, AutoSlides Extractor and the command lines '
+    'that can write summaries (null: none)',
   )
   tools.add_argument('--json', action='store_true', help='print them as one JSON object')
 
@@ -218,21 +221,24 @@ def build_parser():
   )
   summarize.add_argument('--provider', choices=tuple(settings.PROVIDERS), help='default: the one set with config')
   summarize.add_argument(
-    '--model', help=f'through agy, default {staged_agy.MODEL}; through the API, the one set with config'
+    '--model',
+    help=f'through agy, default {staged_agy.MODEL}; through the API, the one set with config; through another command '
+    'line, its own default',
   )
   # Every summary is written in stages now; the flag that once chose it is still taken.
   summarize.add_argument('--staged', action='store_true', help=argparse.SUPPRESS)
   summarize.add_argument(
     '--channel',
-    choices=('agy', 'api'),
+    choices=('agy', 'api', *staged_cli.CHANNELS),
     default='agy',
-    help='the agy command line (Antigravity, the default) or the model API set with config (--provider, --model, '
-    '--base-url and --effort apply); goes on with an unfinished run of the video begun the same way and channel',
+    help='the agy command line (Antigravity, the default), the model API set with config (--provider, --model, '
+    '--base-url and --effort apply) or another command line, with its own login; goes on with an unfinished run of the '
+    'video begun the same way and channel',
   )
   summarize.add_argument(
     '--fix-model',
     help=f"the model of the units' fix turns (default: {staged_agy.FIX_MODEL} through agy, the same model through "
-    'the API)',
+    'the other channels)',
   )
   summarize.add_argument('--restart', action='store_true', help='start afresh instead of going on')
   summarize.add_argument(
@@ -676,6 +682,7 @@ def _tools() -> contract.Tools:
     'ffprobe': first(lambda: media.tool('ffprobe')),
     'yt_dlp': ' '.join(yt_dlp) if yt_dlp else None,
     'slide_extractor': str(extractor) if extractor else None,
+    'writers': staged_cli.found(),
   }
 
 
@@ -875,8 +882,8 @@ def _tools_command(args):
   if args.json:
     _emit(found, contract.Tools)
   else:
-    for name, where in found.items():
-      if name == 'json_version':
+    for name, where in (found | found['writers']).items():
+      if name in ('json_version', 'writers'):
         continue
       print(f'{name}: {where or "not found"}')
   return 0
@@ -981,11 +988,13 @@ def _staged(args):
   if args.channel == 'api':
     chosen = settings.resolve(args.provider, args.model, args.base_url) | {'effort': args.effort}
     channel = staged_api.Channel(chosen, settings.get_key(chosen['provider']))
+  elif args.channel in staged_cli.CHANNELS:
+    channel = staged_cli.CHANNELS[args.channel](args.model)
   path = staged.summarize(
     args.video,
     args.output,
     channel=channel,
-    model=args.model if args.channel == 'agy' else None,
+    model=None if args.channel == 'api' else args.model,
     fix_model=args.fix_model,
     restart=args.restart,
     one=args.one_conversation,

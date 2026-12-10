@@ -1,6 +1,6 @@
 # 总结怎么写出来
 
-> 给谁看：要改 `summarize`（`src/video_agent/staged.py`、`staged_agy.py`、`staged_api.py`、`staged_chat.py`、`staged_prompts.py`、`summary_data.py`）的人和 AI。回答：分成哪几步、模型交回什么、状态存在哪里、程序查什么改什么、画面怎么给、三种通道怎么用、花多少、成稿的数据。
+> 给谁看：要改 `summarize`（`src/video_agent/staged.py`、`staged_agy.py`、`staged_cli.py`、`staged_api.py`、`staged_chat.py`、`staged_prompts.py`、`summary_data.py`）的人和 AI。回答：分成哪几步、模型交回什么、状态存在哪里、程序查什么改什么、画面怎么给、三种通道怎么用、花多少、成稿的数据。
 > 总结的版本、画面集和导入见 [summary-design.md](summary-design.md)；总结页上几种写法的界面见 [routes-design.md](routes-design.md)。
 
 ## 一、要点
@@ -52,7 +52,7 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 | `<开始时间>/dropped.json` | 各单元判为无用的图，之后备料的单元不再列入 |
 | `<开始时间>/global.md` | $M_3$ 的回答，$M_3'$ 重写的三节替换进去 |
 | `<开始时间>/summary.json`、`summary.md` | 成稿的数据，和由它生成、导入保存的 Markdown |
-| `<开始时间>/log/`、`progress.log` | 每一轮 agy 的事件流，和进度 |
+| `<开始时间>/log/`、`progress.log` | 每一轮通道打印的内容，和进度 |
 | `<开始时间>/imported` | 已保存；下一次运行另开一个文件夹 |
 | `<开始时间>/all/`、`one.md` | 一个对话写完时：全片的画面清单、单张图和总图；那个对话的回答 |
 | `<开始时间>/conversations/<id>.json` | 模型 API 通道：对话历史 |
@@ -116,9 +116,22 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 - `pack --new-chat` 给没见过前文的对话：之前的全部消息和回答，加上正在等的这一条。
 - 版本的来源是 `--source` 加「一个对话」，备注记轮数；用量记不到。
 
-### 别的通道
+### 其他命令行
 
-claude、codex 命令行也有自定义 agent、限制工具、接续对话的开关，接之前先在 10 分钟片段上量外壳和质量（质量按 `SUM-01` 的改动前后对比）；桌面版应用不接，见 [ADR-0010](adr/0010-staged-channels.md)。
+`summarize --channel claude|codex|pi|grok|hermes|dsh`（`staged_cli.py`）。每轮在视频文件夹里启动一次，提示从标准输入或文件送；修改轮默认用同一个模型。各家的参数和输出格式按这些版本写：claude 2.1.310、codex 0.163.0、pi 0.99.1、grok 1.0.46、hermes 1.0.0、dsh 0.2.2-rc.5，升级后可能要改。
+
+| 命令行 | 给模型留的工具 | 怎么限制 | 注意 |
+|---|---|---|---|
+| claude | `Read` | `--tools Read`；不读用户的设置（没有钩子、MCP、技能、`CLAUDE.md`），登录照用 | |
+| codex | `view_image`（经它的脚本环境） | 关掉 shell、子代理等功能；沙箱只读，它留着的写文件工具写不进去 | 脚本环境不能关，关了图也打不开。续接时报的用量是整个对话的累计，减去上一次的 |
+| pi | `read` | `--tools read`，不加载扩展、技能、提示模板和 `AGENTS.md` | 连不上模型时退出码仍是 0，看事件里的 `stopReason` |
+| grok | `read_file` | `--tools read_file`，去掉通往 MCP 工具的两个工具，关掉从 Claude Code、Cursor 带来的规则、技能和 MCP | |
+| hermes | `vision_analyze` | 只开 `vision` 工具组，`--ignore-rules` | 不收系统提示，说明放在第一条消息开头；用量从它的会话记录里读 |
+| dsh | `read_image`、`read` | 在 headless 配置上叠一层，去掉 shell、搜索、网页、子代理、技能等工具；只读模式挡住写文件，也不给文件夹打低完整性标记 | 命令行用 headless 配置的密钥或登录，和桌面版的账号登录分开 |
+
+验证到哪一步：claude、codex、hermes 用自己的登录在一个 2 分钟的合成视频上写出过总结；pi、grok、dsh 只对着本机的假模型服务器验证过发出的工具和读回的事件，没用真账号写过。质量和用量都没量过。
+
+桌面版应用不接，见 [ADR-0010](adr/0010-staged-channels.md)。
 
 ## 七、代价
 
@@ -136,6 +149,8 @@ claude、codex 命令行也有自定义 agent、限制工具、接续对话的�
 ## 八、测试
 
 `tests/test_staged.py`：给模型的图是在用画面集里的、有课件时代替屏幕页、合并、程序标记、路标句、单元表、单元树和挂图的检查、主线和归属的检查、生成的 Markdown、agy 事件的记账、钩子、`--channel api` 带上模型 API 的设置；整条流程用一个照脚本回答的假通道跑通，查相邻的短单元在一个对话里依次写、共用对话的单元轮流改、共用对话的单元一轮修改合在一起发、一个对话写完整篇并照样检查、$M_3$ 的问题发回一轮、成稿的数据、导入和版本里的用量。
+
+`tests/test_staged_cli.py`：其他命令行通道启动时带的限制参数、各家事件的解读、codex 用量的相减、一轮的日志、找不到程序时停下。
 
 `tests/test_staged_api.py`：模型 API 通道对着假的 Anthropic 和 OpenAI 兼容服务器跑：`view_file` 只开视频文件夹里的文件、对话存下并接着问、缓存标记只在请求里、用量换算、服务商没有的模型停下整次运行、到输出上限算失败、缺 key 开始前就停。
 

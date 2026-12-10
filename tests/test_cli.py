@@ -659,7 +659,8 @@ def test_tools_reports_each_program_or_null(monkeypatch, capsys):
   monkeypatch.setattr(slide_extractor, 'find_extractor', missing)
   assert cli.main(['tools', '--json']) == 0
   found = json.loads(capsys.readouterr().out)
-  assert set(found) == {'json_version', 'ffmpeg', 'ffprobe', 'yt_dlp', 'slide_extractor'}
+  assert set(found) == {'json_version', 'ffmpeg', 'ffprobe', 'yt_dlp', 'slide_extractor', 'writers'}
+  assert set(found['writers']) == {'claude', 'codex', 'pi', 'grok', 'hermes', 'dsh'}
   assert found['json_version'] == contract.JSON_VERSION
   assert found['ffmpeg'] and found['slide_extractor'] is None
 

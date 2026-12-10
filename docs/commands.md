@@ -172,10 +172,10 @@ video-agent frame "D:\Videos\lecture.mp4" 1:10 00:41:20 --output "D:\Video-Work"
 
 ### `summarize`
 
-可选。给处理过的视频写 `总结.md`，分阶段写（[staged-design.md](staged-design.md)），经 Antigravity 命令行 `agy` 或模型 API（`--channel`）；或用 `--import` 保存别处写的文字。先用同样的 `--output` 运行 `process`。
+可选。给处理过的视频写 `总结.md`，分阶段写（[staged-design.md](staged-design.md)），经 Antigravity 命令行 `agy`、其他命令行或模型 API（`--channel`）；或用 `--import` 保存别处写的文字。先用同样的 `--output` 运行 `process`。
 
 ```text
-video-agent summarize VIDEO [-o WORKSPACE] [--channel agy|api] [--model NAME] [--fix-model NAME] [--restart]
+video-agent summarize VIDEO [-o WORKSPACE] [--channel agy|api|claude|codex|pi|grok|hermes|dsh] [--model NAME] [--fix-model NAME] [--restart]
                       [--one-conversation] [--make-current]
                       [--provider anthropic|openai|deepseek] [--base-url URL] [--effort low|medium|high]   # 只对 --channel api
 video-agent summarize VIDEO --import FILE|- [--chat] [--source S] [--note N] [--make-current]
@@ -184,9 +184,9 @@ video-agent summarize VIDEO --import FILE|- [--chat] [--source S] [--note N] [--
 | 选项 | 默认 | 含义 |
 |---|---|---|
 | `-o`, `--output PATH` | `video-agent-output` | 处理时用的工作区 |
-| `--channel agy\|api` | `agy` | 经 Antigravity 命令行 `agy`，或经 `config` 设的模型 API |
-| `--model NAME` | 经 agy 是 `gemini-4-hydrogen-high`，经模型 API 是 `config` 设的 | 主对话和单元第一稿的模型；经模型 API 时必须能看图、支持工具调用 |
-| `--fix-model NAME` | 经 agy 是 `gemini-4-hydrogen-medium`，经模型 API 是同一个模型 | 单元修改轮的模型 |
+| `--channel NAME` | `agy` | `agy`（Antigravity 命令行）、`api`（`config` 设的模型 API），或另一个命令行 `claude`、`codex`、`pi`、`grok`、`hermes`、`dsh`（用它自己的登录） |
+| `--model NAME` | 经 agy 是 `gemini-4-hydrogen-high`，经模型 API 是 `config` 设的，经其他命令行是它自己的默认模型 | 主对话和单元第一稿的模型；经模型 API 时必须能看图、支持工具调用 |
+| `--fix-model NAME` | 经 agy 是 `gemini-4-hydrogen-medium`，经其他通道是同一个模型 | 单元修改轮的模型 |
 | `--restart` | 关 | 不接着上次没跑完的，另开一次 |
 | `--one-conversation` | 关 | 一个对话写完整篇（分单元、各单元、全局一次交出），检查和修改照旧，给短视频用。没跑完的运行按开始时的方式接着跑。视频 20 分钟以内而没加它、或更长却加了它时，进度里提一句，照样按参数跑 |
 | `--provider` | 用 `config` 设的（起初是 `anthropic`） | `anthropic` 用 Messages API；`openai` 用任何 OpenAI 兼容的 Chat Completions API；`deepseek` 是 DeepSeek 的 OpenAI 兼容接口，默认模型 `deepseek-flash`（能看图、调工具） |
@@ -222,7 +222,7 @@ video-agent config --delete-key
 video-agent tools [--json]
 ```
 
-打印要用的外部程序在哪：FFmpeg、ffprobe、yt-dlp 和 AutoSlides Extractor，各自按 `process` 和 `download` 的查找方法找；找不到的是 `null`（或 `none`）。什么都不改。
+打印要用的外部程序在哪：FFmpeg、ffprobe、yt-dlp 和 AutoSlides Extractor，各自按 `process` 和 `download` 的查找方法找；以及能写总结的其他命令行（`--json` 里是 `writers`），从 `PATH` 找，`dsh` 还会到 DeepSeek Harness 的安装目录里找。找不到的是 `null`（或 `none`）。什么都不改。
 
 ### `show`
 

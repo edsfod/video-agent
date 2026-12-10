@@ -10,10 +10,11 @@
 
 ## 二、程序自动写
 
-- 一排下拉框：「谁来写」（Antigravity（agy）、模型 API（服务商名）、打开了才有的 DeepSeek 网页）、「写法」、「模型」「思考强度」或「修改轮」，右下是「生成总结」。上次选的「谁来写」在程序开着时记着；第一次默认 agy，找不到就是模型 API。
+- 一排下拉框：「谁来写」（Antigravity（agy）、装了的其他命令行、模型 API（服务商名）、打开了才有的 DeepSeek 网页）、「写法」、「模型」「思考强度」或「修改轮」，右下是「生成总结」。上次选的「谁来写」在程序开着时记着；第一次默认 agy，找不到就是模型 API。
 - 模型按「谁来写」分别记住（`routeModels`、`routeEfforts`），合集页也用；「默认」用它自己的设置，「自定义…」可以手填。列表都从各工具自己存的或打印的东西读，不花 token（`gui/src/models.js`）。任务标题和总结的来源写明选了什么。
-- agy 和模型 API 能选分单元写还是一个对话写完，默认按视频时长建议（[staged-design.md](staged-design.md)「按时长建议写法」）。
+- 命令行和模型 API 能选分单元写还是一个对话写完，默认按视频时长建议（[staged-design.md](staged-design.md)「按时长建议写法」）。
 - agy：只在找得到 `agy` 时可选（`winget install Google.AntigravityCLI`，用 Antigravity 桌面版的登录）。「模型」是第一稿和主对话的，「修改轮」另选，列表来自 `agy models`，思考强度含在模型名里。默认值见 [staged-design.md](staged-design.md)「通道」。停止任务会结束命令行和它启动的 agy；再生成一次接着跑没跑完的部分。
+- 其他命令行（Claude Code、Codex、pi、Grok、Hermes、DeepSeek Harness）：找得到哪个就列哪个（`tools --json` 的 `writers`）。「模型」默认用它自己的默认模型，要换就在「自定义…」里填。装了不等于登录了，没登录的在任务输出里报它自己的错。见 [staged-design.md](staged-design.md)「其他命令行」。
 
 ## 三、模型 API
 

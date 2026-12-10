@@ -22,7 +22,7 @@
 
 1. **下载**（可选）：`download URL` 运行 yt-dlp，把视频和网站字幕存进一个文件夹（桌面程序用 `<工作区>\下载\`）。它不开始处理；桌面程序在开着「下载完自动处理」时随后排一个 `process`。
 2. **处理**：`process VIDEO` 读视频，在工作区里写它的文件夹：字幕（旁边或内嵌的字幕，否则加了 `--allow-remote-asr` 用必剪）、画面布局、屏幕区域里的屏幕页、代表画面，以及 `summary-context.md`（字幕和当时屏幕上的画面穿插排列）。
-3. **写总结**：`summarize` 把视频分成单元写，程序检查、让模型改，成稿读成数据、生成 Markdown，经导入保存；模型经 agy 命令行、模型 API，或经人和窗口搬消息的网页 AI（[staged-design.md](staged-design.md)）。新文字只在还没有总结或明确要求时成为 `总结.md`，否则存成一个版本（[summary-design.md](summary-design.md)）。
+3. **写总结**：`summarize` 把视频分成单元写，程序检查、让模型改，成稿读成数据、生成 Markdown，经导入保存；模型经 agy 等命令行、模型 API，或经人和窗口搬消息的网页 AI（[staged-design.md](staged-design.md)）。新文字只在还没有总结或明确要求时成为 `总结.md`，否则存成一个版本（[summary-design.md](summary-design.md)）。
 4. **合集**：`collection` 把视频编成组，共用术语改正，跟随播放列表。
 
 ## 接口契约

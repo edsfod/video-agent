@@ -9,7 +9,12 @@ import { renderOutlines } from './summary-view.js';
 import { initToc, renderToc } from './toc.js';
 import { pictureSetLabel, showImage } from './video-view.js';
 
+// The command lines besides agy that write through the staged run (staged_cli.py), by their route and --channel name.
+export const COMMAND_LINES = { claude: 'Claude Code', codex: 'Codex', pi: 'pi', grok: 'Grok', hermes: 'Hermes', dsh: 'DeepSeek Harness' };
 const ROUTE_NOTES = {
+  ...Object.fromEntries(
+    Object.entries(COMMAND_LINES).map(([route, name]) => [route, `程序检查写出的内容，有问题自己让模型改。用你在 ${name} 里的登录和额度。`]),
+  ),
   staged: '程序检查写出的内容，有问题自己让模型改。用你的 Antigravity 账号和额度。',
   api: '程序检查写出的内容，有问题自己让模型改。字幕和画面会发给该服务商，用量按它的价格计。',
   deepseek: '程序打开 DeepSeek 窗口一轮轮地发（第一次要在里面登录），每一轮都能在窗口里看到。',
@@ -17,15 +22,17 @@ const ROUTE_NOTES = {
 const PROVIDERS = { anthropic: 'Anthropic', openai: 'OpenAI 兼容接口', deepseek: 'DeepSeek' };
 
 // The route's name in task titles.
-export const routeName = (route) => ({ api: '模型 API', deepseek: 'DeepSeek 网页', staged: '分阶段 agy' })[route];
-export const routeMissing = (route) => route === 'staged' && !state.env.agy;
+export const routeName = (route) =>
+  route in COMMAND_LINES ? `分阶段 ${route}` : { api: '模型 API', deepseek: 'DeepSeek 网页', staged: '分阶段 agy' }[route];
+export const routeMissing = (route) =>
+  (route === 'staged' && !state.env.agy) || (route in COMMAND_LINES && !state.tools?.writers?.[route]);
 // DeepSeek's web chat is a route only when turned on in the settings.
 const routeOff = (route) => route === 'deepseek' && !state.settings.deepseekWeb;
-// The routes that write through the staged run (summarize --staged): agy and the model API.
-export const STAGED_ROUTES = ['staged', 'api'];
+// The routes that write through the staged run (summarize --staged): agy, the model API and the other command lines.
+export const STAGED_ROUTES = ['staged', 'api', ...Object.keys(COMMAND_LINES)];
 
 // The routes under 程序自动写, as 谁来写 lists them; `copy` is the other way, 自己交给网页 AI.
-const AUTO_ROUTES = ['staged', 'api', 'deepseek'];
+const AUTO_ROUTES = ['staged', ...Object.keys(COMMAND_LINES), 'api', 'deepseek'];
 // The model API's provider, named beside it; read once and again after the settings close.
 /** @type {Promise<string> | null} */
 let provider = null;
@@ -41,7 +48,7 @@ function providerName() {
 const CUSTOM_MODEL = '\u0000custom';
 export const modelFor = (route) => (state.settings.routeModels || {})[route] || '';
 export const effortFor = (route) => (state.settings.routeEfforts || {})[route] || '';
-export const modelTakes = (route) => ['api', 'staged'].includes(route);
+export const modelTakes = (route) => STAGED_ROUTES.includes(route);
 // The staged route's fix turns run on a model of their own, kept as the route 'staged-fix'.
 export const FIX_ROUTE = 'staged-fix';
 // How the staged route writes (staged.suggested): by default as the video's length suggests, up to 20 minutes in one
@@ -56,7 +63,7 @@ export const stagedWay = (video) =>
 /** Whether a summary by `route` is written in one conversation, and its name in the task's title. @param {string} route @param {any} video */
 export const summaryWay = (route, video) => {
   const one = STAGED_ROUTES.includes(route) && stagedWay(video) === 'one';
-  return { one, name: one ? `一个对话 ${route === 'staged' ? 'agy' : '模型 API'}` : routeName(route) };
+  return { one, name: one ? `一个对话 ${{ staged: 'agy', api: '模型 API' }[route] || route}` : routeName(route) };
 };
 
 function renderWay(video) {
@@ -90,7 +97,7 @@ async function renderModel() {
     select.replaceChildren(
       element('option', {
         value: '',
-        textContent: { api: '默认（设置里的模型）', staged: '默认（gemini-4-hydrogen-high）' }[route],
+        textContent: { api: '默认（设置里的模型）', staged: '默认（gemini-4-hydrogen-high）' }[route] || '默认（它自己的默认模型）',
       }),
       ...list.models.map((model) => element('option', { value: model.value, textContent: model.label })),
       element('option', { value: CUSTOM_MODEL, textContent: '自定义…' }),
@@ -127,7 +134,8 @@ async function renderModel() {
   }
   const list = await modelLists[route];
   if (list.error) delete modelLists[route]; // asked again next time
-  fill(list, list.error ? `读不到模型列表：${list.error}。可以选「自定义…」自己填。` : list.models.length ? '' : '没有读到模型列表，可以选「自定义…」自己填。');
+  const unread = list.models.length || route in COMMAND_LINES ? '' : '没有读到模型列表，可以选「自定义…」自己填。';
+  fill(list, list.error ? `读不到模型列表：${list.error}。可以选「自定义…」自己填。` : unread);
 }
 
 $('route-model').onchange = async () => {
@@ -167,12 +175,15 @@ async function renderWriter() {
   const select = $('route-writer');
   const option = (route, name) => element('option', { value: route, textContent: name, disabled: routeMissing(route) });
   const names = (api) => ({
+    ...COMMAND_LINES,
     staged: routeMissing('staged') ? 'Antigravity（agy，没有找到）' : 'Antigravity（agy）',
     api: api ? `模型 API（${api}）` : '模型 API',
     deepseek: 'DeepSeek 网页',
   });
   const fill = (api) => {
-    select.replaceChildren(...AUTO_ROUTES.filter((route) => !routeOff(route)).map((route) => option(route, names(api)[route])));
+    // A command line not installed is left out; agy, the first way, stays and says it was not found.
+    const offered = AUTO_ROUTES.filter((route) => !routeOff(route) && !(route in COMMAND_LINES && routeMissing(route)));
+    select.replaceChildren(...offered.map((route) => option(route, names(api)[route])));
     select.value = String(state.route);
     select.title = routeMissing('staged') ? '没有找到 agy（winget install Google.AntigravityCLI）' : '';
   };

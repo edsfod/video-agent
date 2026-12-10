@@ -145,14 +145,16 @@
   - 能开几个对话的通道两种写法都能选，程序按视频时长建议用哪种，不强制：15 分钟左右算短，30 分钟左右算长；每个长度都给建议，分界取 20 分钟（[staged-design.md](staged-design.md)「按时长建议写法」）。
   - 通道：
     - Antigravity 命令行 `agy`（[ADR-0010](adr/0010-staged-channels.md)）：两种写法；
+    - claude、codex、pi、grok、hermes、dsh 命令行：两种写法，用各自的登录和默认模型；
     - 模型 API：两种写法；
     - DeepSeek 网页版（试验特性，不在验收范围）：一个对话写完，程序在同一个对话里发修改轮；
     - 自己交给网页 AI：一个对话写完；用户把提示词和画面交给任意一个网页 AI，把回答粘贴回来，修改轮也这样来回。对话丢了能带着前面的内容换新对话，也能从头再写。
-  - 不经 Agent 应用：Agent 应用管不住系统提示和工具，还以用户的身份运行命令。
+  - 命令行只当通道用：换掉系统提示（它让换的话），只留看图的工具，不能运行命令、写文件。不经 Agent 应用的桌面版：系统提示和工具都管不住。
 - **验收**：
   - `test_a_whole_run_writes_short_neighbours_in_one_conversation_and_saves_the_tokens` 通过；
   - `test_one_conversation_writes_the_whole_summary_and_is_checked_like_the_staged_run` 通过；
   - `test_the_length_suggests_a_way_and_the_command_only_says_so` 通过；
+  - `test_none_of_the_command_lines_is_left_a_shell_or_a_way_to_write` 通过；
   - 实机：总结页选「程序自动写」和 Antigravity（agy），「写法」默认写着按时长建议的那种；选了别的写法以后，换视频仍用选的写法。
   - 端到端测试「a chat AI is carried the message, and its reply brings the next one until started over」通过。
   - `test_an_anthropic_turn_opens_pictures_in_the_folder_and_goes_on_in_its_conversation` 通过（模型 API 通道）；

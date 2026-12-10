@@ -28,6 +28,7 @@ class Tools(TypedDict):
   ffprobe: str | None
   yt_dlp: str | None
   slide_extractor: str | None
+  writers: dict[str, str | None]  # by --channel name, the command lines besides agy that can write a summary
 
 
 class Config(TypedDict):

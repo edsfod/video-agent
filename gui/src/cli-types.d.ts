@@ -13,6 +13,7 @@ export interface Tools {
   ffprobe: string | null;
   yt_dlp: string | null;
   slide_extractor: string | null;
+  writers: Record<string, string | null>;
 }
 
 /** `config --json`. */
