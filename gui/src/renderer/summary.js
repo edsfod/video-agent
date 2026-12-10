@@ -17,6 +17,8 @@ const ROUTE_NOTES = {
 // The route's name in task titles.
 export const routeName = (route) => ({ api: '模型 API', deepseek: 'DeepSeek 网页', staged: '分阶段 agy', copy: '复制材料' })[route];
 export const routeMissing = (route) => route === 'staged' && !state.env.agy;
+// DeepSeek's web chat is a route only when turned on in the settings.
+const routeOff = (route) => route === 'deepseek' && !state.settings.deepseekWeb;
 // The routes that write through the staged run (summarize --staged): agy and the model API.
 export const STAGED_ROUTES = ['staged', 'api'];
 const routeNote = (route) => (!route && '选一种总结方式。') || ROUTE_NOTES[route] || '';
@@ -137,8 +139,9 @@ $('route-effort').onchange = () =>
   saveRouteChoice({ routeEfforts: { ...(state.settings.routeEfforts || {}), [String(state.route)]: $('route-effort').value } });
 
 function renderRoutes() {
-  if (state.route && !document.querySelector(`input[name=route][value="${state.route}"]`)) state.route = null;
+  if (state.route && (routeOff(state.route) || !document.querySelector(`input[name=route][value="${state.route}"]`))) state.route = null;
   for (const input of $$('input[name=route]')) {
+    input.parentElement.hidden = routeOff(input.value);
     const missing = routeMissing(input.value);
     input.disabled = missing;
     input.parentElement.classList.toggle('unavailable', missing);

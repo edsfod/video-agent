@@ -22,6 +22,8 @@ export interface Settings {
   closeToTray: boolean;
   checkUpdates: boolean;
   betaUpdates?: boolean;
+  /** DeepSeek's web chat offered as a summary route; off unless turned on. */
+  deepseekWeb?: boolean;
   updateMirror: string;
   limits: Record<string, number>;
   processAfterDownload: boolean;

@@ -433,8 +433,22 @@ function cliPython() {
   return fs.existsSync(local) ? local : path.join(tools(), 'video-agent', 'Scripts', 'python.exe');
 }
 
+// DeepSeek's web chat is a summary route only once turned on in the settings.
+async function turnOnDeepSeek() {
+  if (await page.evaluate(async () => (await window.va.settings()).deepseekWeb)) return;
+  await page.click('#open-settings');
+  await page.waitForSelector('#settings[open]');
+  await page.check('#set-deepseek-web');
+  await page.click('#save-settings');
+  await page.waitForFunction(async () => (await window.va.settings()).deepseekWeb === true);
+  await page.waitForSelector('input[name=route][value=deepseek]');
+}
+
 devTest('summary through DeepSeek\'s web chat, in rounds until it asks for no more pictures', async () => {
   await page.click('.tabs button[data-tab=summary]');
+  await page.waitForSelector('input[name=route][value=api]');
+  assert.equal(await page.isVisible('input[name=route][value=deepseek]'), false, 'not a route until turned on');
+  await turnOnDeepSeek();
   await page.check('input[name=route][value=deepseek]');
   // The rounds at most, kept in the settings and given to the task.
   await page.waitForSelector('#rounds-limit-label:not([hidden])');
@@ -827,6 +841,7 @@ async function runDeepSeek(fake) {
     return BrowserWindow.getAllWindows().find((win) => win.getTitle() === 'DeepSeek').webContents.executeJavaScript(script);
   }, fake);
   await page.click('.tabs button[data-tab=summary]');
+  await turnOnDeepSeek();
   await page.check('input[name=route][value=deepseek]');
   await page.click('#run-summary');
   for (const end = Date.now() + 120_000; ; await new Promise((resolve) => setTimeout(resolve, 500))) {
