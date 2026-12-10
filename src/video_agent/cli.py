@@ -1004,7 +1004,10 @@ def _pack(args):
       f'第 {past + 1} 条消息：发回同一个对话' + ('（新对话，带上前面的消息）' if args.new_chat else ''), file=sys.stderr
     )
   text, pictures = staged_chat.for_chat(
-    staged_chat.message(run.dir, new_chat=args.new_chat), run.asset, args.max_files if args.folder else None
+    staged_chat.message(run.dir, new_chat=args.new_chat),
+    run.asset,
+    args.max_files if args.folder else None,
+    attach=bool(args.folder or args.zip),
   )
   if args.folder:
     target, number = Path(args.folder) / f'{run.video.stem}-第{past + 1}条消息', 1

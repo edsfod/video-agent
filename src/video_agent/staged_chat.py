@@ -27,6 +27,10 @@ FENCE = (
   '把整个回答放在一个 Markdown 代码块里：第一行写 ````markdown（四个反引号），最后一行写 ````，代码块外面不写别的。'
 )
 NOT_SENT = '（没有附上，看总图）'
+TEXT_ONLY = (
+  '这次只给文字，没有附任何图片，上面说到的图你都看不到：不要写画面上的内容，不要请求补截或放大；'
+  '「## 画面」里的编号一律写「无用：没有附图」。'
+)
 
 
 class Waiting(Exception):
@@ -117,10 +121,10 @@ def message(run_dir, *, new_chat=False):
   return '\n\n'.join(said)
 
 
-def for_chat(text, asset, max_files=None):
+def for_chat(text, asset, max_files=None, *, attach=True):
   """The message as a chat AI is given it, and the pictures that go with it: [(name, path)]. The sheets go first, then
   the single pictures, up to `max_files` with the message itself as one file; a picture left out is named as not
-  sent. Each picture is named by its order and its own name, so a chat AI that lists the files keeps them apart.
+  sent. Without `attach` the message goes as text alone and says so. Each picture is named by its order and its own name, so a chat AI that lists the files keeps them apart.
   The pictures are found as paths in the video's folder `asset`, which may have spaces in it."""
   for before, after in FOR_CHAT:
     text = text.replace(before, after)
@@ -128,10 +132,14 @@ def for_chat(text, asset, max_files=None):
   found = list(dict.fromkeys(re.findall(root + r'/[^\n、，。；`]*?\.(?:jpg|jpeg|png)', text, re.IGNORECASE)))
   ordered = [p for p in found if '/sheets/' in p] + [p for p in found if '/sheets/' not in p]
   room = len(ordered) if max_files is None else max(0, max_files - 1)
+  if not attach:
+    room = 0
   names = {}
   for number, path in enumerate(ordered, 1):
     if number <= room and Path(path).is_file():
       names[path] = f'{number:03d}-{Path(path).name}'
   for path in sorted(found, key=len, reverse=True):  # a longer path first, so no shorter one cuts into it
-    text = text.replace(path, names.get(path, NOT_SENT))
+    text = text.replace(path, names.get(path, NOT_SENT if attach else '（没有附上）'))
+  if not attach and found:
+    text += '\n\n' + TEXT_ONLY
   return text + '\n\n' + FENCE, [(name, Path(path)) for path, name in names.items()]

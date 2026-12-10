@@ -93,12 +93,14 @@ def test_pack_zips_the_message_with_every_picture_and_prints_it_without(processe
   assert cli.main(['pack', str(video), '-o', str(workspace)]) == 0
   text = capsys.readouterr().out
   assert text.startswith('你在做视频总结，一个对话写完整篇') and '我们看看这张图表' in text
+  assert staged_chat.TEXT_ONLY in text and '.jpg' not in text  # no picture is named as if it came along
   archive = tmp_path / 'm.zip'
   assert cli.main(['pack', str(video), '-o', str(workspace), '--zip', str(archive)]) == 0
   with zipfile.ZipFile(archive) as opened:
     names = opened.namelist()
     zipped = opened.read(staged_chat.PROMPT_NAME).decode('utf-8')
   assert names[0] == staged_chat.PROMPT_NAME and len(names) > 3 and staged_chat.NOT_SENT not in zipped
+  assert staged_chat.TEXT_ONLY not in zipped
   # the same message, not a new run: one run waits
   runs = [p for p in (workspace / '*').parent.glob('*/staged/2*')]
   assert len(runs) == 1 and json.loads((runs[0] / 'run.json').read_text('utf-8'))['channel'] == staged_chat.KIND
