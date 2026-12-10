@@ -72,7 +72,7 @@ video-agent frame "D:\Videos\lecture.mp4" 12:34 1:02:03 -o "D:\Video-Work"
 
 ## 写总结
 
-- 模型 API：`video-agent config` 设好服务商、模型和 key 后，`video-agent summarize "<视频>" -o <工作区>`。
+- 模型 API：`video-agent config` 设好服务商、模型和 key 后，`video-agent summarize "<视频>" -o <工作区> --staged --channel api`（分阶段写，短视频加 `--one-conversation`）。
 - 网页 AI：`video-agent pack "<视频>" -o <工作区>` 打印提示词（`--zip`、`--folder` 连画面一起导出），写好的总结用 `summarize --import <文件>` 存回。
 
 已有总结时新写的存成一个版本，`video-agent versions` 列出和切换。合集见 `video-agent collection --help`。

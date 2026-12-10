@@ -18,6 +18,7 @@ from . import (
   settings,
   staged,
   staged_agy,
+  staged_api,
   summary_data,
   summary_review,
   templates,
@@ -220,15 +221,26 @@ def build_parser():
     help='the workspace passed to process (default: video-agent-output)',
   )
   summarize.add_argument('--provider', choices=tuple(settings.PROVIDERS), help='default: the one set with config')
-  summarize.add_argument('--model', help=f'default: the one set with config; with --staged, {staged_agy.MODEL}')
+  summarize.add_argument(
+    '--model', help=f'default: the one set with config; with --staged through agy, {staged_agy.MODEL}'
+  )
   summarize.add_argument(
     '--staged',
     action='store_true',
-    help='write it in stages through the agy command line (Antigravity): units written at once, each in a '
-    'conversation of its own, checked and fixed by the program; goes on with an unfinished staged run of the video',
+    help='write it in stages: units written at once, each in a conversation of its own, checked and fixed by the '
+    'program; goes on with an unfinished staged run of the video begun the same way through the same channel',
   )
   summarize.add_argument(
-    '--fix-model', help=f"with --staged: the model of the units' fix turns (default: {staged_agy.FIX_MODEL})"
+    '--channel',
+    choices=('agy', 'api'),
+    default='agy',
+    help='with --staged: the agy command line (Antigravity, the default) or the model API set with config '
+    '(--provider, --model, --base-url and --effort apply)',
+  )
+  summarize.add_argument(
+    '--fix-model',
+    help=f"with --staged: the model of the units' fix turns (default: {staged_agy.FIX_MODEL} through agy, the same "
+    'model through the API)',
   )
   summarize.add_argument('--restart', action='store_true', help='with --staged: start afresh instead of going on')
   summarize.add_argument(
@@ -1008,10 +1020,15 @@ def _summarize(args):
 
 
 def _staged(args):
+  channel = staged_agy
+  if args.channel == 'api':
+    chosen = settings.resolve(args.provider, args.model, args.base_url) | {'effort': args.effort}
+    channel = staged_api.Channel(chosen, settings.get_key(chosen['provider']))
   path = staged.summarize(
     args.video,
     args.output,
-    model=args.model,
+    channel=channel,
+    model=args.model if args.channel == 'agy' else None,
     fix_model=args.fix_model,
     restart=args.restart,
     one=args.one_conversation,

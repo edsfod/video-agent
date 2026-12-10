@@ -332,7 +332,7 @@ class Run:
   def __init__(
     self, video, workspace, *, model=None, fix_model=None, restart=False, one=False, status=print, channel=staged_agy
   ):
-    # absolute: the paths in the prompts are opened by agy, which takes only absolute ones, from the video's folder
+    # absolute: the paths in the prompts are opened by the channel's view_file, which takes only absolute ones
     video, workspace = Path(video).resolve(), Path(workspace).resolve()
     self.video, info, self.asset, self.manifest = evidence.processed(video, workspace)
     self.workspace = Path(workspace)
@@ -341,11 +341,14 @@ class Run:
     root = self.asset / FOLDER
     runs = sorted(p for p in root.glob('2*') if p.is_dir()) if root.is_dir() else []
     mode = 'one' if one else 'staged'
-    # a run cut short is gone on with in the way it was begun; one begun the other way is left alone
+    # a run cut short is gone on with in the way and through the channel it was begun with; others are left alone
+    begun = {p: json.loads(read(p / 'run.json') or '{}') for p in runs}
     open_runs = [
       p
       for p in runs
-      if not (p / 'imported').is_file() and json.loads(read(p / 'run.json') or '{}').get('mode', 'staged') == mode
+      if not (p / 'imported').is_file()
+      and begun[p].get('mode', 'staged') == mode
+      and begun[p].get('channel', staged_agy.NAME) == channel.NAME
     ]
     if open_runs and not restart:
       self.dir = open_runs[-1]
@@ -360,6 +363,7 @@ class Run:
     self.record = json.loads(read(self.dir / 'run.json') or '{}')
     self.record.setdefault('turns', {})
     self.record.setdefault('mode', mode)
+    self.record.setdefault('channel', channel.NAME)
     self.record.setdefault('model', model or channel.MODEL)
     self.record.setdefault('fix_model', fix_model or channel.FIX_MODEL)
     self.save()
@@ -736,7 +740,7 @@ class Run:
       'kind': unit['kind'],
       'line': unit['line'],
       'gap': GAP_S,
-      'sheets': '、'.join((read(folder / 'sheets.txt') or '').split()) or '（没有）',
+      'sheets': '、'.join((read(folder / 'sheets.txt') or '').splitlines()) or '（没有）',
       'frames': '\n'.join(listing) or '（这个单元没有画面）',
       'excerpt': read(folder / 'excerpt.md'),
     }
@@ -1144,7 +1148,7 @@ class Run:
         start=clock(0),
         end=clock(self.length),
         gap=GAP_S,
-        sheets='、'.join((read(every / 'sheets.txt') or '').split()) or '（没有）',
+        sheets='、'.join((read(every / 'sheets.txt') or '').splitlines()) or '（没有）',
         rules=rules('ONE'),
         frames='\n'.join(self.listing(every)) or '（没有画面）',
         transcript='\n'.join(lines),
@@ -1298,11 +1302,25 @@ class Run:
     return target
 
 
-def summarize(video, workspace, *, model=None, fix_model=None, restart=False, one=False, overwrite=False, status=print):
+def summarize(
+  video,
+  workspace,
+  *,
+  model=None,
+  fix_model=None,
+  restart=False,
+  one=False,
+  overwrite=False,
+  status=print,
+  channel=staged_agy,
+):
   """`summarize --staged`: goes on with the video's unfinished staged run, or starts one; returns the path written.
-  `one`: the whole summary in one conversation (Run.go_one)."""
-  staged_agy.prepare(evidence.processed(video, workspace)[2])
-  run = Run(video, workspace, model=model, fix_model=fix_model, restart=restart, one=one, status=status)
+  `one`: the whole summary in one conversation (Run.go_one). `channel`: staged_agy, or a staged_api.Channel."""
+  if channel is staged_agy:
+    staged_agy.prepare(evidence.processed(video, workspace)[2])
+  run = Run(
+    video, workspace, model=model, fix_model=fix_model, restart=restart, one=one, status=status, channel=channel
+  )
   minutes = round(run.length / 60)
   if not one and suggested(run.length) == 'one':
     status(f'这个视频 {minutes} 分钟，算短：可以加 --one-conversation 一个对话写完，用量约为分阶段的四分之一')

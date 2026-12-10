@@ -1,19 +1,19 @@
 # 写总结的几种方式
 
-> 给谁看：要改某种写总结方式的人和 AI。回答：分阶段（agy）、模型 API、网页 AI 和 DeepSeek 网页版各怎么工作、为什么这样做。
+> 给谁看：要改某种写总结方式的人和 AI。回答：分阶段（agy 和模型 API 两个通道）、网页 AI 和 DeepSeek 网页版各怎么工作、为什么这样做。
 > 总结的规则、模板、保存和检查见 [summary-design.md](summary-design.md)；DeepSeek 网页版和 agy 的实测行为见 [reference/](reference/)。
 
 ## 一、共同点
 
-- 分阶段按自己的规则写新结构，不读模板；其余方式按自带模板写线性正文（[summary-design.md](summary-design.md)）。都改成写新结构见 [ADR-0015](adr/0015-one-structure.md)，还没实现。
-- 除了模型 API 由 `summarize` 直接保存，其余都经 `summarize --import` 保存（分阶段在命令行里调同一个导入），所以修链接、排「主线与单元」（带数据的分阶段成稿不排）、检查、版本这些处理只有一处。
+- 分阶段（经 agy 或模型 API）按自己的规则写新结构，不读模板；网页 AI 按自带模板写线性正文（[summary-design.md](summary-design.md)）。网页 AI 也改成写新结构见 [ADR-0015](adr/0015-one-structure.md)，还没实现。
+- 除了命令行不加 `--staged` 的 `summarize`（第三节）直接保存，其余都经同一个导入保存（分阶段在命令行里调它，网页 AI 经 `summarize --import`），所以修链接、排「主线与单元」（带数据的分阶段成稿不排）、检查、版本这些处理只有一处。
 - 总结页上每种方式有自己的「模型」和「思考强度」下拉框，按方式分别记住（`routeModels`、`routeEfforts`），合集页也用；「默认」用这种方式自己的设置，「自定义…」可以手填。列表都从各工具自己存的或打印的东西读，不花 token（`gui/src/models.js`）。任务标题和总结的来源写明选了什么。
 - 进总结页时不预先选方式：用户点了才选，没选时「生成总结」不可用（用户定）。「复制材料」排第一，因为它什么都不用装。
 - 总结页的「写法」按谁来写分两组：网页 AI（复制材料、DeepSeek 网页）、本程序调模型（分阶段、模型 API）。不经 Agent 应用（[ADR-0015](adr/0015-one-structure.md)）。右栏放模型和「生成总结」；模型只在选中的方式用得上时显示。
 
 ## 二、分阶段（agy）
 
-- 一种独立的方式（用户定，[ADR-0010](adr/0010-staged-channels.md)）：命令行自己跑 `summarize --staged`，经 Antigravity 命令行 `agy` 调模型。主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后主对话写全局的部分。做法见 [staged-design.md](staged-design.md)。
+- 一种独立的方式（用户定，[ADR-0010](adr/0010-staged-channels.md)）：命令行自己跑 `summarize --staged`，经 Antigravity 命令行 `agy` 调模型；经模型 API 的见第三节。主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后主对话写全局的部分。做法见 [staged-design.md](staged-design.md)。
 - 模型只有看图一个工具，不运行命令，读不了视频文件夹以外的文件（自定义 agent 加钩子）；外壳约 2,900 token。
 - 总结页的「模型」是第一稿和主对话的，默认 `gemini-4-hydrogen-high`；「修改轮」另选，默认 `gemini-4-hydrogen-medium`；两个都能选「自定义…」手填。列表来自 `agy models`；思考强度含在模型名里。「写法」选分单元写还是一个对话写完，默认按视频时长建议（[staged-design.md](staged-design.md)「按时长建议写法」）。
 - 分阶段不读模板，用自己的规则（[staged-design.md](staged-design.md)「步骤」）。
@@ -21,16 +21,15 @@
 
 ### 分阶段接哪些通道
 
-现在只接 agy 命令行；模型 API 也要接，还没实现。对通道的要求，以及其余通道为什么不接，见 [ADR-0010](adr/0010-staged-channels.md)。
+接 agy 命令行和模型 API（`summarize --staged --channel agy|api`），总结页的「分阶段 agy」「模型 API」就是这两个通道。对通道的要求，以及其余通道为什么不接，见 [ADR-0010](adr/0010-staged-channels.md)；两个通道各怎么接见 [staged-design.md](staged-design.md)「通道」。
 
 ## 三、模型 API
 
-- `summarize` 把字幕和画面发给配置好的、能看图的模型：Anthropic，或任何 OpenAI 兼容接口（例如 ModelScope、本地 Ollama），写下结果。
-- 服务商和模型支持工具调用时，模型可以要补截：它给出时间，`summarize` 截图发回去，模型接着写；不支持时只用事先抽好的画面。
-- 发哪些图和网页 AI 的选法一样（「网页 AI」一节的总图排法），一次放不下就均匀去掉并说明。
+- 总结页的「模型 API」经分阶段写：`summarize --staged --channel api`，做法、检查、「写法」（分单元写或一个对话写完）和「分阶段 agy」一样。服务商是 Anthropic、DeepSeek（`deepseek-flash` 能看图、调工具），或任何 OpenAI 兼容接口（例如 ModelScope、本地 Ollama）；模型要能看图、支持工具调用（它只有看图一个工具）。
+- 修改轮用同一个模型，总结页不另选。
 - 模型列表 `video-agent models` 是服务商的一次 GET，不花 token。思考强度 `summarize --effort`：OpenAI 兼容接口传 `reasoning_effort`；Anthropic 用扩展思考，预算 2,000、8,000、24,000 token 三档。
 - API key 存在 Windows 凭据管理器，从标准输入传给命令行，从不写进文件和日志。
-- 总是从头写（谱系记为从头写）。
+- 命令行不加 `--staged` 的 `summarize` 还是一次写整篇：按模板写，把字幕和画面一次发出（总图排法和网页 AI 一样，放不下就均匀去掉并说明），支持工具调用时模型可以要补截，`summarize` 截图发回去；总是从头写。它和模板一起删（[ADR-0015](adr/0015-one-structure.md)）。
 
 ## 四、网页 AI
 

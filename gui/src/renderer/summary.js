@@ -9,7 +9,7 @@ import { pictureSetLabel, showImage } from './video-view.js';
 
 const ROUTE_NOTES = {
   staged: '用 Antigravity 命令行（agy）分阶段写：主对话分单元，几个对话同时写单元（相邻的短单元合在一个对话里），程序检查后只把问题发回原对话改，最后由主对话写全局的部分；短视频可以一个对话写完，检查和修改照旧。只给模型看图的工具，不运行命令。用你的 Antigravity 账号和额度。',
-  api: '用设置里的模型 API 写总结（字幕和画面会发给该服务商）。支持工具调用的模型会按需补截画面。',
+  api: '用设置里的模型 API 写，做法和「分阶段 agy」一样：分单元写或一个对话写完，程序检查后把问题发回原对话改。模型只有看图一个工具，要支持工具调用和图片。字幕和画面会发给该服务商，用量按它的价格计。',
   deepseek: '在 DeepSeek 网页版里写总结：程序打开 DeepSeek 窗口（第一次要在里面登录），发去提示词和画面，开着深度思考和智能搜索，写完自动导入。之后每一轮请它对照字幕复查上一稿，补上漏掉的内容，并把程序查出的问题（缺的节、没写到的时间段）和它要补的画面一起发过去，直到复查不再补上或改正，最多的轮数在下面设。每一轮都能在窗口里看到。',
   copy: '把规则、模板和字幕材料复制到剪贴板，贴进任何聊天 AI。要连画面一起给，用「导出 zip」；不收 zip、文件数有上限的（如 DeepSeek 网页版最多 50 个），用「导出文件夹」，屏幕页和画面会拼成总图凑进上限。写好后用「导入总结」存回来，画面链接照样能点开。',
 };
@@ -17,6 +17,8 @@ const ROUTE_NOTES = {
 // The route's name in task titles.
 export const routeName = (route) => ({ api: '模型 API', deepseek: 'DeepSeek 网页', staged: '分阶段 agy', copy: '复制材料' })[route];
 export const routeMissing = (route) => route === 'staged' && !state.env.agy;
+// The routes that write through the staged run (summarize --staged): agy and the model API.
+export const STAGED_ROUTES = ['staged', 'api'];
 const routeNote = (route) => (!route && '选一种总结方式。') || ROUTE_NOTES[route] || '';
 
 // The model and thinking level each route runs with, chosen on the summary page and kept per route. Empty means the
@@ -37,10 +39,16 @@ const suggestedWay = (seconds) => (seconds <= SHORT_S ? 'one' : 'staged');
 /** A video not processed has no length, and no summary can be started for it. @param {any} video */
 export const stagedWay = (video) =>
   state.settings.stagedWay || (video?.info?.duration_s ? suggestedWay(video.info.duration_s) : 'staged');
+/** Whether a summary by `route` is written in one conversation, and its name in the task's title. @param {string} route @param {any} video */
+export const summaryWay = (route, video) => {
+  const one = STAGED_ROUTES.includes(route) && stagedWay(video) === 'one';
+  return { one, name: one ? `一个对话 ${route === 'staged' ? 'agy' : '模型 API'}` : routeName(route) };
+};
 
 function renderWay(video) {
-  $('route-way-label').hidden = state.route !== 'staged';
-  if (state.route !== 'staged') return;
+  const shown = STAGED_ROUTES.includes(String(state.route));
+  $('route-way-label').hidden = !shown;
+  if (!shown) return;
   const seconds = video?.info?.duration_s;
   const byLength = seconds ? `按时长（${Math.round(seconds / 60)} 分钟：${WAYS[suggestedWay(seconds)]}）` : '按时长';
   $('route-way').replaceChildren(
@@ -209,7 +217,9 @@ export async function renderSummary(video) {
   if (entry?.data) {
     const found = await window.va.cliJson(['outlines', entry.data, '--json']);
     if (!failed(found)) {
-      renderOutlines(article, found, (href) => openTarget(info, href), { video: video.path, folder: info.folder, zoom: showImage });
+      // The outlines are drawn again when another is chosen; the list beside them follows.
+      const drawn = () => renderToc(article);
+      renderOutlines(article, found, (href) => openTarget(info, href), { video: video.path, folder: info.folder, zoom: showImage, drawn });
       banner();
       return;
     }
@@ -229,8 +239,8 @@ export async function renderSummary(video) {
   }
 }
 
-// On a wide window the sections of a summary shown as Markdown are listed beside it, each a jump to its heading, the
-// one being read marked; a summary drawn from data has its own outlines instead.
+// On a wide window the sections of a summary are listed beside it, each a jump to its heading, the one being read
+// marked: a summary shown as Markdown, or drawn from data (its front, the topics of the outline shown, 需确认).
 function renderToc(article) {
   const toc = $('summary-toc');
   const heads = /** @type {HTMLElement[]} */ ([...article.querySelectorAll('h2, h3')]);
@@ -397,8 +407,7 @@ $('run-summary').onclick = async () => {
   const route = state.route;
   if (!info || !route) return; // not read yet, or no route chosen
   if (route === 'copy') return copyMaterial();
-  const one = route === 'staged' && stagedWay(video) === 'one';
-  const name = one ? '一个对话 agy' : routeName(route);
+  const { one, name } = summaryWay(route, video);
   // A summary there already stays current; the new one is kept as a version to compare and choose.
   if (info.summary) summaryState('已经有总结：新写的会另存为一个版本，原来的不动。');
   addTask({
@@ -512,3 +521,10 @@ $('import-dialog').addEventListener('close', async () => {
   );
   await refresh(video);
 });
+
+// Back to the top of a long summary: shown once the first screen is scrolled past.
+{
+  const panel = /** @type {HTMLElement} */ (document.querySelector('#video .panel[data-panel=summary]'));
+  panel.addEventListener('scroll', () => ($('summary-top').hidden = panel.scrollTop < panel.clientHeight));
+  $('summary-top').onclick = () => panel.scrollTo({ top: 0, behavior: 'smooth' });
+}

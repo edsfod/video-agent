@@ -421,10 +421,10 @@ def markdown(data):
   def link(uid):
     return f'[「{units[uid]["title"]}」](#{uid})' if uid in units else uid
 
-  def refs(text):  # the spaces a model puts around an id in Chinese go with it
+  def refs(text):  # the spaces a model puts around an id in Chinese go with it, and backticks around it
     return re.sub(
-      r' ?\bU(\d{6})(?:\.(S\d+))?\b ?',
-      lambda m: name(f'U{m[1]}') + (m[2] or '') if f'U{m[1]}' in units else m[0],
+      r' ?(`?)\bU(\d{6})(?:\.(S\d+))?\b\1 ?',
+      lambda m: name(f'U{m[2]}') + (m[3] or '') if f'U{m[2]}' in units else m[0],
       text or '',
     )
 

@@ -11,7 +11,7 @@ import { element, fileUrl, joinPath, markdown } from './state.js';
 /** @typedef {import('../cli-types').Unit} Unit */
 /** @typedef {import('../cli-types').ItemPicture} ItemPicture */
 /** @typedef {'points' | 'argument'} Outline */
-/** @typedef {{ video: string, folder: string, zoom: (file: string, caption: string) => void }} Media */
+/** @typedef {{ video: string, folder: string, zoom: (file: string, caption: string) => void, drawn?: () => void }} Media */
 
 const OUTLINES = /** @type {const} */ ([
   ['points', '要点提纲'],
@@ -77,9 +77,10 @@ export function renderOutlines(article, found, open, media) {
   const units = new Map(data.units.map((unit) => [unit.id, unit]));
   const topics = new Map(data.lines.map((line) => [line.id, line.topic]));
   const head = (/** @type {Unit} */ unit) => unit.items.find((item) => item.id === 'S0')?.text || '';
-  // A unit named by its id in the model's text (U004027, U004027.S3) becomes a link that opens it.
+  // A unit named by its id in the model's text (U004027, U004027.S3) becomes a link that opens it; the backticks a model
+  // may put around the id go too, or the link would show as code.
   const rich = (/** @type {string} */ text) =>
-    (text || '').replace(/ ?\bU(\d{6})(\.S\d+)?\b ?/g, (all, digits, item) => {
+    (text || '').replace(/ ?(`?)\bU(\d{6})(\.S\d+)?\b\1 ?/g, (all, _, digits, item) => {
       const unit = units.get(`U${digits}`);
       return unit ? `[「${unit.title}」${item ? item.slice(1) : ''}](#U${digits})` : all;
     });
@@ -227,6 +228,7 @@ export function renderOutlines(article, found, open, media) {
   const draw = () => {
     tabs.forEach((tab, index) => tab.setAttribute('aria-pressed', String(OUTLINES[index][0] === chosen)));
     body.replaceChildren(...(chosen === 'points' ? points() : argument()));
+    media.drawn?.();
   };
 
   /**

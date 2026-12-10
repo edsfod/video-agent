@@ -217,7 +217,7 @@ def _data():
     'video': '视频：x',
     'meta': ['类型：测试', '预设：'],
     'notices': [],
-    'abstract': '讲者用 U000000 论证了 U000100.S0。',
+    'abstract': '讲者用 U000000 论证了 `U000100.S0`。',  # a model may put an id in backticks
     'unsure': [],
     'units': [
       _unit(
@@ -572,13 +572,17 @@ class OneChannel(Channel):
     }
 
 
-def test_one_conversation_writes_the_whole_summary_and_is_checked_like_the_staged_run(processed):
-  video, workspace = processed
+def test_one_conversation_writes_the_whole_summary_and_is_checked_like_the_staged_run(sample_video, tmp_path):
+  video, workspace = sample_video, tmp_path / 'my work'  # a space in the path, as in many a user's folder
+  process_video(video, workspace, interval=2, max_frames=6, status=lambda message: None)
   channel = OneChannel()
   run = staged.Run(video, workspace, one=True, status=lambda message: None, channel=channel)
   target = run.go()
   assert len(channel.prompts) == 1 and channel.prompts[0][0].startswith('你在做视频总结，一个对话写完整篇')
   assert '## 八、前置部分' in channel.prompts[0][0]  # it takes every section of the rules
+  # the sheets are named whole, spaces and all
+  sheets = re.search(r'打开这些总图[^：]*：([^\n]+)', channel.prompts[0][0])[1].split('。')[0].split('、')
+  assert sheets and all(Path(sheet).is_file() for sheet in sheets)
   text = target.read_text(encoding='utf-8')
   assert '- **S0** `事实` `00:00:01`' in text and '- **S0** `事实` `00:00:05`' in text
   assert '讲者用「图表」演示了测试图。' in text and run.record['whole_problems'] == []
@@ -610,6 +614,26 @@ def test_the_length_suggests_a_way_and_the_command_only_says_so(processed, monke
   said.clear()
   assert staged.summarize(video, workspace, one=True, restart=True, status=said.append) == 'one'
   assert not any('建议分阶段' in line for line in said)
+
+
+def test_the_api_channel_takes_the_model_api_settings_and_its_runs_are_its_own(processed, monkeypatch):
+  video, workspace = processed
+  seen = []
+  monkeypatch.setattr(staged.Run, 'go', lambda self, overwrite=False: seen.append(self) or workspace)
+  monkeypatch.setattr(staged_agy, 'prepare', lambda folder: None)
+  assert cli.main(['summarize', str(video), '-o', str(workspace), '--staged']) == 0
+  args = ['summarize', str(video), '-o', str(workspace), '--staged', '--channel', 'api', '--provider', 'openai']
+  assert cli.main([*args, '--base-url', 'http://127.0.0.1:1/v1', '--model', 'm', '--effort', 'low']) == 0
+  agy, api = seen
+  assert api.channel.config == {
+    'provider': 'openai',
+    'base_url': 'http://127.0.0.1:1/v1',
+    'model': 'm',
+    'effort': 'low',
+  }
+  assert (api.record['channel'], api.record['model'], api.record['fix_model']) == ('模型 API', 'm', 'm')
+  # neither is gone on with through the other channel
+  assert agy.record['channel'] == 'agy' and api.dir != agy.dir
 
 
 def test_what_the_model_copies_from_the_prompt_is_taken_out_of_the_body():

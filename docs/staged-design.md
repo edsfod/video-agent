@@ -1,6 +1,6 @@
 # 分阶段写总结
 
-> 给谁看：要改 `summarize --staged`（`src/video_agent/staged.py`、`staged_agy.py`、`staged_prompts.py`、`summary_data.py`）的人和 AI。回答：分成哪几步、模型交回什么、状态存在哪里、程序查什么改什么、成稿的数据、画面怎么给、通道怎么用、花多少。
+> 给谁看：要改 `summarize --staged`（`src/video_agent/staged.py`、`staged_agy.py`、`staged_api.py`、`staged_prompts.py`、`summary_data.py`）的人和 AI。回答：分成哪几步、模型交回什么、状态存在哪里、程序查什么改什么、成稿的数据、画面怎么给、通道怎么用、花多少。
 > 总结的规则和模板见 [summary-design.md](summary-design.md)；它和别的写总结方式的关系见 [routes-design.md](routes-design.md)。
 
 ## 一、要点
@@ -83,7 +83,11 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 - **放大**：只在写的人请求时（`#n 放大 <区域>`）从原图截出区域，各边多取 8%，放大到最宽 1400 像素、最多 4 倍。每张图只放大一次：放大不会多出原图没有的细节，读不出就标「看不清（原片分辨率不够）」。不自动放大（用户定）：第 1 课 18 轮修改里有 10 轮只为核对自动放大的图，约占全课用量的 15%，换来约 6 处纠错。
 - **AI 未核对**：写的人看不出自己哪些小字读错了。所以所有单元写完以后，程序在正文里每段 20 个字符以上、像公式的代码后面加「（AI 未核对）」（以 `=` 开头、大写函数调用、单元格引用；终端命令除外；放大核对过的、已经标了的除外），读者点开旁边链接的图自己看（用户定）。第 1 课上，这样标出的 11 处里有 9 处是别的运行没读成一样的；路径、命令和输出大多读对了，不标。
 
-## 六、通道：agy 命令行
+## 六、通道
+
+一次运行只走一个通道，记在 `run.json` 的 `channel` 里；没跑完的运行只用开始时的通道接着跑，另一个通道另开一次。
+
+### agy 命令行
 
 - 模型 `gemini-4-hydrogen-high`，Gemini 4 里快的一档（用户定；`gemini-3.8-flash` 只给 Enterprise 账号）；单元的修改轮用同一个模型的 medium（用户定：只处理列出的问题，medium 做得和 high 一样，用量少三分之一，这是在 3.8 Flash 上量的）。都可以在命令行和总结页改。agy 不认识的模型，第一轮就停下并写明（`staged_agy.ModelError`），不逐个单元重试。
 - 每轮是一次 `agy --model <模型> --agent reader --input-format stream-json --output-format stream-json --print-timeout 1800s [--conversation <id>]`，提示从标准输入送。在视频文件夹里运行，自定义 agent 和钩子写在它的 `.agents/` 里：
@@ -92,7 +96,19 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 - 用量取这一轮每次调用的 `usage` 相加：接着原对话时，结果里的用量是整个对话的累计。以 ERROR 结束的调用（agy 自己重来）也计入，另记次数。
 - 后端回「empty conversation id」，或 agy 在读入提示前就退出（同时启动几十个进程时出现过），隔 15 秒重试，最多 3 次。
 - 每一版的合计（调用次数、未命中、缓存命中、输出、思考）写进版本记录的 `usage`，备注里也写一份，总结页能看到。
-- 别的通道：claude、codex 命令行也有自定义 agent、限制工具、接续对话的开关，接之前先在 10 分钟片段上量外壳和质量（质量按 `SUM-01` 的改动前后对比）；模型 API、网页 AI 和桌面版不接，见 [ADR-0010](adr/0010-staged-channels.md)。
+### 模型 API
+
+- `summarize --staged --channel api`，服务商、模型、地址和思考强度用 `config` 设的，或 `--provider`、`--model`、`--base-url`、`--effort`；修改轮默认用同一个模型（`--fix-model` 可另给）。服务商缺 key 时运行开始前就停下。
+- 程序自己发请求（`staged_api.py`，请求格式在 `model_api.py` 各服务商的 `send`、`user`、`results`）：系统提示一句话（和 agy 的 `reader` 一样），工具只有 `view_file`，打开视频文件夹里的图片或文字文件，文件夹以外的一律拒绝并给出和 agy 钩子一样的理由。一轮是用户的消息加模型调工具的来回，直到模型不再调工具。
+- 对话历史存在运行文件夹的 `conversations/<id>.json`，一轮做完才存：失败的一轮不留在对话里，接着原对话时从这里读。
+- Anthropic 的提示缓存要请求时标出：每次请求在最新一块上打一个缓存标记，前面的都从缓存读；存下的历史不带标记。OpenAI 兼容接口由服务商自己缓存。
+- 用量取每次请求的 `usage` 相加：Anthropic 的写入缓存算未命中，思考含在输出里；OpenAI 兼容接口的缓存命中取 `prompt_tokens_details.cached_tokens`（DeepSeek 是 `prompt_cache_hit_tokens`），思考取 `reasoning_tokens`。DeepSeek 在思考模式下带工具时，要把每次回答的 `reasoning_content` 原样发回，否则回 400，所以回答里有它就存进历史。
+- 第一轮服务商回 400、404 且说到模型时（没有这个模型、这个模型不收图片之类），整次运行停下（`ModelError`），和 agy 一样不逐个单元重试；回答到了输出上限（Anthropic 的 `max_tokens` 给 32,000 加思考预算）算这一轮失败。限流和 5xx 由 `model_api` 的重试处理。
+- 还没在真实服务商上跑过整课；同时开几十个对话会不会被限流，看服务商。
+
+### 别的通道
+
+claude、codex 命令行也有自定义 agent、限制工具、接续对话的开关，接之前先在 10 分钟片段上量外壳和质量（质量按 `SUM-01` 的改动前后对比）；网页 AI 和桌面版不接，见 [ADR-0010](adr/0010-staged-channels.md)。
 
 ## 七、代价
 
@@ -109,7 +125,9 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 
 ## 八、测试
 
-`tests/test_staged.py`：合并、程序标记、路标句、单元表、单元树和挂图的检查、主线和归属的检查、生成的 Markdown、agy 事件的记账、钩子；整条流程用一个照脚本回答的假通道跑通，查相邻的短单元在一个对话里依次写、共用对话的单元轮流改、共用对话的单元一轮修改合在一起发、一个对话写完整篇并照样检查、$M_3$ 的问题发回一轮、成稿的数据、导入和版本里的用量。
+`tests/test_staged.py`：合并、程序标记、路标句、单元表、单元树和挂图的检查、主线和归属的检查、生成的 Markdown、agy 事件的记账、钩子、`--channel api` 带上模型 API 的设置；整条流程用一个照脚本回答的假通道跑通，查相邻的短单元在一个对话里依次写、共用对话的单元轮流改、共用对话的单元一轮修改合在一起发、一个对话写完整篇并照样检查、$M_3$ 的问题发回一轮、成稿的数据、导入和版本里的用量。
+
+`tests/test_staged_api.py`：模型 API 通道对着假的 Anthropic 和 OpenAI 兼容服务器跑：`view_file` 只开视频文件夹里的文件、对话存下并接着问、缓存标记只在请求里、用量换算、服务商没有的模型停下整次运行、到输出上限算失败、缺 key 开始前就停。
 
 ## 九、成稿
 

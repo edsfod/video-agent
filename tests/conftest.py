@@ -99,8 +99,10 @@ class FakeModel:
       def do_POST(self):
         body = self.rfile.read(int(self.headers['Content-Length']))
         model.requests.append({'path': self.path, 'headers': dict(self.headers), 'body': json.loads(body)})
-        reply = json.dumps(model.replies.pop(0)).encode()
-        self.send_response(200)
+        reply = model.replies.pop(0)
+        status = reply.pop('_status', 200)  # a scripted error
+        reply = json.dumps(reply).encode()
+        self.send_response(status)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(reply)))
         self.end_headers()

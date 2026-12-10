@@ -34,5 +34,4 @@ pi、Hermes、DeepSeek Harness 的命令行能不能限制工具、接续对话�
 
 - 分阶段用自己的规则，不读模板（[ADR-0015](0015-one-structure.md)）。
 - 走 `agy` 要装它，并用 Antigravity 桌面版的登录；走模型 API 要在设置里配服务商。同时开几十个对话会不会被服务商限流，看服务商。
-- 和现有实现还不一致的地方：模型 API 还不能分阶段写。
 - 写得多，花得也多：用量见 [staged-design.md](../staged-design.md)「代价」。

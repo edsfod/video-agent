@@ -9,6 +9,7 @@ from pathlib import Path
 PROVIDERS: dict[str, dict[str, str | None]] = {
   'anthropic': {'base_url': 'https://api.anthropic.com', 'model': 'claude-sonnet-5-5', 'env': 'ANTHROPIC_API_KEY'},
   'openai': {'base_url': 'https://api.openai.com/v1', 'model': None, 'env': 'OPENAI_API_KEY'},
+  'deepseek': {'base_url': 'https://api.deepseek.com', 'model': 'deepseek-flash', 'env': 'DEEPSEEK_API_KEY'},
 }
 GENERIC, PERSIST_LOCAL_MACHINE, NOT_FOUND = 1, 2, 1168
 

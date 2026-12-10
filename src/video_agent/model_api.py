@@ -1,12 +1,13 @@
 """The model APIs a summary can be written with: Anthropic's Messages API and any OpenAI-compatible Chat Completions
-API (a local Ollama, ModelScope and the like). Each is a Provider: where its model list is, whether it needs a key, and
-one exchange with the model, including rounds of the frame tool. Adding a provider is a class here and its defaults in
-settings.PROVIDERS.
+API (a local Ollama, ModelScope and the like). Each is a Provider: where its model list is, whether it needs a key, its
+message format and one request. `ask` runs the frame tool on them for summarize.py; staged_api.py keeps the staged
+run's conversations with them. Adding a provider is a class here and its defaults in settings.PROVIDERS.
 """
 
 import base64
 import json
 from pathlib import Path
+from typing import NamedTuple
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -64,9 +65,26 @@ def _encode(path):
   return base64.b64encode(Path(path).read_bytes()).decode('ascii')
 
 
+def _media_type(path):
+  return 'image/png' if Path(path).suffix.lower() == '.png' else 'image/jpeg'
+
+
+class Reply(NamedTuple):
+  """One answer of the model, the same for every provider: its text; the tool calls it asked for, as (id, name,
+  arguments), only when it stopped to have them run; the message to put in the history; the usage {input (not read
+  from the cache), cache_read, output (thinking included), thinking}; and whether it stopped at the output limit."""
+
+  text: str
+  calls: list
+  message: dict
+  usage: dict
+  cut: bool
+
+
 class Provider:
-  """One kind of model API. `ask` sends the system prompt, the intro text and the labelled images, runs the frame tool
-  (`tools.frame(arguments)` gives a saved image or None, and a note) as often as the model asks, and returns its text."""
+  """One kind of model API: where its model list is, whether it needs a key, and its message format. `send` makes one
+  request; `user` and `results` build the messages that go into the history. `ask` (below) runs the frame tool on
+  these; the staged channel (staged_api.py) keeps a conversation with them."""
 
   name = ''
   needs_key = False
@@ -75,7 +93,17 @@ class Provider:
     """The URL and headers of the provider's model list."""
     raise NotImplementedError
 
-  def ask(self, http, config, key, system, intro, images, tools):
+  def user(self, parts):
+    """A user message from ('text', str) and ('image', path) parts."""
+    raise NotImplementedError
+
+  def results(self, outcomes):
+    """The messages that carry the tool results, from (call id, text, image path or None, failed)."""
+    raise NotImplementedError
+
+  def send(self, http, config, key, system, messages, tools, *, max_tokens=16000, cache=False):
+    """One request with the history `messages` and the tools ({'name', 'description', 'schema'}); a Reply. With
+    `cache`, the history so far is marked for the provider's prompt cache where it has to be asked for."""
     raise NotImplementedError
 
 
@@ -86,41 +114,55 @@ class Anthropic(Provider):
   def models_request(self, config, key):
     return f'{config["base_url"]}/v1/models?limit=1000', {'x-api-key': key or '', 'anthropic-version': '2023-06-01'}
 
-  def ask(self, http, config, key, system, intro, images, tools):
+  @staticmethod
+  def _image(path):
+    return {'type': 'image', 'source': {'type': 'base64', 'media_type': _media_type(path), 'data': _encode(path)}}
+
+  def user(self, parts):
+    return {
+      'role': 'user',
+      'content': [{'type': 'text', 'text': value} if kind == 'text' else self._image(value) for kind, value in parts],
+    }
+
+  def results(self, outcomes):
+    content = []
+    for call_id, text, path, failed in outcomes:
+      result = [{'type': 'text', 'text': text}] + ([self._image(path)] if path else [])
+      content.append({'type': 'tool_result', 'tool_use_id': call_id, 'content': result, 'is_error': failed})
+    return [{'role': 'user', 'content': content}]
+
+  def send(self, http, config, key, system, messages, tools, *, max_tokens=16000, cache=False):
     url = f'{config["base_url"]}/v1/messages'
     headers = {'x-api-key': key, 'anthropic-version': '2023-06-01'}
-    content = [{'type': 'text', 'text': intro}]
-    for label, path in images:
-      content += [
-        {'type': 'text', 'text': label},
-        {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/jpeg', 'data': _encode(path)}},
-      ]
-    messages = [{'role': 'user', 'content': content}]
-    body = {'model': config['model'], 'max_tokens': 16000, 'system': system, 'messages': messages}
+    if cache:  # one breakpoint on the newest block: everything before it is read from the cache next time
+      last = messages[-1]
+      blocks = [dict(block) for block in last['content']]
+      blocks[-1]['cache_control'] = {'type': 'ephemeral'}
+      messages = [*messages[:-1], {**last, 'content': blocks}]
+    body = {'model': config['model'], 'max_tokens': max_tokens, 'system': system, 'messages': messages}
     if config.get('effort'):
       budget = THINKING_BUDGET[config['effort']]
-      body |= {'max_tokens': 16000 + budget, 'thinking': {'type': 'enabled', 'budget_tokens': budget}}
+      body |= {'max_tokens': max_tokens + budget, 'thinking': {'type': 'enabled', 'budget_tokens': budget}}
     if tools:
       body['tools'] = [
-        {'name': FRAME_TOOL['name'], 'description': FRAME_TOOL['description'], 'input_schema': FRAME_TOOL['schema']}
+        {'name': tool['name'], 'description': tool['description'], 'input_schema': tool['schema']} for tool in tools
       ]
-    while True:
-      answer = _post(http, url, headers, body)
-      blocks = answer.get('content') or []
-      calls = [block for block in blocks if block.get('type') == 'tool_use']
-      if answer.get('stop_reason') != 'tool_use' or not calls:
-        return ''.join(block.get('text', '') for block in blocks if block.get('type') == 'text')
-      messages.append({'role': 'assistant', 'content': blocks})
-      results = []
-      for call in calls:
-        path, note = tools.frame(call.get('input'))
-        result = [{'type': 'text', 'text': note}]
-        if path:
-          result.append(
-            {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/jpeg', 'data': _encode(path)}}
-          )
-        results.append({'type': 'tool_result', 'tool_use_id': call['id'], 'content': result, 'is_error': path is None})
-      messages.append({'role': 'user', 'content': results})
+    answer = _post(http, url, headers, body)
+    blocks = answer.get('content') or []
+    used = answer.get('usage') or {}
+    calls = [(b['id'], b.get('name'), b.get('input') or {}) for b in blocks if b.get('type') == 'tool_use']
+    return Reply(
+      text=''.join(block.get('text', '') for block in blocks if block.get('type') == 'text'),
+      calls=calls if answer.get('stop_reason') == 'tool_use' else [],
+      message={'role': 'assistant', 'content': blocks},
+      usage={
+        'input': int(used.get('input_tokens') or 0) + int(used.get('cache_creation_input_tokens') or 0),
+        'cache_read': int(used.get('cache_read_input_tokens') or 0),
+        'output': int(used.get('output_tokens') or 0),
+        'thinking': 0,  # counted in output_tokens, not apart
+      },
+      cut=answer.get('stop_reason') == 'max_tokens',
+    )
 
 
 class OpenAICompatible(Provider):
@@ -129,59 +171,88 @@ class OpenAICompatible(Provider):
   def models_request(self, config, key):
     return f'{config["base_url"]}/models', {'Authorization': f'Bearer {key}'} if key else {}
 
-  def ask(self, http, config, key, system, intro, images, tools):
+  @staticmethod
+  def _image(path):
+    return {'type': 'image_url', 'image_url': {'url': f'data:{_media_type(path)};base64,{_encode(path)}'}}
+
+  def user(self, parts):
+    return {
+      'role': 'user',
+      'content': [{'type': 'text', 'text': value} if kind == 'text' else self._image(value) for kind, value in parts],
+    }
+
+  def results(self, outcomes):
+    # Tool messages carry text only here, so the images follow in one user message.
+    messages, shown = [], []
+    for call_id, text, path, _ in outcomes:
+      messages.append({'role': 'tool', 'tool_call_id': call_id, 'content': text})
+      if path:
+        shown += [{'type': 'text', 'text': text}, self._image(path)]
+    if shown:
+      messages.append({'role': 'user', 'content': shown})
+    return messages
+
+  def send(self, http, config, key, system, messages, tools, *, max_tokens=16000, cache=False):
+    # max_tokens is not sent: the server's own limit applies; prompt caching is automatic where a server has it
     url = f'{config["base_url"]}/chat/completions'
     headers = {'Authorization': f'Bearer {key}'} if key else {}
-    content = [{'type': 'text', 'text': intro}]
-    for label, path in images:
-      content += [
-        {'type': 'text', 'text': label},
-        {'type': 'image_url', 'image_url': {'url': f'data:image/jpeg;base64,{_encode(path)}'}},
-      ]
-    messages = [{'role': 'system', 'content': system}, {'role': 'user', 'content': content}]
-    body = {'model': config['model'], 'messages': messages}
+    body = {'model': config['model'], 'messages': [{'role': 'system', 'content': system}, *messages]}
     if config.get('effort'):
       body['reasoning_effort'] = config['effort']
     if tools:
       body['tools'] = [
         {
           'type': 'function',
-          'function': {
-            'name': FRAME_TOOL['name'],
-            'description': FRAME_TOOL['description'],
-            'parameters': FRAME_TOOL['schema'],
-          },
+          'function': {'name': tool['name'], 'description': tool['description'], 'parameters': tool['schema']},
         }
+        for tool in tools
       ]
-    while True:
-      answer = _post(http, url, headers, body)
+    answer = _post(http, url, headers, body)
+    try:
+      choice = answer['choices'][0]
+      message = choice['message']
+    except (KeyError, IndexError, TypeError) as error:
+      raise SummaryError(f'{url}: unexpected response shape') from error
+    calls = []
+    for call in message.get('tool_calls') or []:
       try:
-        message = answer['choices'][0]['message']
-      except (KeyError, IndexError, TypeError) as error:
-        raise SummaryError(f'{url}: unexpected response shape') from error
-      calls = message.get('tool_calls') or []
-      if not calls:
-        return message.get('content') or ''
-      messages.append({'role': 'assistant', 'content': message.get('content'), 'tool_calls': calls})
-      # Tool messages carry text only here, so the images follow in one user message.
-      shown = []
-      for call in calls:
-        try:
-          arguments = json.loads(call['function'].get('arguments') or '{}')
-        except json.JSONDecodeError:
-          arguments = {}
-        path, note = tools.frame(arguments)
-        messages.append({'role': 'tool', 'tool_call_id': call['id'], 'content': note})
-        if path:
-          shown += [
-            {'type': 'text', 'text': note},
-            {'type': 'image_url', 'image_url': {'url': f'data:image/jpeg;base64,{_encode(path)}'}},
-          ]
-      if shown:
-        messages.append({'role': 'user', 'content': shown})
+        arguments = json.loads(call['function'].get('arguments') or '{}')
+      except json.JSONDecodeError:
+        arguments = {}
+      calls.append((call['id'], call['function'].get('name'), arguments))
+    kept = {'role': 'assistant', 'content': message.get('content')}
+    if message.get('reasoning_content'):  # DeepSeek's thinking: with tools it must be sent back, or the request fails
+      kept['reasoning_content'] = message['reasoning_content']
+    if message.get('tool_calls'):
+      kept['tool_calls'] = message['tool_calls']
+    used = answer.get('usage') or {}
+    prompt, output = int(used.get('prompt_tokens') or 0), int(used.get('completion_tokens') or 0)
+    # OpenAI reports cached prompt tokens in prompt_tokens_details, DeepSeek as prompt_cache_hit_tokens
+    cached = int(
+      (used.get('prompt_tokens_details') or {}).get('cached_tokens') or used.get('prompt_cache_hit_tokens') or 0
+    )
+    return Reply(
+      text=message.get('content') or '',
+      calls=calls,
+      message=kept,
+      usage={
+        'input': prompt - cached,
+        'cache_read': cached,
+        'output': output,
+        'thinking': int((used.get('completion_tokens_details') or {}).get('reasoning_tokens') or 0),
+      },
+      cut=choice.get('finish_reason') == 'length',
+    )
 
 
-PROVIDERS = {provider.name: provider for provider in (Anthropic(), OpenAICompatible())}
+class DeepSeek(OpenAICompatible):
+  """DeepSeek's API in the OpenAI format; deepseek-flash takes pictures and tool calls."""
+
+  name = 'deepseek'
+  needs_key = True
+
+
+PROVIDERS = {provider.name: provider for provider in (Anthropic(), OpenAICompatible(), DeepSeek())}
 
 
 def provider(config, key):
@@ -193,8 +264,23 @@ def provider(config, key):
 
 
 def ask(config, key, system, intro, images, tools):
-  """The model's text for one summary or collection text, by the provider `config` names."""
-  return provider(config, key).ask(_session(), config, key, system, intro, images, tools)
+  """The model's text for one summary: the system prompt, the intro text and the labelled images, with the frame tool
+  (`tools.frame(arguments)` gives a saved image or None, and a note) run as often as the model asks."""
+  found, http = provider(config, key), _session()
+  parts = [('text', intro)]
+  for label, path in images:
+    parts += [('text', label), ('image', path)]
+  messages = [found.user(parts)]
+  while True:
+    reply = found.send(http, config, key, system, messages, [FRAME_TOOL] if tools else None)
+    if not reply.calls:
+      return reply.text
+    messages.append(reply.message)
+    outcomes = []
+    for call_id, _, arguments in reply.calls:
+      path, note = tools.frame(arguments)
+      outcomes.append((call_id, note, path, path is None))
+    messages += found.results(outcomes)
 
 
 def list_models(config, key):

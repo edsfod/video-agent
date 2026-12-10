@@ -154,7 +154,8 @@
   - `test_one_conversation_writes_the_whole_summary_and_is_checked_like_the_staged_run` 通过；
   - `test_the_length_suggests_a_way_and_the_command_only_says_so` 通过；
   - 实机：总结页选「分阶段 agy」，「写法」默认写着按时长建议的那种；选了别的写法以后，换视频仍用选的写法。
-  - 模型 API、DeepSeek 网页版、复制材料写新结构：未实现。
+  - `test_an_anthropic_turn_opens_pictures_in_the_folder_and_goes_on_in_its_conversation` 通过（模型 API 通道）；
+  - DeepSeek 网页版、复制材料写新结构：未实现。
 
 ### SUM-04 每一版总结都保留
 

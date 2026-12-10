@@ -44,6 +44,8 @@ export function renderTab() {
     panel.hidden = panel.dataset.panel !== state.tab;
     if (!panel.hidden) panel.scrollTop = 0;
   }
+  // A summary is read with the room the video's header would take (its name is the summary's title).
+  $('video').classList.toggle('reading', state.tab === 'summary');
   const video = current();
   if (!video) return;
   ({ process: renderProcess, transcript: renderTranscript, frames: renderFrames, summary: renderSummary, terminal: renderTerminal })[

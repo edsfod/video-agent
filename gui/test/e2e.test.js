@@ -63,14 +63,40 @@ function makeVideo() {
     '1\n00:00:00,500 --> 00:00:02,500\n大家好，今天讲测试视频\n\n2\n00:00:03,000 --> 00:00:05,000\n我们看看这张图表\n');
 }
 
-// A fake OpenAI-compatible server: the first reply asks for a frame, the second returns the summary.
+// The whole summary in one reply, as the staged run's one conversation asks for it (staged_prompts.ONE): the unit
+// table, each unit's items with the pictures of the list put where their time is, and the parts about the whole.
+function oneReply(prompt) {
+  const shown = [...prompt.split('===== 画面清单 =====')[1].matchAll(/^- #(\d+) `(\d\d):(\d\d):(\d\d)`/gm)]
+    .map(([, number, h, m, s]) => ({ number, second: Number(h) * 3600 + Number(m) * 60 + Number(s) }));
+  const says = { 0: ['开场时讲者先说今天要讲一个测试视频，听众由此知道后面的画面都是合成的。', '合成画面没有声音以外的信息。'],
+    4: ['后半段换成七条彩色竖条组成的标准测试图，用来核对显示器的颜色。', '竖条从左到右依次变暗。'] };
+  const units = [0, 4].map((start) => {
+    const time = `00:00:0${start + 1}`;
+    const mine = shown.filter(({ second }) => (second < 4) === (start === 0));
+    return `===== U00000${start} =====\n## 正文\n- **S0** \`事实\` \`${time}\` ${says[start][0]}\n`
+      + `- **S1** 展开 S0 \`事实\` \`${time}\` ${says[start][1]}\n\n## 画面\n`
+      + mine.map(({ number }) => `- #${number} 用在 S0：彩条\n`).join('') + '\n## 补截\n无\n\n';
+  });
+  return '===== 单元表 =====\n## 单元\n- `00:00:00` 开场 | 话题 | 讲者说要讲什么\n- `00:00:04` 图表 | 演示 | 看图表\n\n'
+    + units.join('')
+    + '===== 全局 =====\n## 主线\n- L1 话题：测试图\n  - 主结论：U000004\n\n'
+    + '## 推进\n- U000000 铺垫 U000004 | 总结者归纳 | 贡献：先说明后面的画面是合成的\n\n'
+    + '## 归属\n- U000000 L1\n- U000004 L1\n\n## 概要\n讲者用 U000004 演示了测试图。\n\n'
+    + '## 元信息\n- 类型：测试\n\n## 须知\n- 点名、签到、小测：无\n\n## 需确认\n无\n';
+}
+
+// A fake OpenAI-compatible server for the staged run in one conversation: the first reply opens the first sheet the
+// prompt names with view_file, the second writes the whole summary.
 function fakeModel() {
   const requests = [];
-  const replies = [
-    { choices: [{ message: { role: 'assistant', content: null, tool_calls: [
-      { id: 'c1', type: 'function', function: { name: 'frame', arguments: '{"time":"00:00:03"}' } }] } }] },
-    { choices: [{ message: { role: 'assistant', content: SUMMARY } }] },
-  ];
+  const reply = (body) => {
+    const [first, ...rest] = body.messages.filter((message) => message.role === 'user');
+    const prompt = typeof first.content === 'string' ? first.content : first.content.map((part) => part.text || '').join('');
+    if (rest.length) return { choices: [{ message: { role: 'assistant', content: oneReply(prompt) } }] };
+    const sheet = prompt.match(/打开这些总图[^：]*：([^\n]+)/)[1].split('。')[0].split('、')[0];
+    return { choices: [{ message: { role: 'assistant', content: null, tool_calls: [
+      { id: 'c1', type: 'function', function: { name: 'view_file', arguments: JSON.stringify({ AbsolutePath: sheet }) } }] } }] };
+  };
   const server = http.createServer((request, response) => {
     // The model list (video-agent models), which costs no tokens.
     if (request.method === 'GET') return response.end(JSON.stringify({ data: [{ id: 'fake-model' }, { id: 'chosen-model' }] }));
@@ -81,7 +107,7 @@ function fakeModel() {
     request.on('end', () => {
       requests.push(JSON.parse(body));
       response.setHeader('Content-Type', 'application/json');
-      response.end(JSON.stringify(replies.shift()));
+      response.end(JSON.stringify(reply(requests.at(-1))));
     });
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, requests })));
@@ -300,7 +326,8 @@ test.after(async () => {
   await app?.close();
   model?.server.close();
   deepseekApi?.server.close();
-  fs.rmSync(ROOT, { recursive: true, force: true });
+  // The app's processes may hold a file for a moment after it closes (EPERM, EBUSY); rmSync retries those.
+  fs.rmSync(ROOT, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
 });
 
 test('process the video from the window', async () => {
@@ -361,12 +388,14 @@ devTest('frames tab takes an extra frame', async () => {
   assert.ok(loaded, 'the extra frame image loads from file://');
 });
 
-test('summary through the model API, with one frame tool round', async () => {
+test('summary through the model API, in one conversation with one round of view_file', async () => {
   await page.click('.tabs button[data-tab=summary]');
   assert.equal(await page.getAttribute('#routes label:first-child input', 'value'), 'copy', '复制材料 comes first');
   assert.equal(await page.locator('input[name=route]:checked').count(), 0, 'no route is chosen for the user');
   assert.equal(await page.isDisabled('#run-summary'), true);
   await page.check('input[name=route][value=api]');
+  // A short video is written in one conversation unless chosen otherwise, as through agy.
+  await page.waitForSelector('#route-way-label:not([hidden])');
   // A model chosen on the page for this route, instead of the one in the settings.
   // A model from the provider's list and a thinking level, instead of the model in the settings.
   await page.waitForSelector('#route-model option[value="chosen-model"]', { state: 'attached' });
@@ -375,7 +404,8 @@ test('summary through the model API, with one frame tool round', async () => {
   await page.selectOption('#route-effort', 'high');
   await saved((settings) => settings.routeEfforts?.api === 'high');
   await page.click('#run-summary');
-  await page.waitForSelector('#summary h1:text("测试视频")', { timeout: 60_000 });
+  await page.waitForSelector('#summary .outline-row', { timeout: 120_000 });
+  assert.match(await page.textContent('#summary'), /演示了测试图/);
   assert.equal(model.requests[0].model, 'chosen-model');
   assert.equal(model.requests[0].reasoning_effort, 'high');
   assert.equal(await page.isHidden('#route-model-label'), false);
@@ -387,35 +417,21 @@ test('summary through the model API, with one frame tool round', async () => {
   await page.selectOption('#route-model', '');
   await page.selectOption('#route-effort', '');
   await saved((settings) => !settings.routeModels?.api && !settings.routeEfforts?.api);
-  assert.equal(model.requests.length, 2);
-  assert.equal(model.requests[0].tools[0].function.name, 'frame');
+  assert.equal(model.requests.length, 2, 'the checks found nothing to send back');
+  assert.equal(model.requests[0].tools[0].function.name, 'view_file');
   assert.equal(model.requests[1].messages.at(-1).content[1].type, 'image_url');
   await page.waitForSelector('#video-list .video-item .badge:text("已总结")', { state: 'attached' });
-  // 要点: the picture of P1 as a chip under its point, without the ' · ' it was joined with or an underline; a point
-  // whose items have no picture gets no row of chips.
-  const points = await page.$$eval('#summary h2:text-is("要点") + ul > li', (items) => items.map((item) => ({
-    text: item.textContent,
-    chips: [...item.querySelectorAll(':scope > .point-pictures > a.point-picture')].map((link) => ({
-      href: link.getAttribute('href'),
-      line: getComputedStyle(link).textDecorationLine,
-    })),
-    rows: item.querySelectorAll('.point-pictures').length,
-    inline: item.querySelectorAll(':scope > a[href$=".jpg"]:not(.point-picture)').length,
-  })));
-  assert.equal(points.length, 3);
-  assert.deepEqual(points[0].chips, [{ href: 'frames/extra/frame-00-00-03.jpg', line: 'none' }]);
-  assert.ok(!points[0].text.includes('·'), points[0].text);
-  assert.equal(points[1].rows, 0);
-  // A picture the point links inside its sentence stays there (and is not brought again at the end).
-  assert.equal(points[2].rows, 0);
-  assert.equal(points[2].inline, 1);
-  // The number jumps to its entry in 详细内容, and the chip opens the picture.
-  await page.click('#summary h2:text-is("要点") + ul > li a[href="#P1"]');
-  await page.waitForSelector('#summary li.entry-shown:has-text("讲者展示了一张图表")');
-  await page.click('#summary a.point-picture');
-  await page.waitForSelector('#lightbox[open]');
-  await page.click('#lightbox');
+  const { current } = JSON.parse(cli(['versions', VIDEO, '-o', WORKSPACE, '--json']));
+  assert.equal(current.source, '模型 API 一个对话');
 });
+
+// The CLI's own Python, for what the tests save without a command: the checkout's .venv, or the environment
+// `uv tool install .` made (in CI).
+function cliPython() {
+  const local = path.join(VENV, 'python.exe');
+  const tools = () => execFileSync('uv', ['tool', 'dir'], { encoding: 'utf8', windowsHide: true }).trim();
+  return fs.existsSync(local) ? local : path.join(tools(), 'video-agent', 'Scripts', 'python.exe');
+}
 
 devTest('summary through DeepSeek\'s web chat, in rounds until it asks for no more pictures', async () => {
   await page.click('.tabs button[data-tab=summary]');
@@ -431,7 +447,10 @@ devTest('summary through DeepSeek\'s web chat, in rounds until it asks for no mo
     for (const end = Date.now() + 120_000; ; await new Promise((resolve) => setTimeout(resolve, 500))) {
       const task = (await page.evaluate(() => window.va.tasks())).find((item) => item.title.startsWith('总结（DeepSeek 网页'));
       if (task && !['queued', 'running'].includes(task.status)) return task;
-      if (Date.now() > end) assert.fail('the DeepSeek task did not end');
+      if (Date.now() > end) {
+        const output = task ? await page.evaluate((id) => window.va.taskOutput(id), task.id) : [];
+        assert.fail(`the DeepSeek task did not end (${task?.status}): ${output.map(([, text]) => text).join('').slice(-1500)}`);
+      }
     }
   };
   const task = await done();
@@ -489,6 +508,51 @@ devTest('the 画面 tab shows one set of pictures, and a picture dropped by hand
   await page.click('.tabs button[data-tab=summary]');
   await page.waitForSelector('#summary-pictures:not([hidden])');
   assert.match(await page.textContent('#summary-pictures'), /手动/);
+});
+
+// A summary in the 标准 template, as DeepSeek's web chat and copied material give it, saved as a version beside the
+// current one and shown.
+devTest('a summary in the 标准 template shows the pictures of its points under them', async () => {
+  cli(['frame', VIDEO, '00:00:03', '-o', WORKSPACE]);
+  const file = path.join(ROOT, 'standard-summary.md');
+  fs.writeFileSync(file, SUMMARY);
+  const script = [
+    'import json, sys', 'from pathlib import Path', 'from video_agent import importer',
+    "text = Path(sys.argv[3]).read_text(encoding='utf-8')",
+    "target, _ = importer.import_summary(sys.argv[1], sys.argv[2], text, source='测试 标准')",
+    'print(json.dumps(Path(target).name))',
+  ].join('\n');
+  const version = JSON.parse(execFileSync(cliPython(), ['-c', script, VIDEO, WORKSPACE, file], { env: ENV, encoding: 'utf8', windowsHide: true }));
+  await page.click('.tabs button[data-tab=summary]');
+  await page.selectOption('#summary-version-pick', ''); // lists the versions again
+  await page.waitForSelector(`#summary-version-pick option[value="${version}"]`, { state: 'attached' });
+  await page.selectOption('#summary-version-pick', version);
+  await page.waitForSelector('#summary h1:text("测试视频")');
+  // 要点: the picture of P1 as a chip under its point, without the ' · ' it was joined with or an underline; a point
+  // whose items have no picture gets no row of chips.
+  const points = await page.$$eval('#summary h2:text-is("要点") + ul > li', (items) => items.map((item) => ({
+    text: item.textContent,
+    chips: [...item.querySelectorAll(':scope > .point-pictures > a.point-picture')].map((link) => ({
+      href: link.getAttribute('href'),
+      line: getComputedStyle(link).textDecorationLine,
+    })),
+    rows: item.querySelectorAll('.point-pictures').length,
+    inline: item.querySelectorAll(':scope > a[href$=".jpg"]:not(.point-picture)').length,
+  })));
+  assert.equal(points.length, 3);
+  assert.deepEqual(points[0].chips, [{ href: 'frames/extra/frame-00-00-03.jpg', line: 'none' }]);
+  assert.ok(!points[0].text.includes('·'), points[0].text);
+  assert.equal(points[1].rows, 0);
+  // A picture the point links inside its sentence stays there (and is not brought again at the end).
+  assert.equal(points[2].rows, 0);
+  assert.equal(points[2].inline, 1);
+  // The number jumps to its entry in 详细内容, and the chip opens the picture.
+  await page.click('#summary h2:text-is("要点") + ul > li a[href="#P1"]');
+  await page.waitForSelector('#summary li.entry-shown:has-text("讲者展示了一张图表")');
+  await page.click('#summary a.point-picture');
+  await page.waitForSelector('#lightbox[open]');
+  await page.click('#lightbox');
+  await page.selectOption('#summary-version-pick', '');
 });
 
 devTest('copy material puts the rules and transcript on the clipboard', async () => {
@@ -576,6 +640,7 @@ devTest('a collection lists its videos, follows a list and compresses its videos
   assert.equal(await page.$$eval('#collection-list .video-item', (all) => all.length), 1);
   await page.click('#collection-members .member .name');
   await page.waitForSelector('#video:not([hidden])');
+  await page.click('.tabs button[data-tab=process]'); // the header is not shown on the summary tab
   assert.equal(await page.locator('#collection-list .collection-item.active').count(), 1, 'its collection is marked');
   assert.match(await page.textContent('#video-collection'), /测试合集 · 第 1 集/);
   // A list that cannot be read keeps what was shown and is read again instead of dumping episodes under 视频.
@@ -739,7 +804,7 @@ devTest('logs record every job and never the API key', async () => {
   await page.waitForSelector('#logs[open] .log-entry');
   const titles = await page.locator('.log-entry').allTextContents();
   assert.ok(titles.some((text) => /处理：sample clip \[e2e\]\.mp4.*完成/.test(text)), titles.join(' | '));
-  assert.ok(titles.some((text) => text.includes('总结（模型 API · chosen-model · high）')));
+  assert.ok(titles.some((text) => text.includes('总结（一个对话 模型 API · chosen-model · high）')));
   await page.locator('.log-entry', { hasText: '处理：' }).first().click(); // newest of the two processing runs
   await page.waitForFunction(() => document.querySelector('#log-view').textContent.includes('evidence saved'));
   await page.click('#close-logs');
@@ -979,7 +1044,7 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   assert.ok(pictures.length >= 3, pictures.join(', '));
   const item = (id, parent, edge, time, text, shots = []) => ({ id, parent, edge, time, labels: ['事实'], text, details: '', pictures: shots });
   const data = {
-    format: 1, title: '测试视频', video: '视频：测试', meta: ['类型：测试'], notices: [], abstract: '讲者先放测试图案，再放彩条。',
+    format: 1, title: '测试视频', video: '视频：测试', meta: ['类型：测试'], notices: [], abstract: '讲者先放 `U000000`，再放彩条。',
     unsure: ['`00:00:06` 彩条的颜色顺序没听清'],
     units: [
       { id: 'U000000', start: 0, end: 4, title: '测试图案', kind: '演示', attach: { line: 'L1' }, items: [
@@ -999,16 +1064,32 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
     "target, _ = importer.import_summary(sys.argv[1], sys.argv[2], summary_data.markdown(data), source='测试 分阶段', data=data)",
     'print(json.dumps(Path(target).name))',
   ].join('\n');
-  // The CLI's own Python: the checkout's .venv, or the environment `uv tool install .` made (in CI).
-  const local = path.join(VENV, 'python.exe');
-  const tools = () => execFileSync('uv', ['tool', 'dir'], { encoding: 'utf8', windowsHide: true }).trim();
-  const python = fs.existsSync(local) ? local : path.join(tools(), 'video-agent', 'Scripts', 'python.exe');
-  const version = JSON.parse(execFileSync(python, ['-c', script, VIDEO, WORKSPACE, file], { env: ENV, encoding: 'utf8', windowsHide: true }));
+  const version = JSON.parse(execFileSync(cliPython(), ['-c', script, VIDEO, WORKSPACE, file], { env: ENV, encoding: 'utf8', windowsHide: true }));
   await page.click('.tabs button[data-tab=summary]');
   await page.selectOption('#summary-version-pick', ''); // lists the versions again
   await page.waitForSelector(`#summary-version-pick option[value="${version}"]`, { state: 'attached' });
   await page.selectOption('#summary-version-pick', version);
-  await page.waitForSelector('#summary .outline-row');
+  // the current summary is drawn from data too, so wait for this one's own unit
+  await page.waitForSelector('#summary .unit-link:has-text("测试图案")');
+  // The id the model put in backticks in 概要 is a link to its unit, not code.
+  assert.equal(await page.locator('#summary p a[href="#U000000"]').count(), 1);
+  assert.equal(await page.locator('#summary p code', { hasText: 'U000000' }).count(), 0);
+  // The sections are listed beside it, and the video's header gives its room to the summary.
+  assert.equal(await page.getAttribute('#summary-toc', 'hidden'), null);
+  assert.ok((await page.textContent('#summary-toc')).includes('概要'));
+  assert.equal(await page.isVisible('#video .video-head'), false);
+  await page.click('.tabs button[data-tab=frames]');
+  assert.equal(await page.isVisible('#video .video-head'), true);
+  await page.click('.tabs button[data-tab=summary]');
+  await page.waitForSelector('#summary .unit-link:has-text("测试图案")');
+  // Back to the top, once the first screen is scrolled past.
+  await page.evaluate(() => (document.querySelector('#summary').style.minHeight = '5000px'));
+  await page.evaluate(() => document.querySelector('#video .panel[data-panel=summary]').scrollTo(0, 3000));
+  await page.waitForSelector('#summary-top:not([hidden])');
+  await page.click('#summary-top');
+  await page.waitForFunction(() => document.querySelector('#video .panel[data-panel=summary]').scrollTop === 0);
+  await page.waitForSelector('#summary-top[hidden]', { state: 'attached' });
+  await page.evaluate(() => (document.querySelector('#summary').style.minHeight = ''));
   await page.click('#summary .unit-link:has-text("测试图案")');
   await page.waitForSelector('#unit-dialog[open]');
   assert.equal(await page.getAttribute('#unit-dialog', 'data-folded'), 'true', 'the footage starts folded');
@@ -1039,6 +1120,7 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
 });
 
 devTest('remove the video from the list', async () => {
+  await page.click('.tabs button[data-tab=process]'); // the header is not shown on the summary tab
   await page.click('#remove-video');
   await page.waitForSelector('.app[data-screen=library]');
   assert.equal(await page.locator('#video-list .video-item').count(), 0);

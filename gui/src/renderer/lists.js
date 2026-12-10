@@ -2,7 +2,7 @@
 
 import { collectionCommand, COMPRESSION, currentCollection, loadCollections, openCollection, pageCollection } from './collections.js';
 import { $, baseName, current, element, pageVideo, state } from './state.js';
-import { routeName, stagedWay } from './summary.js';
+import { summaryWay } from './summary.js';
 import { ACTIVE, addTask, sameVideo } from './task-panel.js';
 import { addLocalVideos, addVideos, refresh } from './video-list.js';
 import { downloaded, renderVideo } from './video-view.js';
@@ -109,10 +109,10 @@ $('collection-process-all').onclick = async () => {
 $('collection-summarize-all').onclick = async () => {
   const route = $('collection-route').value;
   for (const member of pageCollection().videos.filter((entry) => !entry.skipped && entry.processed && !entry.summary)) {
-    const one = route === 'staged' && stagedWay({ info: { duration_s: member.duration_s } }) === 'one';
+    const { one, name } = summaryWay(route, { info: { duration_s: member.duration_s } });
     await addTask({
       kind: 'summary',
-      title: `总结（${one ? '一个对话 agy' : routeName(route)}）：${baseName(member.video)}`,
+      title: `总结（${name}）：${baseName(member.video)}`,
       route,
       video: member.video,
       folder: member.folder,

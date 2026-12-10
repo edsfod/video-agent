@@ -135,7 +135,7 @@ video-agent process "D:\Videos\lecture.mp4" `
 ### `models`
 
 ```powershell
-video-agent models [--provider anthropic|openai] [--base-url URL] [--json]
+video-agent models [--provider anthropic|openai|deepseek] [--base-url URL] [--json]
 ```
 
 从服务商的模型列表（`GET …/models`）列出模型 ID，不花 token；桌面程序用它填模型 API 的「模型」下拉框。`summarize --effort low|medium|high` 设定模型想多深：OpenAI 兼容接口传 `reasoning_effort`，Anthropic 设扩展思考的预算；不给就不传。
@@ -172,19 +172,20 @@ video-agent frame "D:\Videos\lecture.mp4" 1:10 00:41:20 --output "D:\Video-Work"
 
 ### `summarize`
 
-可选。用模型 API 给处理过的视频写 `总结.md`；加 `--staged` 时改为分阶段写，经 agy 命令行（见下）。先用同样的 `--output` 运行 `process`。模型收到 `summary-context.md` 和代表画面（含 `frames/extra/` 里的），照 `template` 打印的规则和模板写。开着工具调用时，模型可以要补截：`summarize` 把每张存进 `frames/extra/` 并把图发回去，最多 `--max-extra-frames` 张。
+可选。给处理过的视频写 `总结.md`。加 `--staged` 时分阶段写，经 agy 命令行或模型 API（`--channel`，见下）；不加时用模型 API 一次写整篇（按模板，和模板一起删）。先用同样的 `--output` 运行 `process`。不加 `--staged` 时，模型收到 `summary-context.md` 和代表画面（含 `frames/extra/` 里的），照 `template` 打印的规则和模板写。开着工具调用时，模型可以要补截：`summarize` 把每张存进 `frames/extra/` 并把图发回去，最多 `--max-extra-frames` 张。
 
 ```text
-video-agent summarize VIDEO [-o WORKSPACE] [--provider anthropic|openai] [--model NAME] [--base-url URL]
+video-agent summarize VIDEO [-o WORKSPACE] [--provider anthropic|openai|deepseek] [--model NAME] [--base-url URL]
                       [--effort low|medium|high] [--max-images N]
                       [--max-extra-frames N] [--no-tools] [--make-current] [--import [FILE] [--source S] [--note N]]
-video-agent summarize VIDEO --staged [-o WORKSPACE] [--model NAME] [--fix-model NAME] [--restart] [--one-conversation] [--make-current]
+video-agent summarize VIDEO --staged [--channel agy|api] [-o WORKSPACE] [--model NAME] [--fix-model NAME] [--restart] [--one-conversation] [--make-current]
+                      [--provider …] [--base-url URL] [--effort …]   # 后三个只对 --channel api
 ```
 
 | 选项 | 默认 | 含义 |
 |---|---|---|
 | `-o`, `--output PATH` | `video-agent-output` | 处理时用的工作区 |
-| `--provider` | 用 `config` 设的（起初是 `anthropic`） | `anthropic` 用 Messages API；`openai` 用任何 OpenAI 兼容的 Chat Completions API |
+| `--provider` | 用 `config` 设的（起初是 `anthropic`） | `anthropic` 用 Messages API；`openai` 用任何 OpenAI 兼容的 Chat Completions API；`deepseek` 是 DeepSeek 的 OpenAI 兼容接口，默认模型 `deepseek-flash`（能看图、调工具） |
 | `--model NAME` | 用 `config` 设的；Anthropic 是 `claude-sonnet-5-5` | 必须能看图。`openai` 没有默认模型 |
 | `--base-url URL` | 用 `config` 设的，否则服务商的官方地址 | 例如 Ollama 的 `http://127.0.0.1:11434/v1` |
 | `--max-images N` | 60 | 第一次请求附的图数；屏幕页和画面拼成总图来放下，3×3 也放不下时才均匀去掉 |
@@ -192,9 +193,10 @@ video-agent summarize VIDEO --staged [-o WORKSPACE] [--model NAME] [--fix-model 
 | `--no-tools` | 关 | 不发工具定义，给不支持工具调用的模型 |
 | `--effort low\|medium\|high` | 不传 | 模型想多深（见 `models`） |
 | `--make-current`, `--overwrite` | 关 | 新文字成为当前的 `总结.md`，被替换的存成版本。不加时，已有总结旁边的新文字存成版本（见 `versions`） |
-| `--staged` | 关 | 分阶段写（[staged-design.md](staged-design.md)）：主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后组装并保存；经 Antigravity 命令行 `agy`，只用自带模板。没跑完时再运行同一条命令接着跑。用掉的 token 记进版本 |
-| `--model NAME`（和 `--staged`） | `gemini-4-hydrogen-high` | 主对话和单元第一稿的模型 |
-| `--fix-model NAME` | `gemini-4-hydrogen-medium` | 和 `--staged` 一起用：单元修改轮的模型 |
+| `--staged` | 关 | 分阶段写（[staged-design.md](staged-design.md)）：主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后组装并保存；用自己的规则，不读模板。没跑完时再运行同一条命令接着跑（同一种写法、同一个通道）。用掉的 token 记进版本 |
+| `--channel agy\|api` | `agy` | 和 `--staged` 一起用：经 Antigravity 命令行 `agy`，或经 `config` 设的模型 API（`--provider`、`--model`、`--base-url`、`--effort` 照样可用） |
+| `--model NAME`（和 `--staged`） | 经 agy 是 `gemini-4-hydrogen-high`，经模型 API 是 `config` 设的 | 主对话和单元第一稿的模型 |
+| `--fix-model NAME` | 经 agy 是 `gemini-4-hydrogen-medium`，经模型 API 是同一个模型 | 和 `--staged` 一起用：单元修改轮的模型 |
 | `--restart` | 关 | 和 `--staged` 一起用：不接着上次没跑完的，另开一次 |
 | `--one-conversation` | 关 | 和 `--staged` 一起用：一个对话写完整篇（分单元、各单元、全局一次交出），检查和修改照旧，给短视频用。没跑完的运行按开始时的方式接着跑。视频 20 分钟以内而没加它、或更长却加了它时，进度里提一句，照样按参数跑 |
 | `--source TEXT` | `导入` | 和 `--import` 一起用：是谁写的，例如 `网页 AI`，记在版本里 |

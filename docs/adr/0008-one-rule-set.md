@@ -24,4 +24,4 @@
 
 ## 影响
 
-- 和现有实现还不一致的地方：一次写整篇的模板 `src/video_agent/prompts/summary.md` 还在，模型 API 和网页 AI 按它写。
+- 和现有实现还不一致的地方：一次写整篇的模板 `src/video_agent/prompts/summary.md` 还在，网页 AI 和命令行不加 `--staged` 的 `summarize` 按它写。
