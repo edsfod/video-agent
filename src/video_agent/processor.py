@@ -436,16 +436,40 @@ def _process_locked(
   frames_dir = asset / 'frames' / frame_run
   width, height = media.frame_size(info)
   length = media.duration(info)
+  # Slides made already, taken before anything else looks for them: a folder the user chose, or the one AutoSlides
+  # keeps beside a screen recording it downloaded (unless extracting them anew is asked for).
+  slide_result, slide_error = None, ''
+  ready = slides_folder or (None if extract_slides else slide_extractor.autoslides_folder(video))
+  if ready:
+    try:
+      slide_result = slide_extractor.import_folder(ready, asset / 'slides')
+      status(f'{video.name}: {len(slide_result["slides"])} slides from {Path(ready).name}')
+    except slide_extractor.SlideExtractorError as error:
+      slide_error = str(error)
+      status(f'{video.name}: slides not taken: {slide_error}')
+  taken = slide_result is not None
+  untimed = taken and any(slide['time_s'] is None for slide in slide_result['slides'])
+  # Such a recording with AutoSlides' times needs no reading: its frame is the screen and its pages are there, so a few
+  # frames from the key frames alone are all that is taken, in seconds instead of minutes.
+  recording = taken and not untimed and not slides_folder and not screen_region
   # The layout is read during the sampling pass; a region given by hand, or a video too short to tell, skips that.
   measure = None
-  if screen_region is None and width and height and length >= 10:
+  if not recording and screen_region is None and width and height and length >= 10:
     measure = layout.Measure(*layout.grid_size(width, height))
-  status(f'{video.name}: sampling frames every {interval:g}s and at scene changes, and reading the layout')
-  slide_result, slide_error = None, ''
+  if recording:
+    status(f'{video.name}: sampling frames every {interval:g}s')
+  else:
+    status(f'{video.name}: sampling frames every {interval:g}s and at scene changes, and reading the layout')
   with tempfile.TemporaryDirectory(prefix='video-agent-') as temporary:
     temporary = Path(temporary)
     periodic, scenes = media.sample_frames(
-      video, temporary / 'samples', interval, scene_threshold, measure, sample_gap=max(10.0, length / 120)
+      video,
+      temporary / 'samples',
+      interval,
+      scene_threshold,
+      measure,
+      sample_gap=max(10.0, length / 120),
+      key_frames_only=recording,
     )
     frame_candidates = _unique(periodic + scenes)
     frame_limit = max_frames or MAX_FRAMES
@@ -476,8 +500,11 @@ def _process_locked(
     # fails, our own page search runs. Not by default on a screen filmed by a camera: on the
     # projection in 线性代数 it kept one slide in 100 minutes, the camera's noise and the speaker never letting a page
     # count as stable.
-    use_extractor = extract_slides or (
-      extract_slides is None and bool(region) and found.kind != 'projected' and _extractor_found(slide_extractor_path)
+    use_extractor = not taken and (
+      extract_slides
+      or (
+        extract_slides is None and bool(region) and found.kind != 'projected' and _extractor_found(slide_extractor_path)
+      )
     )
     if use_extractor:
       try:
@@ -506,7 +533,8 @@ def _process_locked(
     pages, pages_found, shown_s = [], 0, None
     # In a video without a screen region, such as stock footage with a chart or a screenshot now and then, the
     # pictures held still are what is shown; moving footage never stays still long enough.
-    if (region and not slide_result) or found.kind == 'camera':
+    # Slides taken without times are placed by the screen pages they look like.
+    if (region and (not slide_result or untimed)) or (found.kind == 'camera' and not recording):
       status(f'{video.name}: looking for screen pages' if region else f'{video.name}: looking for still pictures')
       page_candidates, shown_s = media.screen_pages(video, temporary / 'pages', region or 'null', duration_s=length)
       if found.kind == 'projected' and len(page_candidates) < 2 and not screen_region:
@@ -524,16 +552,8 @@ def _process_locked(
     if warning:
       status(f'{video.name}: layout check: {warning} ({picture or "no layout.jpg"})')
 
-    # Slides made already: a folder the user chose, or the one AutoSlides keeps beside a screen recording it downloaded.
-    imported = None if slide_result else slides_folder or slide_extractor.autoslides_folder(video)
-    if imported:
-      try:
-        slide_result = slide_extractor.import_folder(imported, asset / 'slides')
-        status(f'{video.name}: {len(slide_result["slides"])} slides from {Path(imported).name}')
-        slide_result['slides'] = _place_slides(slide_result['slides'], pages, temporary)
-      except slide_extractor.SlideExtractorError as error:
-        slide_error = str(error)
-        status(f'{video.name}: slides not taken: {slide_error}')
+    if untimed:
+      slide_result['slides'] = _place_slides(slide_result['slides'], pages, temporary)
 
   status(f'{video.name}: obtaining timed subtitles')
   transcript_path = asset / 'transcript.srt'
@@ -604,7 +624,7 @@ def _process_locked(
     ],
     'slide_extraction': {
       'enabled': bool(use_extractor),
-      'imported': str(imported) if imported else None,
+      'imported': str(ready) if ready else None,
       'output': str(slide_result['output_root'].relative_to(asset)) if slide_result else None,
       'timeline': str(slide_result['timeline'].relative_to(asset)) if slide_result else None,
       'error': slide_error or None,
@@ -624,6 +644,6 @@ def _process_locked(
     'frames': len(frames),
     'slides': len(slides),
     'transcript_error': transcript_error,
-    'slide_error': slide_error if extract_slides is not None or imported else '',
+    'slide_error': slide_error if extract_slides is not None or ready else '',
     'source': transcript_source,
   }

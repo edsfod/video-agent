@@ -111,7 +111,13 @@ def _slide_image(video, second, path):
   )
 
 
-def test_slides_autoslides_keeps_beside_a_screen_recording_are_taken_with_their_times(sample_video, tmp_path):
+def test_slides_autoslides_keeps_beside_a_screen_recording_are_taken_with_their_times(
+  sample_video, tmp_path, monkeypatch
+):
+  # Even with AutoSlides Extractor installed, the slides there are used and nothing looks for them again.
+  monkeypatch.setattr(processor, '_extractor_found', lambda executable: True)
+  monkeypatch.setattr(processor.slide_extractor, 'extract', lambda *a, **k: pytest.fail('extracted again'))
+  monkeypatch.setattr(processor.media, 'screen_pages', lambda *a, **k: pytest.fail('looked for pages'))
   video = tmp_path / 'screen_第1周.mp4'
   video.write_bytes(sample_video.read_bytes())
   folder = tmp_path / 'slides_第1周'
@@ -127,7 +133,7 @@ def test_slides_autoslides_keeps_beside_a_screen_recording_are_taken_with_their_
   assert cli.main(['process', str(video), '-o', str(workspace)]) == 1  # no subtitles: the slides are still taken
   asset = asset_folder(workspace, video.resolve())
   taken = json.loads((asset / 'manifest.json').read_text(encoding='utf-8'))['slide_extraction']
-  assert taken['imported'] == str(folder.resolve())
+  assert taken['imported'] == str(folder.resolve()) and not taken['enabled']
   assert [(item['time_s'], Path(item['path']).name) for item in taken['slides']] == [
     (0.0, 'slide-001.png'),
     (4.5, 'slide-002.png'),
