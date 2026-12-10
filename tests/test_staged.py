@@ -670,3 +670,18 @@ def test_the_pictures_given_are_those_of_the_set_in_use_with_slides_in_place_of_
   }
   found = [(second, kind, path.name) for second, kind, path in run.pictures_in(0, 20) if kind != '补帧']
   assert found == [(9, '课件', 'slide-1.jpg'), (19, '补截', 'frame-00-00-19.jpg')]
+
+
+def test_a_run_left_for_a_new_one_does_not_come_back_once_the_new_one_is_saved(tmp_path):
+  def run(name, saved):
+    folder = tmp_path / staged.FOLDER / name
+    folder.mkdir(parents=True)
+    (folder / 'run.json').write_text('{"mode": "one", "channel": "chat"}', encoding='utf-8')
+    if saved:
+      (folder / 'imported').write_text('', encoding='utf-8')
+    return folder
+
+  left = run('2026-01-01 10-00-00', saved=False)
+  assert staged.open_run(tmp_path, 'one', 'chat') == left
+  run('2026-01-01 11-00-00', saved=True)
+  assert staged.open_run(tmp_path, 'one', 'chat') is None

@@ -339,19 +339,15 @@ def _own_pictures(manifest):
 
 
 def open_run(asset, mode, channel):
-  """The folder of the video's latest run cut short that was begun in `mode` ('one' or 'staged') through `channel`
-  (its KIND, or NAME), or None: such a run is gone on with in the way and through the channel it was begun with,
-  and others are left alone."""
+  """The folder of the video's latest run in `mode` ('one' or 'staged') through `channel` (its KIND, or NAME), when it
+  was cut short, or None: such a run is gone on with in the way and through the channel it was begun with. A run begun
+  after another takes its place, so one left for starting over does not come back once the new one is saved."""
   root = Path(asset) / FOLDER
   runs = sorted(p for p in root.glob('2*') if p.is_dir()) if root.is_dir() else []
   for run in reversed(runs):
     begun = json.loads(read(run / 'run.json') or '{}')
-    if (
-      not (run / 'imported').is_file()
-      and begun.get('mode', 'staged') == mode
-      and begun.get('channel', staged_agy.NAME) == channel
-    ):
-      return run
+    if begun.get('mode', 'staged') == mode and begun.get('channel', staged_agy.NAME) == channel:
+      return None if (run / 'imported').is_file() else run
   return None
 
 
