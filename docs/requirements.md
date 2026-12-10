@@ -129,9 +129,9 @@
   - 画面上的文字、表格、图表读进总结；
   - 逐条要求见 [summary-requirements.md](summary-requirements.md)（`PRM-*`）。
 - **验收**：
-  - `PRM-*` 各条在模板或程序里有落点（summary-requirements.md「写在哪里」一列）；
-  - `test_the_checks_name_what_a_chat_ais_summary_leaves_out` 通过；
-  - `test_the_checks_ask_that_key_points_leave_nothing_out` 通过；
+  - `PRM-*` 各条在规则或程序里有落点（summary-requirements.md「落在哪里」一列）；
+  - `test_a_unit_is_a_tree_under_its_head_and_its_pictures_hang_on_items` 通过；
+  - `test_the_whole_holds_together_or_says_where_not` 通过；
   - 人工评审（比较改动前后）：改提示、换模型或思考档位、改写总结的步骤时，在固定的片段上改动前后各跑一次。每个片段有一份关键点清单，10–15 条，列读者非带走不可的结论、机制、数字、步骤和只在屏幕上的内容，由用户审定。每轮出一页对比：两版的关键点各写全、只剩空话、漏了几条；差别最大的两三个单元并排；挑出的错（和字幕不符、总结者的话写成讲者的、视频里没有的、结构错）附字幕原文；加权用量。用户据此判断新版更好、更差还是差不多（用户定）。片段和清单不进 git。
   - 人工评审（能否代替看视频）：办法待定（见「待定」）。上面几条只查格式和覆盖，查不出具体机制被概括成空话这类问题。
 
@@ -155,7 +155,7 @@
   - `test_the_length_suggests_a_way_and_the_command_only_says_so` 通过；
   - 实机：总结页选「分阶段 agy」，「写法」默认写着按时长建议的那种；选了别的写法以后，换视频仍用选的写法。
   - `test_an_anthropic_turn_opens_pictures_in_the_folder_and_goes_on_in_its_conversation` 通过（模型 API 通道）；
-  - DeepSeek 网页版、复制材料写新结构：未实现。
+  - `test_a_chat_ai_writes_in_one_conversation_and_is_answered_with_what_the_checks_found` 通过（复制材料和 DeepSeek 网页版走的通道）。
 
 ### SUM-04 每一版总结都保留
 
@@ -164,7 +164,7 @@
 - **服务于**：G1
 - **验收**：
   - `test_imports_never_lose_a_summary_and_versions_can_be_chosen` 通过；
-  - `test_no_tools_and_a_second_summary_is_kept_beside_the_first` 通过。
+  - `test_a_summarys_data_goes_with_its_text_and_lapses_when_the_text_is_changed` 通过。
 - **相关不变量**：`C3`。
 
 ### SUM-05 合集
@@ -188,7 +188,7 @@
   - 结构和 `SUM-06` 相同，章节代替时间点：单元是一段连续的原文，条目标出所在的章节，不标页码（用户定）；按顺序的提纲按原文的顺序。
   - 元信息写类型、作者和身份、在哪里什么时候发表（链接）、主题和范围、预设；须知只在文章对读者有要求时才有（用户定）。
   - 图表读进条目，按原文的编号引用，没有编号就描述一下（用户定）。
-  - 没有字幕改正、画面调整，和一切关于时间、画面、字幕的规则。
+  - 没有字幕改正、补截，和一切关于时间、画面、字幕的规则。
 - **验收**：
   - 未实现。
   - 人工评审：办法待定（见「待定」）。
@@ -214,7 +214,6 @@
   - 主线是一个话题加可以没有的主结论，贯穿一组单元；一个视频可以有几条主线，一条主线可以有几个主结论。有主结论的主线，成员是推进它的单元；没有主结论的，成员是讲这个话题的单元。旁支是和某条主线有关、但不是它的成员的单元，挂在一个单元上、两个单元之间或整条主线上（用户定）。判据和谁来判断见 [ADR-0012](adr/0012-flat-units.md)。
   - 成稿存成程序能按单元、条目、关系读的数据；`总结.md` 由程序从数据生成，给读文字的地方用（用户定，[ADR-0014](adr/0014-structured-summary-data.md)）。
 - **验收**：
-  - `agy` 写的已实现，别的通道写的未实现（`SUM-02`）。
   - 人工评审：`SUM-01` 的改动前后对比里的结构错一项；页面好不好用，实机看。
   - 实机：打开一个单元，画面栏收起；点一个小图，画面栏展开并显示大图；点一个时间，从那一刻播放。
   - `test_the_points_outline_lists_each_mainline_in_time_with_sides_where_they_hang` 通过；
@@ -374,7 +373,7 @@ API key 存在 Windows 凭据管理器里，任务日志从不记录 API key。
 - `SUM-01`、`SUM-07` 判断一份总结能不能代替看视频或原文的办法：要能对照字幕逐段核查，并在不同的写法、模型之间比较；可以把关键点清单扩成列出全部该记内容的完整清单。比较改动前后的办法已定（`SUM-01`）。
 - `SUM-06` 还没定的：
   - 展开的交互还没定的：「多露一层」以外还要不要别的控制。
-  - 按模板写的旧总结要不要用脚本转成单元和提纲的数据，不再调用模型。带 `P` 编号和关系的那些能转，单元的头、单元之间的边和主线是程序推断的；只有成段文字的转不了。没转的照旧按 Markdown 显示。
+  - 线性正文的旧总结要不要用脚本转成单元和提纲的数据，不再调用模型。带 `P` 编号和关系的那些能转，单元的头、单元之间的边和主线是程序推断的；只有成段文字的转不了。没转的照旧按 Markdown 显示。
 
 ## 已废弃编号
 

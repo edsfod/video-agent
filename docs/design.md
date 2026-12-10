@@ -11,9 +11,9 @@
 | 文档 | 回答 |
 |---|---|
 | [processing-design.md](processing-design.md) | 下载和网站账号、字幕、画面布局和屏幕页、课件、代表画面、补截、压缩 |
-| [summary-design.md](summary-design.md) | 总结的规则和模板、主线与单元、版本和谱系、画面集、导入时做什么和查什么 |
-| [routes-design.md](routes-design.md) | 几种写总结的方式：分阶段、模型 API、网页 AI 和 DeepSeek 网页版 |
-| [staged-design.md](staged-design.md) | 分阶段写总结：步骤、状态文件、程序检查、画面、agy 通道、代价 |
+| [summary-design.md](summary-design.md) | 总结的版本和谱系、画面集、导入 |
+| [routes-design.md](routes-design.md) | 总结页的几种写法和 DeepSeek 窗口 |
+| [staged-design.md](staged-design.md) | 总结怎么写出来：步骤、检查、三种通道、成稿的数据 |
 | [app-design.md](app-design.md) | 桌面程序：任务队列和并发、自动处理、界面、终端、日志、托盘 |
 | [collections-design.md](collections-design.md) | 合集、跟随播放列表 |
 | [distribution-design.md](distribution-design.md) | 安装包、自带的 FFmpeg、许可和隐私说明、更新签名 |
@@ -22,12 +22,7 @@
 
 1. **下载**（可选）：`download URL` 运行 yt-dlp，把视频和网站字幕存进一个文件夹（桌面程序用 `<工作区>\下载\`）。它不开始处理；桌面程序在开着「下载完自动处理」时随后排一个 `process`。
 2. **处理**：`process VIDEO` 读视频，在工作区里写它的文件夹：字幕（旁边或内嵌的字幕，否则加了 `--allow-remote-asr` 用必剪）、画面布局、屏幕区域里的屏幕页、代表画面，以及 `summary-context.md`（字幕和当时屏幕上的画面穿插排列）。
-3. **写总结**：分阶段用自己的规则写单元和两个提纲，网页 AI 和不加 `--staged` 的 `summarize` 按自带模板写线性的「详细内容」加两种视图，两种结构并存（[ADR-0015](adr/0015-one-structure.md)）：
-   - 分阶段：`summarize --staged` 经 agy 命令行或模型 API（`--channel api`），主对话分单元、写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查、合并、组装，再走同一个导入（[staged-design.md](staged-design.md)）；
-   - 网页 AI：`pack` 生成提示词、zip 或文件夹，回答经 `summarize --import` 存回（修好链接）；DeepSeek 网页版由桌面程序一轮轮自动跑；
-   - 用户自己的文字，走同一个导入。
-
-   按模板写的，保存时程序照详细内容排出「主线与单元」，并给「要点」加上编号跳转链接和对应画面。分阶段的成稿是数据（`summary_data.py`），由它生成 Markdown 导入，数据随版本存成同名的 `.json`，总结页从数据画提纲和单元窗口。新文字只在还没有总结或明确要求时成为 `总结.md`，否则存成一个版本。
+3. **写总结**：`summarize` 把视频分成单元写，程序检查、让模型改，成稿读成数据、生成 Markdown，经导入保存；模型经 agy 命令行、模型 API，或经人和窗口搬消息的网页 AI（[staged-design.md](staged-design.md)）。新文字只在还没有总结或明确要求时成为 `总结.md`，否则存成一个版本（[summary-design.md](summary-design.md)）。
 4. **合集**：`collection` 把视频编成组，共用术语改正，跟随播放列表。
 
 ## 接口契约
@@ -57,14 +52,13 @@
     corrections.json                          字幕改正
     transcript.clean.srt、.txt                套用改正后的字幕，有改正时才有
     frames\<run>\                             代表画面、screen\page-NNN-HH-MM-SS.jpg、layout.jpg
-    frames\extra\                             后来补截的（frame、网页 AI 的补截）
+    frames\extra\                             后来补截的（frame）
     slides\、slide-extraction\<run>\          导入的课件、AutoSlides Extractor 找的屏幕页
-    summary-context.md                        每种写总结的方式都读的材料
+    summary-context.md                        字幕和当时屏幕上的画面穿插排列
     pictures.json                             画面集树
-    picture-review.json、summary-review.json   网页 AI 多轮复查的状态
     总结.md、总结 (<时间>).md、总结.versions.json   当前总结、其他版本和它们的记录
-    总结.json、总结 (<时间>).json               分阶段写的版本的数据，跟着文字走
-    staged\                                   分阶段：samples\ 各次运行共用，每次运行一个 <开始时间>\（单元表、各单元的稿子、run.json、summary.json）
+    总结.json、总结 (<时间>).json               成稿的数据，跟着文字走
+    staged\                                   写总结的状态（staged-design.md「状态文件」）
     .lock                                     process、summarize、fix 运行时持有
   合集\<名字>\
     collection.json                           成员顺序、共用的改正、跳过的视频、跟随的来源

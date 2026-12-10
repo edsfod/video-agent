@@ -1,14 +1,11 @@
 """Which of a video's pictures a summary is given, as a tree of sets (docs/summary-design.md). The root is every
-picture processing took (representative frames, screen pages or slides) and those captured later outside a chat AI's
-rounds; each node is a set derived from its parent by dropping and adding pictures, made when a chat AI's round drops
-pictures it does not need or links ones it chose, or when the user drops or restores one by hand. The pictures stay
-files in the video's folder, once each: a node only names paths, which carry their times.
+picture processing took (representative frames, screen pages or slides) and those captured later; each node is a set
+derived from its parent by dropping and adding pictures, made when the user drops or restores one by hand. The pictures
+stay files in the video's folder, once each: a node only names paths, which carry their times.
 
-One node is current: every summary route and pack is given its set, and a chat AI's round grows a node from it, so a
-cheap AI may sort the pictures first and a better one write from what is left; choosing an earlier node starts again
-from there. A picture linked in the latest draft of a round is always in its set (a round once dropped a page the
-last draft linked). Each summary version records the node it was written with (versions.py). Processing again starts a
-new tree, as the pictures are new. The tree is in pictures.json in the video's folder.
+One node is current: a summary is given its set, and choosing an earlier node starts again from there. Each summary
+version records the node it was written with (versions.py). Processing again starts a new tree, as the pictures are
+new. The tree is in pictures.json in the video's folder.
 """
 
 import json
@@ -76,8 +73,8 @@ def _path(tree, node):
 
 
 def _universe(asset, tree):
-  """(every picture there is, the root's set): the root holds the extra pictures no node added and that are not a
-  chat AI's candidates, such as an Agent's."""
+  """(every picture there is, the root's set): the root holds the extra pictures no node added, less those a tree
+  records as `candidates`, which are in no set until a node adds them."""
   manifest = _manifest(asset)
   extras = _extras(asset)
   added = {path for item in tree['nodes'] for path in item['add']} | set(tree.get('candidates') or [])
@@ -119,13 +116,6 @@ def branch(asset, drop, add, *, source='', note='', base=None):
   tree['current'] = number
   _save(asset, tree)
   return number
-
-
-def candidates(asset, paths):
-  """Records pictures taken as candidates for a chat AI to choose from: in no set until a draft links one."""
-  tree = load(asset)
-  tree['candidates'] = sorted(set(tree.get('candidates') or []) | set(paths))
-  _save(asset, tree)
 
 
 def use(asset, node):
