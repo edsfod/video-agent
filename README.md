@@ -59,7 +59,7 @@ QQ 群：1132547729，用 QQ 扫码也可以加入。问题和建议也可以提
 **只装命令行工具**：先装 [uv](https://docs.astral.sh/uv/)（`winget install astral-sh.uv`），再运行
 
 ```powershell
-uv tool install https://github.com/edsfod/video-agent/releases/download/v2.1.0/video_agent-2.1.0-py3-none-any.whl
+uv tool install https://github.com/edsfod/video-agent/releases/download/v2.2.0/video_agent-2.2.0-py3-none-any.whl
 ```
 
 FFmpeg 和 yt-dlp 会作为依赖一起装上，不需要 git。电脑上已经有的 ffmpeg、ffprobe、yt-dlp（包括 [Media Downloader](https://github.com/mhogomchungu/media-downloader) 自带的 yt-dlp）会优先使用。
