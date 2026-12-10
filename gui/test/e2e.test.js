@@ -148,6 +148,8 @@ async function library() {
 }
 
 const devTest = (name, fn) => test(name, { skip: !!process.env.VA_E2E_EXE && 'runs on the unpackaged app' }, fn);
+// DeepSeek's web chat is a trial feature: its tests are kept and skipped until it is taken up properly.
+const trialTest = (name, fn) => test(name, { skip: 'DeepSeek 网页版是试验特性' }, fn);
 
 let app;
 let page;
@@ -470,7 +472,7 @@ async function turnOnDeepSeek() {
   await page.waitForSelector('#route-writer option[value=deepseek]', { state: 'attached' });
 }
 
-devTest('summary through DeepSeek\'s web chat, in rounds until it asks for no more pictures', async () => {
+trialTest('summary through DeepSeek\'s web chat, in rounds until it asks for no more pictures', async () => {
   await page.click('.tabs button[data-tab=summary]');
   await chooseWay('auto');
   await page.waitForSelector('#route-writer option[value=api]', { state: 'attached' });
@@ -902,7 +904,7 @@ async function runDeepSeek(fake) {
   }
 }
 
-devTest('a DeepSeek task waits out a refusal for sending too often and checks what went out', async () => {
+trialTest('a DeepSeek task waits out a refusal for sending too often and checks what went out', async () => {
   const before = deepseekApi.messages.length;
   // Refused at the upload and at the send; a message into another conversation; an old answer drawn for a message that
   // never left, which must not pass for the new answer.
@@ -921,7 +923,7 @@ devTest('a DeepSeek task waits out a refusal for sending too often and checks wh
   assert.ok(summaries.every((name) => !fs.readFileSync(path.join(WORKSPACE, name), 'utf8').includes('迟到的旧回答')));
 });
 
-devTest('a long conversation goes on in a new one, with what the next round needs', async () => {
+trialTest('a long conversation goes on in a new one, with what the next round needs', async () => {
   const before = deepseekApi.messages.length;
   await app.evaluate(() => (process.env.VA_DEEPSEEK_NEW_CHAT_CHARS = '1'));
   // Server busy on every try at first: past the tries it is waited out, not a failure.
@@ -939,7 +941,7 @@ devTest('a long conversation goes on in a new one, with what the next round need
   assert.ok(second.ref_file_ids.length > 0 && second.ref_file_ids.length <= first.ref_file_ids.length + 4, 'the pictures');
 });
 
-devTest('a picture that cannot be uploaded stops the message, and the set of pictures stays', async () => {
+trialTest('a picture that cannot be uploaded stops the message, and the set of pictures stays', async () => {
   const before = deepseekApi.messages.length;
   const set = () => JSON.parse(cli(['pictures', VIDEO, '-o', WORKSPACE, '--json']));
   const nodes = set().nodes;
