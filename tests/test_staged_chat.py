@@ -60,6 +60,14 @@ def test_a_chat_ai_writes_in_one_conversation_and_is_answered_with_what_the_chec
   assert staged_chat.NOT_SENT in text and str(workspace.resolve().as_posix()) not in text
   assert '先看附上的这些总图' in text and 'view_file' not in text and text.endswith(staged_chat.FENCE)
 
+  # `show` says which message waits, for the window
+  def message_number():
+    capsys.readouterr()
+    assert cli.main(['show', str(video), '-o', str(workspace)]) == 0
+    return json.loads(capsys.readouterr().out)['chat_message']
+
+  assert message_number() == 1
+
   # a reply with the second unit left out: the checks send it back, in the same conversation
   first = waiting(video, workspace)['prompt']
   whole = reply(first)
@@ -69,6 +77,7 @@ def test_a_chat_ai_writes_in_one_conversation_and_is_answered_with_what_the_chec
   assert 'pack the next message with' in said
   fix = waiting(video, workspace)
   assert fix['key'] == 'W-U000004-fix1' and '「图表」' in fix['prompt']
+  assert message_number() == 2
 
   # pack gives that next message; for a new conversation, with the one before and its reply
   assert cli.main(['pack', str(video), '-o', str(workspace)]) == 0
@@ -86,6 +95,7 @@ def test_a_chat_ai_writes_in_one_conversation_and_is_answered_with_what_the_chec
   assert current['source'] == '网页 AI 一个对话' and current['note'] == '2 轮'
   assert '- **S0** `事实` `00:00:05`' in Path(target).read_text(encoding='utf-8')
   assert waiting(video, workspace) is None
+  assert message_number() is None
 
 
 def test_pack_zips_the_message_with_every_picture_and_prints_it_without(processed, tmp_path, capsys):
@@ -104,3 +114,11 @@ def test_pack_zips_the_message_with_every_picture_and_prints_it_without(processe
   # the same message, not a new run: one run waits
   runs = [p for p in (workspace / '*').parent.glob('*/staged/2*')]
   assert len(runs) == 1 and json.loads((runs[0] / 'run.json').read_text('utf-8'))['channel'] == staged_chat.KIND
+
+
+def test_a_later_message_copied_as_text_does_not_disown_the_pictures_sent_before(tmp_path):
+  message = f'看上一条消息附上的图，然后改：{tmp_path.resolve().as_posix()}/staged/captured/001.jpg'
+  first = staged_chat.for_chat(message, tmp_path, attach=False)[0]
+  later = staged_chat.for_chat(message, tmp_path, attach=False, earlier=True)[0]
+  assert staged_chat.TEXT_ONLY in first and staged_chat.TEXT_ONLY_LATER not in first
+  assert staged_chat.TEXT_ONLY_LATER in later and staged_chat.TEXT_ONLY not in later

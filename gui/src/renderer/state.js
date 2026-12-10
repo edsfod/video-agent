@@ -29,6 +29,10 @@ export const state = {
   tab: 'process',
   /** @type {string | null} the summary route; none until the user picks one */
   route: null,
+  /** @type {string | null} the route picked last under 程序自动写 */
+  autoRoute: null,
+  // By video: the next message goes to a new chat conversation; its reply was the last one and the summary is saved.
+  web: { newChat: /** @type {string | null} */ (null), saved: /** @type {string | null} */ (null) },
   /** @type {any[]} */
   tasks: [], // the queue in the main process (tasks.js), without output
   /** @type {{ id: string, buffer: string, loading: boolean } | null} */

@@ -587,9 +587,17 @@ def _show(args) -> int:
     'subtitles': _subtitles_here(video, info),
     'compression': _compression(video, info),
     'downloaded': removal.downloaded(args.output, video),
+    'chat_message': _chat_message(asset),
   }
   _emit(shown, contract.Show)
   return 0
+
+
+def _chat_message(asset):
+  run = staged.open_run(asset, 'one', staged_chat.KIND)
+  if not run or not staged_chat.waiting(run):
+    return None
+  return len(staged_chat.history(run)) + 1
 
 
 def _compression(video, info):
@@ -1008,6 +1016,7 @@ def _pack(args):
     run.asset,
     args.max_files if args.folder else None,
     attach=bool(args.folder or args.zip),
+    earlier=bool(past and not args.new_chat),
   )
   if args.folder:
     target, number = Path(args.folder) / f'{run.video.stem}-第{past + 1}条消息', 1

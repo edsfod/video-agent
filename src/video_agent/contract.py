@@ -139,6 +139,7 @@ class Show(TypedDict):
   subtitles: str | None  # where processing would take subtitles from: a file's label, 'embedded', or None
   compression: CompressionState
   downloaded: bool  # this program downloaded it, so deleting it removes the file too (removal.py)
+  chat_message: int | None  # which message a chat AI's run waits to have answered (1 is the first), or None
 
 
 class Processed(TypedDict):

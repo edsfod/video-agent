@@ -405,12 +405,20 @@ devTest('frames tab takes an extra frame', async () => {
   assert.ok(loaded, 'the extra frame image loads from file://');
 });
 
+// Who writes the next summary: one of the program's writers, or a chat AI the user carries the messages to. The way is
+// picked on a card the first time and on the switch afterwards; one of the two is on screen.
+const chooseWay = (way) => page.click(`[data-way=${way}]:visible`);
+async function writeWith(route) {
+  await chooseWay('auto');
+  await page.waitForSelector(`#route-writer option[value=${route}]`, { state: 'attached' });
+  await page.selectOption('#route-writer', route);
+}
+
 test('summary through the model API, in one conversation with one round of view_file', async () => {
   await page.click('.tabs button[data-tab=summary]');
-  assert.equal(await page.getAttribute('#routes label:first-child input', 'value'), 'copy', '复制材料 comes first');
-  assert.equal(await page.locator('input[name=route]:checked').count(), 0, 'no route is chosen for the user');
-  assert.equal(await page.isDisabled('#run-summary'), true);
-  await page.check('input[name=route][value=api]');
+  assert.equal(await page.getAttribute('.way-card:first-child', 'data-way'), 'web', 'the chat AI comes first');
+  assert.equal(await page.isVisible('#way-chosen'), false, 'no way is chosen for the user');
+  await writeWith('api');
   // A short video is written in one conversation unless chosen otherwise, as through agy.
   await page.waitForSelector('#route-way-label:not([hidden])');
   // A model chosen on the page for this route, instead of the one in the settings.
@@ -458,15 +466,17 @@ async function turnOnDeepSeek() {
   await page.check('#set-deepseek-web');
   await page.click('#save-settings');
   await page.waitForFunction(async () => (await window.va.settings()).deepseekWeb === true);
-  await page.waitForSelector('input[name=route][value=deepseek]');
+  await chooseWay('auto');
+  await page.waitForSelector('#route-writer option[value=deepseek]', { state: 'attached' });
 }
 
 devTest('summary through DeepSeek\'s web chat, in rounds until it asks for no more pictures', async () => {
   await page.click('.tabs button[data-tab=summary]');
-  await page.waitForSelector('input[name=route][value=api]');
-  assert.equal(await page.isVisible('input[name=route][value=deepseek]'), false, 'not a route until turned on');
+  await chooseWay('auto');
+  await page.waitForSelector('#route-writer option[value=api]', { state: 'attached' });
+  assert.equal(await page.locator('#route-writer option[value=deepseek]').count(), 0, 'not a writer until turned on');
   await turnOnDeepSeek();
-  await page.check('input[name=route][value=deepseek]');
+  await writeWith('deepseek');
   // The rounds at most, kept in the settings and given to the task.
   await page.waitForSelector('#rounds-limit-label:not([hidden])');
   assert.equal(await page.inputValue('#rounds-limit'), '6');
@@ -584,13 +594,37 @@ devTest('a summary in the 标准 template shows the pictures of its points under
   await page.selectOption('#summary-version-pick', '');
 });
 
-devTest('copy material puts the message, with the rules and transcript, on the clipboard', async () => {
-  await page.check('input[name=route][value=copy]');
-  await page.click('#run-summary');
-  await page.waitForFunction(() => document.querySelector('#summary-state').textContent.includes('已复制'));
-  const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
+devTest('a chat AI is carried the message, and its reply brings the next one until started over', async () => {
+  const clipboard = () => app.evaluate(({ clipboard }) => clipboard.readText());
+  const copy = async () => {
+    await page.evaluate(() => (document.querySelector('#summary-state').textContent = ''));
+    await page.click('#copy-message');
+    await page.waitForFunction(() => document.querySelector('#summary-state').textContent.includes('已复制'));
+    return clipboard();
+  };
+  const step = (number) => page.waitForSelector(`#web-take:has-text("拿第 ${number} 条消息")`);
+  await chooseWay('web');
+  await step(1);
+  const copied = await copy();
   assert.match(copied, /^你在做视频总结，一个对话写完整篇/);
   assert.match(copied, /我们看看这张图表/);
+  await page.waitForSelector('#web-restart:not([hidden])');
+  assert.equal(await page.isVisible('#web-new-chat'), false, 'nothing said yet to carry over');
+  // A reply that leaves a unit out is answered with a second message.
+  await page.click('#import-summary');
+  assert.equal(await page.isChecked('#import-chat'), true);
+  await page.fill('#import-text', oneReply(copied).replace(/===== U000004 =====[\s\S]*?(?====== 全局)/, '===== U000004 =====\n\n'));
+  await page.click('#import-dialog button[value=save]');
+  await step(2);
+  assert.match(await page.textContent('#web-status'), /还有要改的地方/);
+  assert.match(await page.textContent('#web-send'), /同一个对话/);
+  await page.click('#web-new-chat');
+  assert.match(await page.textContent('#web-send'), /新开一个对话/);
+  assert.match(await copy(), /^下面是之前一个对话里的全部消息/);
+  await page.click('#web-restart');
+  await step(1);
+  assert.equal(await page.isVisible('#web-status'), false);
+  assert.match(await copy(), /^你在做视频总结/);
 });
 
 devTest('a version note is edited in a dialog that starts from the note it has', async () => {
@@ -617,7 +651,7 @@ devTest('a version note is edited in a dialog that starts from the note it has',
 });
 
 devTest('a folder for a chat AI holds the prompt and pictures within the file limit', async () => {
-  await page.check('input[name=route][value=copy]');
+  await chooseWay('web');
   await page.fill('#export-limit', '3');
   const parent = path.join(ROOT, 'exports');
   fs.mkdirSync(parent);
@@ -857,7 +891,7 @@ async function runDeepSeek(fake) {
   }, fake);
   await page.click('.tabs button[data-tab=summary]');
   await turnOnDeepSeek();
-  await page.check('input[name=route][value=deepseek]');
+  await writeWith('deepseek');
   await page.click('#run-summary');
   for (const end = Date.now() + 120_000; ; await new Promise((resolve) => setTimeout(resolve, 500))) {
     const task = (await deepseekTasks()).find((item) => !known.has(item.id));

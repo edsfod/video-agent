@@ -196,47 +196,77 @@
 
           <div class="panel" data-panel="summary" hidden>
             <div class="card summary-setup">
-              <div class="setup-routes">
-                <h3 class="setup-title">写法</h3>
-                <div class="routes" id="routes">
-                  <div class="route-group">
-                    <span class="route-group-name">网页 AI</span>
-                    <div class="route-options">
-                      <label class="route"><input type="radio" name="route" value="copy" /> 复制材料</label>
-                      <label class="route"><input type="radio" name="route" value="deepseek" /> DeepSeek 网页</label>
-                    </div>
-                  </div>
-                  <div class="route-group">
-                    <span class="route-group-name">本程序调模型</span>
-                    <div class="route-options">
-                      <label class="route"><input type="radio" name="route" value="staged" /> 分阶段（agy）</label>
-                      <label class="route"><input type="radio" name="route" value="api" /> 模型 API</label>
-                    </div>
-                  </div>
-                </div>
-                <p id="route-note" class="route-note"></p>
-                <p id="summary-pictures" class="muted small-text" hidden></p>
+              <div id="way-choice" class="way-choice">
+                <button type="button" class="way-card" data-way="web">
+                  <strong>自己交给网页 AI</strong>
+                  <span>把材料交给任意聊天网页，再把回答贴回来。什么都不用装。</span>
+                </button>
+                <button type="button" class="way-card" data-way="auto">
+                  <strong>程序自动写</strong>
+                  <span>用 Antigravity 命令行（agy）或模型 API。点一下，写完为止。</span>
+                </button>
               </div>
-              <div class="setup-options">
-                <div id="route-model-label" class="route-model" hidden title="合集页用同一种方式时也用这里选的">
-                  <label>模型<select id="route-model"></select></label>
-                  <input id="route-model-custom" type="text" spellcheck="false" placeholder="模型名" hidden />
-                  <label id="route-effort-label">思考强度<select id="route-effort"></select></label>
-                  <label id="route-fix-model-label" hidden title="修改轮只处理程序查出的问题">修改轮<select id="route-fix-model"></select></label>
-                  <input id="route-fix-model-custom" type="text" spellcheck="false" placeholder="修改轮的模型名" hidden />
-                  <label id="route-way-label" hidden title="一个对话写完：分单元、写单元、写全局在一个对话里做完，用量约为分单元写的四分之一，细处少一些；按时长时，20 分钟以内建议一个对话写完，更长的建议分单元写">写法<select id="route-way"></select></label>
-                  <span id="route-model-note" class="muted small-text"></span>
+              <div id="way-chosen" hidden>
+                <div class="way-head">
+                  <div class="way-switch" role="group" aria-label="谁动手">
+                    <button type="button" data-way="web">自己交给网页 AI</button>
+                    <button type="button" data-way="auto">程序自动写</button>
+                  </div>
+                  <p id="web-status" class="web-status" hidden></p>
                 </div>
-                <div class="row">
-                  <button id="run-summary" class="primary">生成总结</button>
-                  <label id="rounds-limit-label" class="limit" hidden title="程序检查一直查出要改的地方时，到这么多轮就停">最多<input id="rounds-limit" type="number" min="1" />轮</label>
-                  <button id="export-zip" hidden>导出 zip…</button>
-                  <button id="export-folder" hidden title="提示词和图片放在一个文件夹里，图片多于上限时，屏幕页和画面拼成总图">导出文件夹…</button>
-                  <label id="export-limit-label" class="limit" hidden>最多<input id="export-limit" type="number" min="2" max="500" />个文件</label>
-                  <button id="import-summary" hidden>导入总结…</button>
-                  <button id="open-summary" class="ghost" hidden>用编辑器打开</button>
+
+                <div id="way-auto">
+                  <div class="auto-fields">
+                    <label>谁来写<select id="route-writer"></select></label>
+                    <label id="route-way-label" hidden title="一个对话写完：分单元、写单元、写全局在一个对话里做完，用量约为分单元写的四分之一，细处少一些；按时长时，20 分钟以内建议一个对话写完，更长的建议分单元写">写法<select id="route-way"></select></label>
+                    <div id="route-model-label" class="route-model" hidden title="合集页用同一种方式时也用这里选的">
+                      <label>模型<select id="route-model"></select><input id="route-model-custom" type="text" spellcheck="false" placeholder="模型名" hidden /></label>
+                      <label id="route-effort-label">思考强度<select id="route-effort"></select></label>
+                      <label id="route-fix-model-label" hidden title="修改轮只处理程序查出的问题">修改轮<select id="route-fix-model"></select><input id="route-fix-model-custom" type="text" spellcheck="false" placeholder="修改轮的模型名" hidden /></label>
+                    </div>
+                  </div>
+                  <p id="route-model-note" class="muted small-text"></p>
+                  <div class="auto-run">
+                    <p id="route-note" class="muted small-text"></p>
+                    <label id="rounds-limit-label" class="limit" hidden title="程序检查一直查出要改的地方时，到这么多轮就停">最多<input id="rounds-limit" type="number" min="1" />轮</label>
+                    <button id="run-summary" class="primary">生成总结</button>
+                  </div>
                 </div>
-                <p id="summary-state" class="muted small-text state-line"></p>
+
+                <div id="way-web">
+                  <ol class="web-steps">
+                    <li>
+                      <h4 id="web-take">第 1 步　拿第 1 条消息</h4>
+                      <div class="web-buttons">
+                        <button id="copy-message" type="button">复制文字</button>
+                        <button id="export-folder" type="button" class="primary" title="提示词和图片放在一个文件夹里，图片多于上限时先放总图">导出带图文件夹…</button>
+                      </div>
+                      <label class="limit">文件夹最多<input id="export-limit" type="number" min="2" max="500" />个文件</label>
+                      <p class="muted small-text">只复制文字时，总结里没有画面内容</p>
+                    </li>
+                    <li>
+                      <h4>第 2 步　发给网页 AI</h4>
+                      <p id="web-send"></p>
+                      <p class="muted small-text">这一步在浏览器里做。</p>
+                    </li>
+                    <li>
+                      <h4>第 3 步　拿回回答</h4>
+                      <div class="web-buttons"><button id="import-summary" type="button" class="primary">粘贴回答…</button></div>
+                      <p class="muted small-text">检查通过就存成总结</p>
+                    </li>
+                  </ol>
+                  <div class="web-exits">
+                    <button id="web-new-chat" type="button" class="link" hidden></button>
+                    <button id="web-restart" type="button" class="link" hidden>从头再写</button>
+                  </div>
+                </div>
+              </div>
+              <div class="setup-foot">
+                <div>
+                  <p id="summary-pictures" class="muted small-text" hidden></p>
+                  <p id="summary-state" class="muted small-text state-line" role="status"></p>
+                </div>
+                <button id="open-summary" class="ghost" hidden>用编辑器打开</button>
               </div>
             </div>
             <div id="summary-versions" class="versions row" hidden>
@@ -301,7 +331,7 @@
                 <button id="collection-compress-all" title="用 AV1 重新编码各集并替换原文件，分辨率不变；已经压缩过的、已是 AV1 或 HEVC 的跳过">压缩各集</button>
                 <button id="collection-process-all">处理未处理的</button>
                 <select id="collection-route" title="总结没总结的各集用哪种方式">
-                  <option value="staged">分阶段（agy）</option>
+                  <option value="staged">Antigravity（agy）</option>
                   <option value="api">模型 API</option>
                 </select>
                 <button id="collection-summarize-all">总结没总结的</button>
@@ -487,7 +517,7 @@
       <form method="dialog" class="settings">
         <h2>导入总结</h2>
         <p class="muted small-text">把网页 AI 的回答或者自己写的总结粘贴到下面，或者选一个 Markdown 文件。外面包着的 ```markdown 会自动去掉，被网页 AI 改坏的画面链接会修好。</p>
-        <label class="check"><input id="import-chat" type="checkbox" /><span>这是网页 AI 对「复制材料」那条消息的回答（程序检查，有要改的地方会给出下一条消息；不勾就照原样存成一个版本）</span></label>
+        <label class="check"><input id="import-chat" type="checkbox" /><span>这是网页 AI 对刚才那条消息的回答（程序检查，有要改的地方会给出下一条消息；不勾就照原样存成一个版本）</span></label>
         <textarea id="import-text" rows="14" spellcheck="false" placeholder="粘贴总结"></textarea>
         <span class="row">
           <button id="import-file" type="button">从文件读取…</button>

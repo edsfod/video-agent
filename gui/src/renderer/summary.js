@@ -1,4 +1,5 @@
-// The 总结 tab: routes, models, versions, copying material and importing a text.
+// The 总结 tab: who writes (a chat AI the user carries messages to, or the program), models, versions and importing a
+// text.
 
 import { $, $$, baseName, current, element, failed, joinPath, markdown, pageVideo, state } from './state.js';
 import { ACTIVE, addTask, logAppend, sameVideo } from './task-panel.js';
@@ -8,20 +9,30 @@ import { renderOutlines } from './summary-view.js';
 import { pictureSetLabel, showImage } from './video-view.js';
 
 const ROUTE_NOTES = {
-  staged: '用 Antigravity 命令行（agy）分阶段写：主对话分单元，几个对话同时写单元（相邻的短单元合在一个对话里），程序检查后只把问题发回原对话改，最后由主对话写全局的部分；短视频可以一个对话写完，检查和修改照旧。只给模型看图的工具，不运行命令。用你的 Antigravity 账号和额度。',
-  api: '用设置里的模型 API 写，做法和「分阶段 agy」一样：分单元写或一个对话写完，程序检查后把问题发回原对话改。模型只有看图一个工具，要支持工具调用和图片。字幕和画面会发给该服务商，用量按它的价格计。',
-  deepseek: '在 DeepSeek 网页版里一个对话写完：程序打开 DeepSeek 窗口（第一次要在里面登录），发去消息和画面，开着深度思考和智能搜索。程序检查它的回答，有要改的地方就把下一条消息发回同一个对话，检查都通过就存成总结；最多的轮数在下面设。每一轮都能在窗口里看到。',
-  copy: '把写总结的消息复制到剪贴板，交给任何网页 AI，在一个对话里写完。要连画面一起给，用「导出 zip」；不收 zip、文件数有上限的（如 DeepSeek 网页版最多 50 个），用「导出文件夹」，先放总图。回答用「导入总结」粘贴回来：程序检查，有要改的地方，再点复制或导出拿下一条消息，发回同一个对话，检查都通过就存成总结。',
+  staged: '程序检查写出的内容，有问题自己让模型改。用你的 Antigravity 账号和额度。',
+  api: '程序检查写出的内容，有问题自己让模型改。字幕和画面会发给该服务商，用量按它的价格计。',
+  deepseek: '程序打开 DeepSeek 窗口一轮轮地发（第一次要在里面登录），每一轮都能在窗口里看到。',
 };
+const PROVIDERS = { anthropic: 'Anthropic', openai: 'OpenAI 兼容接口', deepseek: 'DeepSeek' };
 
 // The route's name in task titles.
-export const routeName = (route) => ({ api: '模型 API', deepseek: 'DeepSeek 网页', staged: '分阶段 agy', copy: '复制材料' })[route];
+export const routeName = (route) => ({ api: '模型 API', deepseek: 'DeepSeek 网页', staged: '分阶段 agy' })[route];
 export const routeMissing = (route) => route === 'staged' && !state.env.agy;
 // DeepSeek's web chat is a route only when turned on in the settings.
 const routeOff = (route) => route === 'deepseek' && !state.settings.deepseekWeb;
 // The routes that write through the staged run (summarize --staged): agy and the model API.
 export const STAGED_ROUTES = ['staged', 'api'];
-const routeNote = (route) => (!route && '选一种总结方式。') || ROUTE_NOTES[route] || '';
+
+// The routes under 程序自动写, as 谁来写 lists them; `copy` is the other way, 自己交给网页 AI.
+const AUTO_ROUTES = ['staged', 'api', 'deepseek'];
+// The model API's provider, named beside it; read once and again after the settings close.
+/** @type {Promise<string> | null} */
+let provider = null;
+$('settings').addEventListener('close', () => (provider = null));
+function providerName() {
+  provider ||= window.va.cliJson(['config', '--json']).then((config) => (failed(config) ? '' : PROVIDERS[config.provider] || ''));
+  return provider;
+}
 
 // The model and thinking level each route runs with, chosen on the summary page and kept per route. Empty means the
 // route's own default. The lists come from models.js through the main process, read once per route while the window is
@@ -138,23 +149,58 @@ $('route-fix-model-custom').onchange = () =>
 $('route-effort').onchange = () =>
   saveRouteChoice({ routeEfforts: { ...(state.settings.routeEfforts || {}), [String(state.route)]: $('route-effort').value } });
 
-function renderRoutes() {
-  if (state.route && (routeOff(state.route) || !document.querySelector(`input[name=route][value="${state.route}"]`))) state.route = null;
-  for (const input of $$('input[name=route]')) {
-    input.parentElement.hidden = routeOff(input.value);
-    const missing = routeMissing(input.value);
-    input.disabled = missing;
-    input.parentElement.classList.toggle('unavailable', missing);
-    input.parentElement.title = missing ? '没有找到 agy（winget install Google.AntigravityCLI）' : '';
-    input.checked = input.value === state.route;
-    // Only the setup above changes: the text below is the same whichever route writes the next one.
-    input.onchange = () => {
-      state.route = input.value;
-      renderSetup(current());
-    };
+// Who writes: nothing is chosen for the user, who first says which of the two ways.
+function chooseWay(way) {
+  if (way === 'web') state.route = 'copy';
+  else {
+    const usable = (route) => route && !routeOff(route) && !routeMissing(route);
+    state.route = [state.autoRoute, 'staged', 'api'].find(usable) || 'api';
+    state.autoRoute = state.route;
   }
-  $('route-note').textContent = routeNote(state.route);
-  renderModel();
+  // Only the setup above changes: the text below is the same whichever writes the next one.
+  renderSetup(current());
+}
+for (const button of $$('[data-way]')) button.onclick = () => chooseWay(button.dataset.way);
+
+async function renderWriter() {
+  const select = $('route-writer');
+  const option = (route, name) => element('option', { value: route, textContent: name, disabled: routeMissing(route) });
+  const names = (api) => ({
+    staged: routeMissing('staged') ? 'Antigravity（agy，没有找到）' : 'Antigravity（agy）',
+    api: api ? `模型 API（${api}）` : '模型 API',
+    deepseek: 'DeepSeek 网页',
+  });
+  const fill = (api) => {
+    select.replaceChildren(...AUTO_ROUTES.filter((route) => !routeOff(route)).map((route) => option(route, names(api)[route])));
+    select.value = String(state.route);
+    select.title = routeMissing('staged') ? '没有找到 agy（winget install Google.AntigravityCLI）' : '';
+  };
+  fill('');
+  const api = await providerName();
+  if (AUTO_ROUTES.includes(String(state.route))) fill(api);
+}
+$('route-writer').onchange = () => {
+  state.route = state.autoRoute = $('route-writer').value;
+  renderSetup(current());
+};
+
+// The chat way: which message is next, where it goes, and the two ways out of a conversation that went wrong.
+function renderWeb(video) {
+  const info = video.info;
+  const waiting = info?.chat_message || 0; // 0: no message has been taken
+  const number = waiting || 1;
+  const fresh = state.web.newChat === video.path && number > 1;
+  $('web-take').textContent = `第 1 步　拿第 ${number} 条消息`;
+  $('web-send').textContent = fresh
+    ? '新开一个对话发过去：消息里带着前面的全部内容。'
+    : number > 1
+      ? '发到刚才的同一个对话。'
+      : '新开一个对话，发过去。';
+  for (const id of ['copy-message', 'export-folder', 'import-summary']) $(id).disabled = !info?.processed;
+  $('web-new-chat').hidden = number < 2;
+  $('web-new-chat').textContent = fresh ? '还用原来的对话' : '原来的对话找不到了';
+  $('web-restart').hidden = !waiting;
+  $('export-limit').value = state.settings.webFiles || 50;
 }
 
 // Which set of pictures the next summary is given, by any route (pictures.py); the 画面 tab chooses it.
@@ -170,18 +216,30 @@ async function renderPictureSet(video) {
   line.hidden = false;
 }
 
-// The card above the text: routes, model and the buttons the chosen route has.
+// The card above the text: who writes, what the chosen way takes, and its buttons.
 export function renderSetup(video) {
-  renderRoutes();
-  renderWay(video);
+  if (state.route && routeOff(state.route)) state.route = null;
+  if (state.route && routeMissing(state.route)) state.route = 'api';
   const info = video.info;
-  $('run-summary').disabled = !info?.processed || !state.route;
-  $('run-summary').textContent = state.route === 'copy' ? '复制材料' : info?.summary ? '重新生成总结' : '生成总结';
+  const way = !state.route ? null : state.route === 'copy' ? 'web' : 'auto';
+  $('way-choice').hidden = !!way;
+  $('way-chosen').hidden = !way;
+  for (const button of $$('.way-switch [data-way]')) button.setAttribute('aria-pressed', String(button.dataset.way === way));
+  $('way-auto').hidden = way !== 'auto';
+  $('way-web').hidden = way !== 'web';
+  const status = way !== 'web' ? '' : state.web.saved === video.path ? '已存成总结。' : (info?.chat_message || 0) > 1 ? '上一条回答查过了，还有要改的地方。' : '';
+  $('web-status').textContent = status;
+  $('web-status').hidden = !status;
   $('open-summary').hidden = !info?.summary;
-  const copying = state.route === 'copy' && !!info?.processed;
-  for (const id of ['export-zip', 'export-folder', 'export-limit-label', 'import-summary']) $(id).hidden = !copying;
-  $('export-limit').value = state.settings.webFiles || 50;
-  $('rounds-limit-label').hidden = state.route !== 'deepseek' || !info?.processed;
+  if (way === 'web') renderWeb(video);
+  if (way !== 'auto') return;
+  renderWriter();
+  renderModel();
+  renderWay(video);
+  $('route-note').textContent = ROUTE_NOTES[String(state.route)] || '';
+  $('run-summary').disabled = !info?.processed;
+  $('run-summary').textContent = info?.summary ? '重新生成总结' : '生成总结';
+  $('rounds-limit-label').hidden = state.route !== 'deepseek';
   $('rounds-limit').value = state.settings.webRounds || 6;
 }
 
@@ -409,7 +467,6 @@ $('run-summary').onclick = async () => {
   const info = video.info;
   const route = state.route;
   if (!info || !route) return; // not read yet, or no route chosen
-  if (route === 'copy') return copyMaterial();
   const { one, name } = summaryWay(route, video);
   // A summary there already stays current; the new one is kept as a version to compare and choose.
   if (info.summary) summaryState('已经有总结：新写的会另存为一个版本，原来的不动。');
@@ -426,14 +483,12 @@ $('run-summary').onclick = async () => {
   });
 };
 
-// The message comes from the CLI (`pack`), the same text the zip holds: the first, or what the checks found in the
-// reply imported last.
-const packArgs = (video) => ['pack', video.path, '-o', state.settings.workspace];
-/** Which message `pack` gave, from what it said: 「第 2 条消息」 after the first. @param {string} said */
-const messageNumber = (said) => {
-  const found = /^第 \d+ 条消息/m.exec(said);
-  return found ? `（${found[0]}）` : '';
-};
+// The messages for a chat AI come from the CLI (`pack`): the first, or what the checks found in the reply imported
+// last. `--new-chat` gives it with everything before it, for a conversation that has seen nothing.
+const packArgs = (video) => [
+  'pack', video.path, '-o', state.settings.workspace,
+  ...(state.web.newChat === video.path ? ['--new-chat'] : []),
+];
 
 let summaryTimer;
 function summaryState(text) {
@@ -442,22 +497,21 @@ function summaryState(text) {
   summaryTimer = setTimeout(() => ($('summary-state').textContent = ''), 10000);
 }
 
-async function copyMaterial() {
-  const result = await window.va.cliText(packArgs(current()));
-  if (result.code !== 0) return alert(`没有复制：${result.err || result.out}`);
-  await window.va.copy(result.out);
-  summaryState(`已复制${messageNumber(result.err)} ${result.out.length} 个字符。画面没有一起复制；要连画面一起给，用「导出 zip」。`);
+// A message went out, so a run waits for its reply.
+function taken(video) {
+  if (video.info) video.info.chat_message ||= 1;
+  state.web.saved = null;
+  if (pageVideo() === video) renderSetup(video);
 }
 
-$('export-zip').onclick = async () => {
+$('copy-message').onclick = async () => {
   const video = pageVideo();
-  const file = await window.va.pickSave('导出给网页 AI 的材料', `${baseName(video.path).replace(/\.[^.]+$/, '')}-材料.zip`);
-  if (!file) return;
-  summaryState('正在打包…');
-  const result = await window.va.cliText([...packArgs(video), '--zip', file]);
-  if (result.code !== 0) return summaryState(`没有导出：${(result.err || result.out).trim()}`);
-  summaryState(`已导出${messageNumber(result.err)}：${result.out.trim()}。把 提示词.md 和图片交给网页 AI；不收 zip 的，就解压后上传。`);
-  window.va.reveal(file);
+  summaryState('正在准备…');
+  const result = await window.va.cliText(packArgs(video));
+  if (result.code !== 0) return summaryState(`没有复制：${(result.err || result.out).trim()}`);
+  await window.va.copy(result.out);
+  summaryState(`已复制 ${result.out.length} 个字符。画面没有一起复制。`);
+  taken(video);
 };
 
 // For chat AIs that take files one by one up to a limit: the prompt and numbered pictures.
@@ -471,8 +525,26 @@ $('export-folder').onclick = async () => {
   const result = await window.va.cliText([...packArgs(video), '--folder', parent, '--max-files', String(limit)]);
   if (result.code !== 0) return summaryState(`没有导出：${(result.err || result.out).trim()}`);
   const folder = result.out.trim().replace(/ \(\d+ pictures\)$/, '');
-  summaryState(`已导出${messageNumber(result.err)}到 ${baseName(folder)}：把里面的文件全部交给网页 AI，提示词.md 也是其中一个。`);
+  summaryState(`已导出到 ${baseName(folder)}：把里面的文件全部交给网页 AI，提示词.md 也是其中一个。`);
   window.va.reveal(folder);
+  taken(video);
+};
+
+$('web-new-chat').onclick = () => {
+  const video = pageVideo();
+  state.web.newChat = state.web.newChat === video.path ? null : video.path;
+  renderSetup(video);
+};
+
+$('web-restart').onclick = async () => {
+  const video = pageVideo();
+  if (!confirm('从头再写？这次网页对话的进度不要了，已经存下的总结不受影响。')) return;
+  summaryState('正在准备…');
+  const result = await window.va.cliText([...packArgs(video), '--restart']);
+  if (result.code !== 0) return summaryState(`没有成功：${(result.err || result.out).trim()}`);
+  state.web.newChat = null;
+  await refresh(video);
+  summaryState('已经从头开始：拿第 1 条消息，发到一个新对话。');
 };
 
 // The DeepSeek route's rounds at most, kept for the next task.
@@ -501,8 +573,8 @@ export function openImport() {
   $('import-file-name').textContent = '';
   $('import-note').value = '';
   $('import-current').checked = false;
-  // A reply to the copied message by default on the copy route; a text of one's own is saved as it is.
-  $('import-chat').checked = state.route === 'copy';
+  // A reply by default when a message is waiting for one; a text of one's own is saved as it is.
+  $('import-chat').checked = state.route === 'copy' && !!current()?.info?.chat_message;
   $('import-note-label').hidden = $('import-chat').checked;
   // Choosing only matters with something there already; the first text becomes current anyway.
   $('import-current-label').hidden = !current()?.info?.summary;
@@ -530,8 +602,13 @@ $('import-dialog').addEventListener('close', async () => {
   if (asCurrent) args.push('--make-current');
   const result = await window.va.cliText(args, importFile ? '' : text);
   if (result.code !== 0) return alert(`没有导入：${(result.err || result.out).trim()}`);
-  if (chat && result.err.includes('pack the next message')) {
-    return summaryState('检查查出要改的地方：再点「复制材料」或导出，把下一条消息发回同一个对话，回答照样导入。');
+  if (chat) {
+    state.web.newChat = null;
+    if (result.err.includes('pack the next message')) {
+      await refresh(video);
+      return summaryState('检查查出要改的地方：照上面的步骤拿下一条消息。');
+    }
+    state.web.saved = video.path;
   }
   const fixed = /applied (\d+) transcript corrections/.exec(result.err)?.[1];
   summaryState(

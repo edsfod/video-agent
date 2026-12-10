@@ -31,7 +31,7 @@
 - 取出 `## 字幕改正`（反复听错的写法），套进改正后的字幕。
 - 记下在用的画面集和谱系；带数据的成稿，数据随版本存下。
 
-网页 AI 对「复制材料」那条消息的回答用 `summarize --import - --chat` 收回，它不是一份成稿，走 [staged-design.md](staged-design.md)「网页 AI」。
+网页 AI 对 `pack` 给的那条消息的回答用 `summarize --import - --chat` 收回，它不是一份成稿，走 [staged-design.md](staged-design.md)「网页 AI」。
 
 ## 五、待定
 

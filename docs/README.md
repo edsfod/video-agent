@@ -12,7 +12,7 @@
 | [design.md](design.md) | 数据怎么流、命令行和桌面程序之间的契约、磁盘上的文件、并发；各子系统设计的索引 |
 | [processing-design.md](processing-design.md) | 下载和网站账号、字幕、画面布局和屏幕页、课件、代表画面、补截、压缩 |
 | [summary-design.md](summary-design.md) | 总结的版本和谱系、画面集、导入 |
-| [routes-design.md](routes-design.md) | 总结页的几种写法和 DeepSeek 窗口 |
+| [routes-design.md](routes-design.md) | 总结页上谁来写，和 DeepSeek 窗口 |
 | [staged-design.md](staged-design.md) | 总结怎么写出来：步骤、检查、三种通道、成稿的数据 |
 | [app-design.md](app-design.md) | 桌面程序：技术、任务队列和并发、自动处理、界面、终端、日志、托盘 |
 | [collections-design.md](collections-design.md) | 合集、跟随播放列表 |

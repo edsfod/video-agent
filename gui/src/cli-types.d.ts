@@ -120,6 +120,7 @@ export interface Show {
   subtitles: string | null;
   compression: CompressionState;
   downloaded: boolean;
+  chat_message: number | null;
 }
 
 /** `process --json`, one line per video that was processed. */

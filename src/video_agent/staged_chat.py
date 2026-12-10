@@ -1,5 +1,5 @@
 """A chat AI as the channel of a staged run in one conversation (docs/staged-design.md, ADR-0015): the messages are
-carried by hand (复制材料) or by the window (DeepSeek's web chat), so a turn does not answer at once. A turn whose
+carried by hand (自己交给网页 AI) or by the window (DeepSeek's web chat), so a turn does not answer at once. A turn whose
 reply has been brought is answered from it; one without stops the run with Waiting, after saving the message to carry
 (`pack` gives it, with its pictures). The run's files keep everything, so the next import goes on from there.
 
@@ -31,6 +31,8 @@ TEXT_ONLY = (
   '这次只给文字，没有附任何图片，上面说到的图你都看不到：不要写画面上的内容，不要请求补截或放大；'
   '「## 画面」里的编号一律写「无用：没有附图」。'
 )
+# A later message in a conversation that may have been given pictures before.
+TEXT_ONLY_LATER = '这条消息只给文字，它新提到的图没有附上，看不到的不要写；前面附过的图照旧。'
 
 
 class Waiting(Exception):
@@ -121,7 +123,7 @@ def message(run_dir, *, new_chat=False):
   return '\n\n'.join(said)
 
 
-def for_chat(text, asset, max_files=None, *, attach=True):
+def for_chat(text, asset, max_files=None, *, attach=True, earlier=False):
   """The message as a chat AI is given it, and the pictures that go with it: [(name, path)]. The sheets go first, then
   the single pictures, up to `max_files` with the message itself as one file; a picture left out is named as not
   sent. Without `attach` the message goes as text alone and says so. Each picture is named by its order and its own name, so a chat AI that lists the files keeps them apart.
@@ -141,5 +143,5 @@ def for_chat(text, asset, max_files=None, *, attach=True):
   for path in sorted(found, key=len, reverse=True):  # a longer path first, so no shorter one cuts into it
     text = text.replace(path, names.get(path, NOT_SENT if attach else '（没有附上）'))
   if not attach and found:
-    text += '\n\n' + TEXT_ONLY
+    text += '\n\n' + (TEXT_ONLY_LATER if earlier else TEXT_ONLY)
   return text + '\n\n' + FENCE, [(name, Path(path)) for path, name in names.items()]

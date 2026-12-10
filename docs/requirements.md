@@ -147,15 +147,16 @@
     - Antigravity 命令行 `agy`（[ADR-0010](adr/0010-staged-channels.md)）：两种写法；
     - 模型 API：两种写法；
     - DeepSeek 网页版：一个对话写完，程序在同一个对话里发修改轮；
-    - 复制材料：一个对话写完；用户把提示词和画面交给任意一个网页 AI，把回答粘贴回来，修改轮也这样来回。
+    - 自己交给网页 AI：一个对话写完；用户把提示词和画面交给任意一个网页 AI，把回答粘贴回来，修改轮也这样来回。对话丢了能带着前面的内容换新对话，也能从头再写。
   - 不经 Agent 应用：Agent 应用管不住系统提示和工具，还以用户的身份运行命令。
 - **验收**：
   - `test_a_whole_run_writes_short_neighbours_in_one_conversation_and_saves_the_tokens` 通过；
   - `test_one_conversation_writes_the_whole_summary_and_is_checked_like_the_staged_run` 通过；
   - `test_the_length_suggests_a_way_and_the_command_only_says_so` 通过；
-  - 实机：总结页选「分阶段 agy」，「写法」默认写着按时长建议的那种；选了别的写法以后，换视频仍用选的写法。
+  - 实机：总结页选「程序自动写」和 Antigravity（agy），「写法」默认写着按时长建议的那种；选了别的写法以后，换视频仍用选的写法。
+  - 端到端测试「a chat AI is carried the message, and its reply brings the next one until started over」通过。
   - `test_an_anthropic_turn_opens_pictures_in_the_folder_and_goes_on_in_its_conversation` 通过（模型 API 通道）；
-  - `test_a_chat_ai_writes_in_one_conversation_and_is_answered_with_what_the_checks_found` 通过（复制材料和 DeepSeek 网页版走的通道）。
+  - `test_a_chat_ai_writes_in_one_conversation_and_is_answered_with_what_the_checks_found` 通过（网页 AI 和 DeepSeek 网页版走的通道）。
 
 ### SUM-04 每一版总结都保留
 
