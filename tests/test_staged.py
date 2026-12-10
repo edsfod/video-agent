@@ -656,3 +656,17 @@ def test_each_step_gets_its_sections_of_the_staged_rules():
   text = resources.files('video_agent').joinpath('prompts/staged.md').read_text('utf-8')
   sections = set(re.findall(r'^## ([一二三四五六七八九十])、', text, re.MULTILINE))
   assert sections == set(''.join(staged.RULES.values()))  # every section goes to some step, and each step's exist
+
+
+def test_the_pictures_given_are_those_of_the_set_in_use_with_slides_in_place_of_screen_pages(processed):
+  video, workspace = processed
+  run = staged.Run(video, workspace, channel=Channel())
+  run.samples.mkdir(parents=True, exist_ok=True)
+  (run.samples / 'gray.raw').write_bytes(bytes(staged.GRAY[0] * staged.GRAY[1]) * 4)  # 20 s, nothing changing
+  run.manifest = run.manifest | {
+    'screen_pages': [{'time_s': 3, 'path': 'frames/screen/page-1.jpg'}],
+    'slide_extraction': {'slides': [{'time_s': 9, 'path': 'slides/slide-1.jpg'}]},
+    'extra_frames': ['frames/extra/frame-00-00-19.jpg'],
+  }
+  found = [(second, kind, path.name) for second, kind, path in run.pictures_in(0, 20) if kind != '补帧']
+  assert found == [(9, '课件', 'slide-1.jpg'), (19, '补截', 'frame-00-00-19.jpg')]

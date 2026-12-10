@@ -15,7 +15,7 @@ from datetime import datetime
 from importlib import resources
 from pathlib import Path
 
-from . import evidence, files, importer, media, staged_agy, summary_data
+from . import evidence, files, importer, media, processor, staged_agy, summary_data
 from . import staged_prompts as prompts
 from .summary_data import blocks, clock, seconds
 
@@ -324,6 +324,20 @@ def usage_text(used):
   )
 
 
+def _own_pictures(manifest):
+  """[(second, kind, path in the video folder)] in time order: what was on screen (processor.shown_pictures, without
+  the representative frames, which the samples stand for) and the pictures captured by time."""
+  kind, shown = processor.shown_pictures(manifest)
+  named = {'slide': '课件', 'screen page': '屏幕页'}.get(kind)
+  found = [(item['time_s'], named, item['path']) for item in shown] if named else []
+  extras = manifest.get('extra_frames')
+  for path in extras or []:
+    if stamp := re.search(r'frame-(\d\d)-(\d\d)-(\d\d)\.jpg$', path):
+      hours, minutes, secs = map(int, stamp.groups())
+      found.append((hours * 3600 + minutes * 60 + secs, '补截', path))
+  return sorted(found)
+
+
 def open_run(asset, mode, channel):
   """The folder of the video's latest run cut short that was begun in `mode` ('one' or 'staged') through `channel`
   (its KIND, or NAME), or None: such a run is gone on with in the way and through the channel it was begun with,
@@ -490,22 +504,31 @@ class Run:
     return json.loads(read(self.dir / 'dropped.json') or '{}')
 
   def pictures_in(self, start, end):
-    """Screen pages in [start, end) and the samples that differ from the picture kept before them: [(second, kind,
-    path)]."""
+    """[(second, kind, path)] in [start, end): the video's pictures of the set in use (the slides or else the screen
+    pages, and those captured since), and between them the samples that differ from the picture kept before them. A
+    sample at the time of a slide or screen page left out of the set is left out too."""
     grays = self.grays()
     near = lambda second: min(len(grays) - 1, max(0, round((second + 2) / STEP_S)))
-    pages = {near(p['time_s']): p for p in self.manifest.get('screen_pages') or [] if start <= p['time_s'] < end}
+    indices = range(max(0, int(start // STEP_S)), min(len(grays), int(-(-end // STEP_S))))
+    own = {}
+    for second, kind, path in _own_pictures(self.manifest):
+      if indices and start <= second < end:
+        own.setdefault(min(indices[-1], max(indices[0], near(second))), []).append((second, kind, path))
+    every = json.loads((self.asset / 'manifest.json').read_text(encoding='utf-8'))
+    left_out = {near(second) for second, _, _ in _own_pictures(every)} - own.keys()
     dropped = self.dropped()
     chosen, last = [], None
-    for index in range(max(0, int(start // STEP_S)), min(len(grays), int(-(-end // STEP_S)))):
-      sample = self.samples / f's-{index + 1:05d}.jpg'
-      path = self.asset / pages[index]['path'] if index in pages else sample
-      if posix(path.relative_to(self.asset)) in dropped:
+    for index in indices:
+      if index in own:
+        for second, kind, path in own[index]:
+          if path not in dropped:
+            chosen.append((second, kind, self.asset / path))
+            last = grays[index]
         continue
-      if index in pages:
-        chosen.append((pages[index]['time_s'], '屏幕页', path))
-        last = grays[index]
-      elif last is None or sum(1 for p, q in zip(last, grays[index]) if abs(p - q) > 16) / len(last) > CHANGED:
+      sample = self.samples / f's-{index + 1:05d}.jpg'
+      if index in left_out or posix(sample.relative_to(self.asset)) in dropped:
+        continue
+      if last is None or sum(1 for p, q in zip(last, grays[index]) if abs(p - q) > 16) / len(last) > CHANGED:
         chosen.append((index * STEP_S, '补帧', sample))
         last = grays[index]
     return chosen
