@@ -16,7 +16,7 @@
 - 一种独立的方式（用户定，[ADR-0010](adr/0010-staged-channels.md)）：命令行自己跑 `summarize --staged`，经 Antigravity 命令行 `agy` 调模型。主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后主对话写全局的部分。做法见 [staged-design.md](staged-design.md)。
 - 模型只有看图一个工具，不运行命令，读不了视频文件夹以外的文件（自定义 agent 加钩子）；外壳约 2,900 token。
 - 总结页的「模型」是第一稿和主对话的，默认 `gemini-4-hydrogen-high`；「修改轮」另选，默认 `gemini-4-hydrogen-medium`；两个都能选「自定义…」手填。列表来自 `agy models`；思考强度含在模型名里。「写法」选分单元写还是一个对话写完，默认按视频时长建议（[staged-design.md](staged-design.md)「按时长建议写法」）。这种方式不收「对总结的要求」，总结页上不显示那个输入框（用户定）。
-- 分阶段不读模板，用自己的规则（[staged-design.md](staged-design.md)「步骤」）；选了别的模板时这种方式不可用，并写明原因，免得以为写出的是那个模板（用户定）。合集总结和学习提纲不能用这种方式。
+- 分阶段不读模板，用自己的规则（[staged-design.md](staged-design.md)「步骤」）；选了别的模板时这种方式不可用，并写明原因，免得以为写出的是那个模板（用户定）。
 - 只在找得到 `agy` 时可选（`winget install Google.AntigravityCLI`，用 Antigravity 桌面版的登录）。停止任务会结束命令行和它启动的 agy；再生成一次接着跑没跑完的部分。
 
 ### 分阶段接哪些通道
@@ -69,5 +69,4 @@
   - 被拒绝发送太频繁时，所有窗口一起等，5 分钟起、翻倍到 30 分钟，等多久都行，之后接着发同一条消息；所有窗口的消息之间至少隔 1 分钟。
   - 程序启动时关掉 Chromium 的 `CalculateNativeWinOcclusion`，DeepSeek 窗口不节流：否则窗口被遮住、最小化或在屏幕外时页面不绘制，读回来的回答不完整。
   - 导入失败时，回答写进任务日志。
-- 合集总结和学习提纲不能用这种方式。
 - 页面的实测行为（限流的信号、上传和繁忙的表现、怎样用脚本查页面）见 [reference/deepseek-web.md](reference/deepseek-web.md)。

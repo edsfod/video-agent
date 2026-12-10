@@ -2,9 +2,8 @@
 
 import { collectionCommand, COMPRESSION, currentCollection, loadCollections, openCollection, pageCollection } from './collections.js';
 import { $, baseName, current, element, pageVideo, state } from './state.js';
-import { importFile, importTarget, openImport, routeName } from './summary.js';
+import { routeName, stagedWay } from './summary.js';
 import { ACTIVE, addTask, sameVideo } from './task-panel.js';
-import { chosenTemplate } from './templates.js';
 import { addLocalVideos, addVideos, refresh } from './video-list.js';
 import { downloaded, renderVideo } from './video-view.js';
 
@@ -109,74 +108,21 @@ $('collection-process-all').onclick = async () => {
 };
 $('collection-summarize-all').onclick = async () => {
   const route = $('collection-route').value;
-  if (route === 'copy') return alert('复制材料这条路线要一集一集地在网页 AI 里写，不能批量。换成模型 API。');
-  const name = routeName(route);
   for (const member of pageCollection().videos.filter((entry) => !entry.skipped && entry.processed && !entry.summary)) {
+    const one = route === 'staged' && stagedWay({ info: { duration_s: member.duration_s } }) === 'one';
     await addTask({
       kind: 'summary',
-      title: `总结（${name}）：${baseName(member.video)}`,
+      title: `总结（${one ? '一个对话 agy' : routeName(route)}）：${baseName(member.video)}`,
       route,
       video: member.video,
       folder: member.folder,
       request: '',
+      oneConversation: one || undefined,
       overwrite: false,
     });
   }
 };
 
-async function writeCollectionFile(guide) {
-  const item = pageCollection();
-  const route = $('collection-route').value;
-  const request = $('collection-request').value.trim();
-  const file = guide ? '学习提纲' : '合集总结';
-  if (route === 'copy') {
-    const args = ['pack', '--collection', item.name, '-o', state.settings.workspace, '--request', request, '--template', chosenTemplate()];
-    if (guide) args.push('--guide');
-    const result = await window.va.cliText(args);
-    if (result.code !== 0) return ($('collection-state').textContent = `没有复制：${(result.err || result.out).trim()}`);
-    await window.va.copy(result.out);
-    $('collection-state').textContent = `已复制${file}的材料（${result.out.length} 个字符）。在网页 AI 里写好后点「导入…」存回来。`;
-    return;
-  }
-  const exists = guide ? item.guide : item.overview;
-  if (exists) $('collection-state').textContent = `已经有${file}：新写的会另存为一个版本，原来的不动。`;
-  const missing = item.videos.filter((member) => !member.skipped && !member.summary);
-  if (route === 'api' && missing.length) {
-    return alert(`还有 ${missing.length} 集没有总结：${missing.map((member) => member.name).join('、')}。先点「总结没总结的」，或把没内容的跳过。`);
-  }
-  const name = routeName(route);
-  await addTask({
-    kind: 'collection',
-    title: `${file}（${name}）：${item.name}`,
-    collection: item.name,
-    video: `合集:${item.name}`,
-    folder: item.folder,
-    guide,
-    route,
-    request,
-    overwrite: false,
-  });
-}
-$('collection-overview').onclick = () => writeCollectionFile(false);
-$('collection-guide').onclick = () => writeCollectionFile(true);
-$('collection-import').onclick = () => {
-  openImport({ collection: pageCollection().name, guide: state.doc === 'guide' });
-};
-
-export async function importCollection(text) {
-  const { collection, guide } = /** @type {{ collection: string, guide: boolean }} */ (importTarget); // set for a collection
-  const item = state.collections.find((entry) => entry.name === collection);
-  const exists = guide ? item?.guide : item?.overview;
-  const args = ['summarize', '--collection', collection, '-o', state.settings.workspace, '--import', importFile || '-', '--source', '网页 AI'];
-  if (guide) args.push('--guide');
-  const note = $('import-note').value.trim();
-  if (note) args.push('--note', note);
-  if (!exists || $('import-current').checked) args.push('--make-current');
-  const result = await window.va.cliText(args, importFile ? '' : text);
-  if (result.code !== 0) return alert(`没有导入：${(result.err || result.out).trim()}`);
-  $('collection-state').textContent = `已导入${guide ? '学习提纲' : '合集总结'}。`;
-  await loadCollections();
-}
 
 $('collection-terms-form').onsubmit = async (event) => {
   event.preventDefault();

@@ -1,6 +1,5 @@
 // The 总结 tab: routes, models, versions, copying material and importing a text.
 
-import { importCollection } from './lists.js';
 import { $, $$, baseName, current, element, failed, joinPath, markdown, pageVideo, state } from './state.js';
 import { ACTIVE, addTask, logAppend, sameVideo } from './task-panel.js';
 import { STANDARD_TEMPLATE, chosenTemplate } from './templates.js';
@@ -482,26 +481,20 @@ function busyWriting(video) {
 
 /** @type {string | null} a file chosen to import instead of the pasted text */
 export let importFile = null;
-/** @type {{ collection: string, guide: boolean } | null} null for the current video */
-export let importTarget = null;
 
 $('import-summary').onclick = () => {
   if (busyWriting(current())) return alert('这个视频正在处理或总结，等任务结束再导入。');
   openImport();
 };
 
-/** @param {{ collection: string, guide: boolean } | null} [target] null for the current video */
-export function openImport(target = null) {
-  importTarget = target;
+export function openImport() {
   importFile = null;
   $('import-text').value = '';
   $('import-file-name').textContent = '';
   $('import-note').value = '';
   $('import-current').checked = false;
   // Choosing only matters with something there already; the first text becomes current anyway.
-  const item = target && state.collections.find((entry) => entry.name === target.collection);
-  const exists = target ? (target.guide ? item?.guide : item?.overview) : current()?.info?.summary;
-  $('import-current-label').hidden = !exists;
+  $('import-current-label').hidden = !current()?.info?.summary;
   $('import-dialog').showModal();
 }
 
@@ -514,7 +507,6 @@ $('import-dialog').addEventListener('close', async () => {
   if ($('import-dialog').returnValue !== 'save') return;
   const text = $('import-text').value;
   if (!importFile && !text.trim()) return;
-  if (importTarget) return importCollection(text);
   const video = pageVideo();
   const args = ['summarize', video.path, '-o', state.settings.workspace, '--import', importFile || '-', '--source', '网页 AI'];
   const note = $('import-note').value.trim();

@@ -1,5 +1,5 @@
-"""Saving a text written elsewhere (a chat AI's answer to `pack`, an Agent's draft, the user's own) as a video's
-summary or a collection's overview or study guide, and repairing what chat AIs do to it on the way: a code fence
+"""Saving a text written elsewhere (a chat AI's answer to `pack`, a draft, the user's own) as a video's summary, and
+repairing what chat AIs do to it on the way: a code fence
 around it, links rewritten into searches or a sandbox, frames asked for by time, a 字幕改正 section, a 画面调整
 section (picture_review.py) and a 复查 section, with the checks of a chat AI's rounds (summary_review.py).
 """
@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import collection, files, forest, media, picture_review, pictures, processor, summary_review, templates, versions
+from . import files, forest, media, picture_review, pictures, processor, summary_review, templates, versions
 from .evidence import SUMMARY_NAME, processed, video_line
 from .model_api import SummaryError
 
@@ -220,21 +220,6 @@ def import_summary(
   return target, pairs
 
 
-def import_collection(
-  workspace, name, text, *, guide=False, overwrite=False, source='', note='', status=lambda message: None
-):
-  """Saves a collection overview or study guide written elsewhere, as import_summary does for one video."""
-  collection.load(workspace, name)
-  target = collection.text_path(workspace, name, guide)
-  text = repair_links(clean(text), target.parent)
-  if len(text.strip()) < 40:
-    raise SummaryError('The text to import is empty or too short')
-  with collection.lock(workspace, name, 'import into the collection'):
-    based_on = _based_on(target, text, None, None, None, status)
-    path, _ = versions.save(target, text, source=source or '导入', note=note, make_current=overwrite, based_on=based_on)
-  return path
-
-
 def _based_on(target, text, template, line, skip, status):
   """The id of the version a text was written from, said when there is one; None when it was written afresh
   (versions.closest). Lines of the template and the 视频 line, which every text has, do not count."""
@@ -245,12 +230,8 @@ def _based_on(target, text, template, line, skip, status):
   return found[0]
 
 
-def draft_path(workspace, video=None, *, collection=None, guide=False):
-  """Where an Agent writes a summary, overview or study guide before `summarize --import` saves it: beside the file
-  it becomes (so its links resolve), as <name>.draft.md; the import removes it."""
-  from . import collection as collections
-
-  target = (
-    collections.text_path(workspace, collection, guide) if collection else processed(video, workspace)[2] / SUMMARY_NAME
-  )
+def draft_path(workspace, video):
+  """Where a summary is written before `summarize --import` saves it: beside the file it becomes (so its links
+  resolve), as 总结.draft.md; the import removes it."""
+  target = processed(video, workspace)[2] / SUMMARY_NAME
   return target.with_name(f'{target.stem}.draft.md')

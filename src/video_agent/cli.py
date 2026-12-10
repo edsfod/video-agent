@@ -25,10 +25,9 @@ from . import (
   versions,
 )
 from . import compress as compression
-from .collection_summary import collection_material, summarize_collection
 from .download import DownloadError, clean_url, download_urls
 from .evidence import SUMMARY_NAME
-from .importer import draft_path, import_collection, import_summary
+from .importer import draft_path, import_summary
 from .media import MediaError, duration, parse_clock, probe, save_frame
 from .model_api import EFFORTS, list_models
 from .packing import follow_up, material, pack, pack_folder
@@ -212,11 +211,7 @@ def build_parser():
   )
 
   summarize = commands.add_parser('summarize', help='optionally write 总结.md with a model API from processed evidence')
-  summarize.add_argument('video', type=Path, nargs='?', help='the video; leave out with --collection')
-  summarize.add_argument(
-    '--collection', metavar='NAME', help="write the collection overview (合集总结.md) from its videos' summaries"
-  )
-  summarize.add_argument('--guide', action='store_true', help='with --collection: write the study guide (学习提纲.md)')
+  summarize.add_argument('video', type=Path, help='the video')
   summarize.add_argument(
     '-o',
     '--output',
@@ -278,7 +273,7 @@ def build_parser():
     nargs='?',
     const=True,
     help='save a summary written elsewhere (a file, or - for stdin) instead of calling a model; without FILE, the '
-    'draft beside the summary (总结.draft.md, 合集总结.draft.md, 学习提纲.draft.md), removed once saved',
+    'draft beside the summary (总结.draft.md), removed once saved',
   )
   summarize.add_argument(
     '--template', metavar='NAME', help='the summary template to follow (default: the chosen one; see template --list)'
@@ -288,11 +283,9 @@ def build_parser():
 
   history = commands.add_parser(
     'versions',
-    help='the versions of a summary (or of a collection overview or study guide): list, make current, note, delete',
+    help='the versions of a summary: list, make current, note, delete',
   )
-  history.add_argument('video', type=Path, nargs='?', help='the video; leave out with --collection')
-  history.add_argument('--collection', metavar='NAME', help="the collection's overview (合集总结.md)")
-  history.add_argument('--guide', action='store_true', help='with --collection: the study guide instead')
+  history.add_argument('video', type=Path, help='the video')
   history.add_argument(
     '-o',
     '--output',
@@ -326,9 +319,7 @@ def build_parser():
   packing = commands.add_parser(
     'pack', help='the summary prompt for a chat AI: print it, or zip it with the frames (--zip)'
   )
-  packing.add_argument('video', type=Path, nargs='?', help='the video; leave out with --collection')
-  packing.add_argument('--collection', metavar='NAME', help="print the prompt for the collection's overview")
-  packing.add_argument('--guide', action='store_true', help='with --collection: for the study guide instead')
+  packing.add_argument('video', type=Path, help='the video')
   packing.add_argument(
     '-o',
     '--output',
@@ -392,9 +383,7 @@ def build_parser():
   keys.add_argument('--delete-key', action='store_true', help='remove the saved API key')
   config.add_argument('--json', action='store_true', help='print the resulting settings as JSON')
 
-  grouping = commands.add_parser(
-    'collection', help='group related videos (a course, a series, a playlist) for an overview and a study guide'
-  )
+  grouping = commands.add_parser('collection', help='group related videos (a course, a series, a playlist)')
   actions = grouping.add_subparsers(dest='action', required=True)
 
   def workspace_option(parser):
@@ -428,7 +417,7 @@ def build_parser():
       sub.add_argument('--at', type=positive_int, metavar='N', help='insert before the Nth video (1 = first)')
     if action == 'skip':
       sub.add_argument('video', type=Path)
-      sub.add_argument('--reason', default='skipped', help='why, as shown in the overview; empty to take it back')
+      sub.add_argument('--reason', default='skipped', help='why; empty to take it back')
     if action == 'terms':
       sub.add_argument('--replace', nargs=2, action='append', default=[], metavar=('WRONG', 'RIGHT'))
       sub.add_argument('--remove', action='append', default=[], metavar='WRONG')
@@ -728,35 +717,24 @@ def _tools() -> contract.Tools:
 def _written(path, args):
   """Prints where a new text went; one kept beside an existing text says how to make it current."""
   print(path)
-  if Path(path).name not in (SUMMARY_NAME, collection.OVERVIEW, collection.GUIDE):
-    where = (
-      f'--collection "{args.collection}"' + (' --guide' if args.guide else '') if args.collection else f'"{args.video}"'
-    )
+  if Path(path).name != SUMMARY_NAME:
     print(
       f'kept as a version beside the current text; make it current with: '
-      f'video-agent versions {where} -o "{args.output}" --use "{Path(path).name}"',
+      f'video-agent versions "{args.video}" -o "{args.output}" --use "{Path(path).name}"',
       file=sys.stderr,
     )
 
 
 def _versions(args):
-  if bool(args.video) == bool(args.collection):
-    print('versions: give a video or --collection NAME')
-    return 2
-  if args.collection:
-    target = collection.text_path(args.output, args.collection, args.guide)
-    lock = collection.lock(args.output, args.collection, 'change versions')
-  else:
-    video, _ = probe(args.video)
-    target = asset_folder(args.output, video) / SUMMARY_NAME
-    lock = files.video_lock(target.parent, 'change versions')
-  with lock:
+  video, _ = probe(args.video)
+  target = asset_folder(args.output, video) / SUMMARY_NAME
+  with files.video_lock(target.parent, 'change versions'):
     if args.note:
       versions.set_note(target, *args.note)
     if args.use:
       kept = versions.use(target, args.use)
-      if not args.collection:  # a chat AI's rounds follow their draft to its new name
-        summary_review.renamed(target.parent, {args.use: target.name, **({target.name: kept} if kept else {})})
+      # a chat AI's rounds follow their draft to its new name
+      summary_review.renamed(target.parent, {args.use: target.name, **({target.name: kept} if kept else {})})
     if args.delete:
       versions.delete(target, args.delete)
   found = versions.listing(target)
@@ -1006,20 +984,12 @@ def _versions_command(args):
     return 1
 
 
-def _video_or_collection(args):
-  if args.video or args.collection:
-    return True
-  print(f'{args.command}: give a video or --collection NAME')
-  return False
-
-
 def _import(args):
-  """summarize --import: a text written elsewhere, saved as a summary, overview or study guide."""
+  """summarize --import: a text written elsewhere, saved as a summary."""
   # Bytes, not text: the GUI sends UTF-8, whatever code page a frozen build would decode stdin with.
   draft = None
   if args.import_from is True:
-    where = {'collection': args.collection, 'guide': args.guide}
-    draft = draft_path(args.output, args.video, **where)
+    draft = draft_path(args.output, args.video)
     if not draft.is_file():
       raise ValueError(f'no draft at {draft}; write the text there first, or give --import a file')
     source = draft.read_bytes()
@@ -1027,46 +997,34 @@ def _import(args):
     source = sys.stdin.buffer.read() if args.import_from == '-' else Path(args.import_from).read_bytes()
   text = source.decode('utf-8-sig')
   written = {'overwrite': args.overwrite, 'source': args.source, 'note': args.note}
-  if args.collection:
-    target = import_collection(
-      args.output,
-      args.collection,
-      text,
-      guide=args.guide,
-      **written,
-      status=lambda message: print(message, file=sys.stderr),
-    )
-  else:
-    # A chat AI's answer, from a file or pasted, goes through rounds; an Agent's draft (--import alone) does not.
-    rounds = draft is None
-    target, pairs = import_summary(
-      args.video,
-      args.output,
-      text,
-      **written,
-      rounds=rounds,
-      agent=not rounds,
-      template=args.template,
-      status=lambda message: print(message, file=sys.stderr),
-    )
-    if pairs:
-      listed = '、'.join(f'{wrong}→{right}' for wrong, right in pairs)
-      print(f'applied {len(pairs)} transcript corrections from the summary: {listed}', file=sys.stderr)
-    asset = asset_folder(args.output, probe(args.video)[0])
-    wanted = picture_review.load(asset).get('requests')
-    review = summary_review.load(asset) if rounds else {}
-    if wanted or review.get('again'):
-      why = [
-        '复查上一稿' if review.get('first') else '',
-        f'{len(wanted)} 处补截的候选' if wanted else '',
-        f'{len(review.get("problems") or [])} 个检查出的问题' if review.get('problems') else '',
-        '上一轮复查有补上或改正，再查一遍' if review.get('review') and review.get('again') else '',
-      ]
-      print('下一轮：' + '；'.join(item for item in why if item), file=sys.stderr)
-      print(
-        f'pack the next round with: video-agent pack "{args.video}" -o "{args.output}" --follow-up', file=sys.stderr
-      )
-  checked = {} if args.collection else summary_review.load(asset_folder(args.output, probe(args.video)[0]))
+  # A chat AI's answer, from a file or pasted, goes through rounds; an Agent's draft (--import alone) does not.
+  rounds = draft is None
+  target, pairs = import_summary(
+    args.video,
+    args.output,
+    text,
+    **written,
+    rounds=rounds,
+    agent=not rounds,
+    template=args.template,
+    status=lambda message: print(message, file=sys.stderr),
+  )
+  if pairs:
+    listed = '、'.join(f'{wrong}→{right}' for wrong, right in pairs)
+    print(f'applied {len(pairs)} transcript corrections from the summary: {listed}', file=sys.stderr)
+  asset = asset_folder(args.output, probe(args.video)[0])
+  wanted = picture_review.load(asset).get('requests')
+  review = summary_review.load(asset) if rounds else {}
+  if wanted or review.get('again'):
+    why = [
+      '复查上一稿' if review.get('first') else '',
+      f'{len(wanted)} 处补截的候选' if wanted else '',
+      f'{len(review.get("problems") or [])} 个检查出的问题' if review.get('problems') else '',
+      '上一轮复查有补上或改正，再查一遍' if review.get('review') and review.get('again') else '',
+    ]
+    print('下一轮：' + '；'.join(item for item in why if item), file=sys.stderr)
+    print(f'pack the next round with: video-agent pack "{args.video}" -o "{args.output}" --follow-up', file=sys.stderr)
+  checked = summary_review.load(asset_folder(args.output, probe(args.video)[0]))
   if draft and checked.get('agent') and checked.get('problems') and checked.get('tries') == 1:
     # Kept for the Agent to fix; importing it again writes over the text just saved.
     print(
@@ -1083,26 +1041,11 @@ def _import(args):
 
 
 def _summarize(args):
-  if not _video_or_collection(args):
-    return 2
   if args.import_from:
     return _import(args)
   if args.staged:
     return _staged(args)
   chosen = settings.resolve(args.provider, args.model, args.base_url) | {'effort': args.effort}
-  if args.collection:
-    path = summarize_collection(
-      args.output,
-      args.collection,
-      chosen,
-      settings.get_key(chosen['provider']),
-      guide=args.guide,
-      request=args.request,
-      overwrite=args.overwrite,
-      template=args.template,
-    )
-    _written(path, args)
-    return 0
   path = summarize_video(
     args.video,
     args.output,
@@ -1120,7 +1063,7 @@ def _summarize(args):
 
 
 def _staged(args):
-  if args.collection or (args.template and args.template != templates.STANDARD):
+  if args.template and args.template != templates.STANDARD:
     raise ValueError(f"--staged writes one video's summary to the built-in template ({templates.STANDARD}) only")
   path = staged.summarize(
     args.video,
@@ -1137,15 +1080,6 @@ def _staged(args):
 
 
 def _pack(args):
-  if not _video_or_collection(args):
-    return 2
-  if args.collection:
-    if args.follow_up:
-      raise ValueError('--follow-up belongs to a video')
-    sys.stdout.write(
-      collection_material(args.output, args.collection, guide=args.guide, request=args.request, template=args.template)
-    )
-    return 0
   if args.new_chat and not (args.follow_up and args.folder):
     raise ValueError('--new-chat goes with --follow-up and --folder')
   if args.resume and (args.follow_up or not args.folder):

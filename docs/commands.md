@@ -178,7 +178,6 @@ video-agent frame "D:\Videos\lecture.mp4" 1:10 00:41:20 --output "D:\Video-Work"
 video-agent summarize VIDEO [-o WORKSPACE] [--provider anthropic|openai] [--model NAME] [--base-url URL]
                       [--request TEXT] [--template NAME] [--effort low|medium|high] [--max-images N]
                       [--max-extra-frames N] [--no-tools] [--make-current] [--import [FILE] [--source S] [--note N]]
-video-agent summarize --collection NAME [--guide] [-o WORKSPACE] [...]
 video-agent summarize VIDEO --staged [-o WORKSPACE] [--model NAME] [--fix-model NAME] [--restart] [--one-conversation] [--make-current]
 ```
 
@@ -200,11 +199,9 @@ video-agent summarize VIDEO --staged [-o WORKSPACE] [--model NAME] [--fix-model 
 | `--fix-model NAME` | `gemini-4-hydrogen-medium` | 和 `--staged` 一起用：单元修改轮的模型 |
 | `--restart` | 关 | 和 `--staged` 一起用：不接着上次没跑完的，另开一次 |
 | `--one-conversation` | 关 | 和 `--staged` 一起用：一个对话写完整篇（分单元、各单元、全局一次交出），检查和修改照旧，给短视频用。没跑完的运行按开始时的方式接着跑。视频 20 分钟以内而没加它、或更长却加了它时，进度里提一句，照样按参数跑 |
-| `--collection NAME` | 无 | 不是给视频，而是从合集各集的总结写合集总结（`合集总结.md`） |
-| `--guide` | 关 | 和 `--collection` 一起用：改写学习提纲（`学习提纲.md`） |
 | `--source TEXT` | `导入` | 和 `--import` 一起用：是谁写的，例如 `网页 AI`，记在版本里 |
 | `--note TEXT` | 无 | 和 `--import` 一起用：记在版本里的备注，例如模型 |
-| `--import [FILE]` | 无 | 不调用模型，保存别处写的总结：一个文件，`-` 表示标准输入，不给值就读总结旁边的草稿（视频文件夹里的 `总结.draft.md`；合集文件夹里的 `合集总结.draft.md` 或 `学习提纲.draft.md`），存好后删掉草稿 |
+| `--import [FILE]` | 无 | 不调用模型，保存别处写的总结：一个文件，`-` 表示标准输入，不给值就读总结旁边的草稿（视频文件夹里的 `总结.draft.md`），存好后删掉草稿 |
 
 用自带模板时，不管哪种方式写的（导入，或 `summarize` 用模型 API），「主线与单元」都由程序排：详细内容里有关系的命题（`← P1`、`反驳 P4`、`步骤 P39`）连成一棵棵树，放在根所在那一段的标题下；主线是带 `接上：` 那一行的命题和它从各单元接过来的条目；每个条目只展开一次，每个编号链接到它在正文里的那一条；写的人写的这一节被替换，其中标 `` `拓展` `` 的单元保留。同时，「要点」里在详细内容中存在的 `**P<n>**` 会换成 `[**P<n>**](#P<n>)` 跳转链接，行末带上这些命题（或其直接前提、步骤）在详细内容里链接的画面。自己的模板，「主线与单元」里没有模板的标记时，两处都交给写的人。
 
@@ -283,8 +280,7 @@ video-agent delete VIDEO... [-o WORKSPACE] [--json]
 ### `versions`
 
 ```text
-video-agent versions VIDEO [-o WORKSPACE] [--use FILE | --delete FILE | --note FILE TEXT | --keep SOURCE | --settle] [--json]
-video-agent versions --collection NAME [--guide] [...]
+video-agent versions VIDEO [-o WORKSPACE] [--use FILE | --delete FILE | --note FILE TEXT] [--json]
 ```
 
 再写一次总结不会替换当前的，除非要求（`--make-current`）：新文字存成旁边的一个版本 `总结 (<日期 时间>).md`，谁写的和备注记在 `总结.versions.json`，还有它的来历：从头写（`从头写`），或改自更早的某一版（`改自 <文件>`）；导入时，新稿至少五分之一的行（不算模板的行）和某一版一字不差，就算改自那一版。2026-11-16 以前存的文字两样都不显示。文字改名后 id 不变。不带选项时列出各版本。
@@ -292,7 +288,6 @@ video-agent versions --collection NAME [--guide] [...]
 - `--use FILE`：把这一版设为当前，当前的变成一个版本。
 - `--delete FILE`：删掉一个版本（从不删当前的）。
 - `--note FILE TEXT`：设置一个版本的备注（`FILE` 可以是 `总结.md`）。
-- `--collection NAME`、`--guide`：合集总结或学习提纲，而不是视频的总结。
 
 每个版本记下它写的时候用的画面集（`--json` 里的 `pictures`，见 `pictures`）。
 
@@ -313,7 +308,6 @@ video-agent pictures VIDEO [-o WORKSPACE] [--use SET] [--drop PATH... | --restor
 ```text
 video-agent pack VIDEO [-o WORKSPACE] [--request TEXT] [--template NAME] [--follow-up [--new-chat] | --resume]
                  [--zip FILE | --folder PARENT [--max-files N]] [--max-images N]
-video-agent pack --collection NAME [--guide] [...]
 ```
 
 给不能运行命令的网页 AI 的总结提示词：规则、模板和材料，要求把回答放进一个 Markdown 代码块。单独用时打印提示词；`--zip FILE` 把 `提示词.md` 和图片写进 zip，画面保留相对路径，导入后总结里的链接能用；`--folder PARENT` 把 `提示词.md` 和编号的图片写进一个新文件夹，给不收 zip、文件数有限的网页 AI：超过 `--max-files`（默认 50，含提示词）时，屏幕页和整幅画面拼成总图放下，屏幕页放得更大。每张图左下角印着编号和时间。`--max-images`（默认 40）限制屏幕页之外另放的整幅画面数。
@@ -338,7 +332,7 @@ video-agent fix "D:\Videos\lecture.mp4" -o D:\Video-Work --replace 延和课堂 
 
 ### `collection`
 
-把相关的视频（一门课、一个系列、一个播放列表）编成组，写合集总结和学习提纲。合集是工作区里的一个文件夹；视频自己的文件夹和总结留在原处。每个子命令都接受 `-o WORKSPACE`。
+把相关的视频（一门课、一个系列、一个播放列表）编成组。合集是工作区里的一个文件夹；视频自己的文件夹和总结留在原处。每个子命令都接受 `-o WORKSPACE`。
 
 | 子命令 | 含义 |
 |---|---|
@@ -348,19 +342,15 @@ video-agent fix "D:\Videos\lecture.mp4" -o D:\Video-Work --replace 延和课堂 
 | `show NAME` | 每个视频和它的状态：处理过没有、有没有总结、时长、讲话占比、可能是空的、是否略过 |
 | `list` | 工作区里的合集 |
 | `delete NAME` | 删掉合集自己的文件夹 |
-| `skip NAME VIDEO --reason TEXT` | 把几乎没内容的视频标为略过，原因写进合集总结；原因为空就撤回 |
+| `skip NAME VIDEO --reason TEXT` | 把几乎没内容的视频标为略过，记下原因；原因为空就撤回 |
 | `terms NAME [--replace WRONG RIGHT] [--remove WRONG]` | 所有视频共用的改正，套进每个视频改正后的字幕 |
 | `follow NAME [URL] [--folder DIR] [--auto\|--no-auto]` | 记住视频来自的列表（新视频存进 `<工作区>/下载`，除非给 `--folder`），或只开关桌面程序自己的检查 |
 | `unfollow NAME` | 忘掉列表；视频保留 |
 | `update NAME [--cookies FILE] [--no-subs] [--json] ...` | 下载跟随的列表里的新视频，按顺序加到最后；下载过的记在合集的 `downloaded.txt` |
 
-每个视频都有总结后，`summarize --collection NAME` 写合集总结（需留意、各集一览、主线），`--guide` 写学习提纲（重点、按主题的要点、带答案的自测题）。
-
 ```powershell
 video-agent collection create "机器学习" D:\Videos\ml-01.mp4 D:\Videos\ml-02.mp4 -o D:\Video-Work
 video-agent collection terms "机器学习" --replace 剃度下降 梯度下降 -o D:\Video-Work
-video-agent summarize --collection "机器学习" -o D:\Video-Work
-video-agent summarize --collection "机器学习" --guide -o D:\Video-Work
 video-agent download "https://space.bilibili.com/.../lists/...?type=season" --playlist --follow -o D:\Videos --collection "连载" --workspace D:\Video-Work
 video-agent collection update "连载" -o D:\Video-Work
 ```

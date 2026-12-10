@@ -15,7 +15,7 @@
 | [routes-design.md](routes-design.md) | 几种写总结的方式：分阶段、模型 API、网页 AI 和 DeepSeek 网页版 |
 | [staged-design.md](staged-design.md) | 分阶段写总结：步骤、状态文件、程序检查、画面、agy 通道、代价 |
 | [app-design.md](app-design.md) | 桌面程序：任务队列和并发、自动处理、界面、终端、日志、托盘 |
-| [collections-design.md](collections-design.md) | 合集、跟随播放列表、合集总结和学习提纲 |
+| [collections-design.md](collections-design.md) | 合集、跟随播放列表 |
 | [distribution-design.md](distribution-design.md) | 安装包、自带的 FFmpeg、许可和隐私说明、更新签名 |
 
 ## 数据流
@@ -29,7 +29,7 @@
    - 用户自己的文字，走同一个导入。
 
    按模板写的，保存时程序照详细内容排出「主线与单元」，并给「要点」加上编号跳转链接和对应画面。分阶段的成稿是数据（`summary_data.py`），由它生成 Markdown 导入，数据随版本存成同名的 `.json`，总结页从数据画提纲和单元窗口。新文字只在还没有总结或明确要求时成为 `总结.md`，否则存成一个版本。
-4. **合集**：`collection` 把视频编成组；`summarize --collection` 从各集的总结写合集总结或学习提纲。
+4. **合集**：`collection` 把视频编成组，共用术语改正，跟随播放列表。
 
 ## 接口契约
 
@@ -69,7 +69,6 @@
     .lock                                     process、summarize、fix 运行时持有
   合集\<名字>\
     collection.json                           成员顺序、共用的改正、跳过的视频、跟随的来源
-    合集总结.md、学习提纲.md（及其版本）
     downloaded.txt                            跟随播放列表时 yt-dlp 的下载记录
 %APPDATA%\video-agent\                        命令行：settings.json、templates\、compression.json
 %APPDATA%\Video Agent\                        桌面程序：settings.json、logs\、cookies\（临时）、登录分区

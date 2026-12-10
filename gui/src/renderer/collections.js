@@ -7,8 +7,8 @@ import { sameVideo, videoTask } from './task-panel.js';
 import { addVideos, cover, isVideo, renderList, select, showHome } from './video-list.js';
 import { renderVideo } from './video-view.js';
 
-// A collection is an ordered set of related videos with an overview and a study guide
-// (docs/collections-design.md); everything goes through `video-agent collection`, `summarize --collection` and `pack --collection`.
+// A collection is an ordered set of related videos (docs/collections-design.md); everything goes through
+// `video-agent collection`.
 
 /** @type {(...args: string[]) => ['collection', ...string[]]} */
 const collectionArgs = (...args) => ['collection', ...args, '-o', state.settings.workspace];
@@ -175,14 +175,8 @@ export async function renderCollection() {
   const live = item.videos.filter((member) => !member.skipped);
   $('collection-process-all').disabled = !live.some((member) => !member.processed);
   $('collection-summarize-all').disabled = !live.some((member) => member.processed && !member.summary);
-  if (!$('collection-route').value) $('collection-route').value = 'api';
   for (const option of $('collection-route').options) option.disabled = routeMissing(option.value);
   if ($('collection-route').selectedOptions[0]?.disabled) $('collection-route').value = 'api';
-  const copying = $('collection-route').value === 'copy';
-  $('collection-overview').textContent = copying ? '复制合集总结的材料' : item.overview ? '重新生成合集总结' : '生成合集总结';
-  $('collection-guide').textContent = copying ? '复制学习提纲的材料' : item.guide ? '重新生成学习提纲' : '生成学习提纲';
-  $('collection-import').hidden = !copying;
-  $('collection-summarize-all').title = copying ? '复制材料这条路线不能批量总结；换一种总结方式' : '';
   $('collection-terms-count').textContent = item.terms.length ? `（${item.terms.length} 条）` : '';
   $('collection-terms').replaceChildren(
     ...item.terms.map(([wrong, right]) => {
@@ -191,51 +185,12 @@ export async function renderCollection() {
       return element('span', { className: 'correction' }, [element('span', { textContent: `${wrong} → ${right}` }), undo]);
     }),
   );
-  for (const button of $$('.doc-tabs button')) button.classList.toggle('active', button.dataset.doc === state.doc);
-  const file = state.doc === 'guide' ? item.guide : item.overview;
-  // A summary changed after the overview or guide was written: say which, so it can be written again.
-  const behind = (state.doc === 'guide' ? item.guide_behind : item.overview_behind) || [];
-  $('collection-doc-behind').hidden = !file || !behind.length;
-  $('collection-doc-behind').textContent =
-    `第 ${behind.join('、')} 集的总结在这份${state.doc === 'guide' ? '学习提纲' : '合集总结'}写好之后改过，可以重新生成。`;
-  const article = $('collection-doc');
-  if (!file) {
-    article.replaceChildren(element('p', { className: 'placeholder', textContent: state.doc === 'guide' ? '还没有学习提纲。' : '还没有合集总结。' }));
-    return;
-  }
-  article.innerHTML = markdown((await window.va.read(file)) || '');
-  for (const link of article.querySelectorAll('a[href]')) {
-    const href = link.getAttribute('href');
-    link.onclick = (event) => {
-      event.preventDefault();
-      if (/^https?:/.test(href)) return window.va.external(href);
-      // Links to a video's summary open that video.
-      const target = decodeURIComponent(href.replace(/^<|>$/g, '').replace(/#.*$/, ''));
-      const member = item.videos.find((entry) => target.includes(baseName(entry.folder)));
-      if (member && /总结\.md$/.test(target)) {
-        const known = state.videos.find((video) => sameVideo(video.path, member.video));
-        if (known) {
-          state.tab = 'summary';
-          return select(known.path);
-        }
-      }
-      window.va.open(joinPath(item.folder, target));
-    };
-  }
 }
 
-for (const button of $$('.doc-tabs button')) {
-  button.onclick = () => {
-    state.doc = button.dataset.doc;
-    renderCollection();
-  };
-}
-
-$('collection-route').onchange = () => renderCollection();
 $('collection-folder').onclick = () => window.va.open(pageCollection().folder);
 $('collection-delete').onclick = async () => {
   const item = currentCollection();
-  if (!item || !confirm(`删除合集「${item.name}」吗？各个视频和它们的总结都会保留，只删合集自己的文件（合集总结、学习提纲、共用术语）。`)) return;
+  if (!item || !confirm(`删除合集「${item.name}」吗？各个视频和它们的总结都会保留，只删合集自己的文件（共用术语，以及以前写的合集总结和学习提纲）。`)) return;
   state.view = 'video';
   await collectionCommand(['delete', item.name]);
   renderVideo();

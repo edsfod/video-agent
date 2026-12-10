@@ -25,14 +25,14 @@ export function logAppend(text) {
 // Adds a task, or shows the same one already in the queue. Resolves to true when a new task was added.
 export async function addTask(spec) {
   // A summary runs with the template chosen on the summary page, and the model chosen there for its route, if any.
-  if (['summary', 'collection'].includes(spec.kind) && spec.route) {
+  if (spec.kind === 'summary' && spec.route) {
     const model = modelTakes(spec.route) ? modelFor(spec.route) : '';
     const effort = modelTakes(spec.route) ? effortFor(spec.route) : '';
     const template = chosenTemplate();
     const fixModel = spec.route === 'staged' ? modelFor(FIX_ROUTE) : '';
     spec = { ...spec, model: model || undefined, effort: effort || undefined, fixModel: fixModel || undefined, template };
     const chosen = [model, effort, fixModel && `修改轮 ${fixModel}`, template === STANDARD_TEMPLATE ? '' : template].filter(Boolean);
-    if (chosen.length) spec.title = spec.title.replace(/^(总结|合集总结|学习提纲)（([^）]+)）/, `$1（$2 · ${chosen.join(' · ')}）`);
+    if (chosen.length) spec.title = spec.title.replace(/^(总结)（([^）]+)）/, `$1（$2 · ${chosen.join(' · ')}）`);
   }
   const result = await window.va.addTask(spec);
   const task = result.added ? result.task : result.existing;

@@ -218,7 +218,7 @@
                 <p id="summary-pictures" class="muted small-text" hidden></p>
               </div>
               <div class="setup-options">
-                <div class="route-model" title="合集页的合集总结和学习提纲也用这里选的模板">
+                <div class="route-model">
                   <label>模板<select id="route-template"></select></label>
                   <span id="route-template-note" class="muted small-text"></span>
                 </div>
@@ -304,23 +304,13 @@
                 <span class="spacer"></span>
                 <button id="collection-compress-all" title="用 AV1 重新编码各集并替换原文件，分辨率不变；已经压缩过的、已是 AV1 或 HEVC 的跳过">压缩各集</button>
                 <button id="collection-process-all">处理未处理的</button>
+                <select id="collection-route" title="总结没总结的各集用哪种方式">
+                  <option value="staged">分阶段（agy）</option>
+                  <option value="api">模型 API</option>
+                </select>
                 <button id="collection-summarize-all">总结没总结的</button>
               </div>
               <p id="collection-state" class="muted small-text"></p>
-            </div>
-            <div class="card">
-              <h2>合集总结和学习提纲</h2>
-              <p class="muted small-text">根据各集的总结来写，所以先给每一集写好总结。合集总结列出各集都提到的需留意事项、各集一览和主线；学习提纲按主题列重点，附带答案的自测题。</p>
-              <div class="row">
-                <select id="collection-route">
-                  <option value="copy">复制材料（网页 AI）</option>
-                  <option value="api">模型 API</option>
-                </select>
-                <button id="collection-overview" class="primary">生成合集总结</button>
-                <button id="collection-guide">生成学习提纲</button>
-                <button id="collection-import" hidden>导入…</button>
-              </div>
-              <textarea id="collection-request" rows="2" placeholder="要求（可不填），例如：学习提纲只覆盖第 3 到 6 集，多出几道计算题"></textarea>
             </div>
             <details id="collection-terms-box" class="card corrections">
               <summary>合集共用的术语改正 <span id="collection-terms-count" class="muted"></span></summary>
@@ -333,12 +323,6 @@
                 <button type="submit">改正</button>
               </form>
             </details>
-            <nav class="tabs doc-tabs">
-              <button data-doc="overview" class="active">合集总结</button>
-              <button data-doc="guide">学习提纲</button>
-            </nav>
-            <p id="collection-doc-behind" class="muted small-text" hidden></p>
-            <article id="collection-doc" class="markdown"></article>
           </div>
         </section>
 
@@ -621,7 +605,7 @@
       <form method="dialog" class="settings">
         <h2>跳过这一集</h2>
         <p id="skip-dialog-video" class="muted small-text"></p>
-        <label>原因（写进合集总结）<input id="skip-dialog-reason" type="text" spellcheck="false" placeholder="例如：没上课，只有空教室" /></label>
+        <label>原因<input id="skip-dialog-reason" type="text" spellcheck="false" placeholder="例如：没上课，只有空教室" /></label>
         <div class="row end">
           <button value="cancel" class="ghost">取消</button>
           <button value="save" class="primary">跳过</button>

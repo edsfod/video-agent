@@ -9,7 +9,7 @@ export const $$ = (selector) => document.querySelectorAll(selector);
 // Task kinds whose number at once the settings set (tasks.js DEFAULT_LIMITS).
 export const LIMITED = ['download', 'process', 'summary', 'compress'];
 // The version of the CLI's JSON this window reads (contract.py JSON_VERSION; tests/test_contract.py keeps them equal).
-export const CLI_JSON_VERSION = 1;
+export const CLI_JSON_VERSION = 2;
 /**
  * @typedef {import('../va').Va} Va
  * @typedef {import('../cli-types').Show} Show
@@ -43,8 +43,6 @@ export const state = {
   view: 'video', // or 'collection', with state.collection its name
   /** @type {string | null} */
   collection: null,
-  /** @type {'overview' | 'guide'} */
-  doc: 'overview', // the collection file shown: overview (合集总结) or guide (学习提纲)
   /** @type {{ video: string, file: string } | null} */
   version: null, // { video, file }: a summary version shown instead of the current one
   /** @type {import('../cli-types').Tools | null} */

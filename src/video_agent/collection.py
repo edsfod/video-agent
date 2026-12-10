@@ -2,8 +2,7 @@
 their own (docs/collections-design.md). Nothing here assumes lectures.
 
 A collection lives in `<workspace>/合集/<name>/`: `collection.json` (the videos in order, shared terms, skipped videos
-and why), `合集总结.md` (overview) and `学习提纲.md` (study guide with self-test questions). Each video keeps its own
-folder and `总结.md`; the collection's files link to them.
+and why). Each video keeps its own folder and `总结.md`.
 
 A collection may follow a source, such as a Bilibili season or a playlist that is still growing: `collection.json`
 keeps its link and download folder, and `downloaded.txt` beside it is yt-dlp's download archive, the ids already
@@ -20,11 +19,9 @@ from . import compress, contract, corrections, files, processor
 
 FOLDER = '合集'
 DATA = 'collection.json'
-OVERVIEW = '合集总结.md'
-GUIDE = '学习提纲.md'
 ARCHIVE = 'downloaded.txt'
 # A video counts as possibly empty (a cancelled class, a recording of an empty room) when it is this short or this
-# little of it is speech; the Agent or the user decides whether to skip it.
+# little of it is speech; the user decides whether to skip it.
 SHORT_S = 120
 LITTLE_SPEECH = 0.1
 
@@ -46,11 +43,6 @@ def _key(video):
 
 def folder(workspace, name):
   return Path(workspace) / FOLDER / _safe(name)
-
-
-def text_path(workspace, name, guide=False):
-  """The collection's overview, or with `guide` its study guide."""
-  return folder(workspace, name) / (GUIDE if guide else OVERVIEW)
 
 
 def names(workspace):
@@ -166,8 +158,7 @@ def set_terms(workspace, name, replace=(), remove=()):
 
 def status(workspace, name) -> contract.Collection:
   """The collection with one entry per video: whether it is processed and summarized, its length, how much of it is
-  speech, whether it may be empty, and whether it was skipped; and which videos' summaries changed after the overview
-  and the study guide were written (`overview_behind`, `guide_behind`), so they can be brought up to date."""
+  speech, whether it may be empty, and whether it was skipped."""
   data = load(workspace, name)
   members: list[contract.Member] = []
   for index, video in enumerate(data['videos'], 1):
@@ -193,24 +184,9 @@ def status(workspace, name) -> contract.Collection:
         'compression': compress.known(video)[1] if Path(video).is_file() else None,  # the cache only
       }
     )
-  place = folder(workspace, name)
-
-  def behind(path):
-    """The videos whose summary changed after the overview or study guide was written, by index."""
-    if not path.is_file():
-      return []
-    written = path.stat().st_mtime
-    return [
-      member['index'] for member in members if member['summary'] and Path(member['summary']).stat().st_mtime > written
-    ]
-
   return {
     'name': data['name'],
-    'folder': str(place),
-    'overview': str(place / OVERVIEW) if (place / OVERVIEW).is_file() else None,
-    'guide': str(place / GUIDE) if (place / GUIDE).is_file() else None,
-    'overview_behind': behind(place / OVERVIEW),
-    'guide_behind': behind(place / GUIDE),
+    'folder': str(folder(workspace, name)),
     'terms': data['terms'],
     'source': data.get('source'),
     'videos': members,

@@ -1,4 +1,4 @@
-"""Versions of a written file (a video's 总结.md, a collection's overview or study guide): a new text never replaces the
+"""Versions of a video's 总结.md: a new text never replaces the
 current one unless asked, and nothing is lost when it does (docs/summary-design.md).
 
 The current text stays at its usual name, which every link and route reads. Each other version is a file beside it,

@@ -1,6 +1,6 @@
 """A summary as data (ADR-0014): units of items in a tree, mainlines, and the edges between units that advance them.
 The model's text is read into it once; what does not hold together is sent back to whoever wrote it; the Markdown that
-readers of text get (a collection's overview, the version history, an export) is written from it."""
+readers of text get (the version history, an export) is written from it."""
 
 import html
 import re

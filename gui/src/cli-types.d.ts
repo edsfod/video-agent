@@ -1,7 +1,7 @@
 // The JSON the video-agent CLI prints with --json, and its manifest.json and collection.json.
 // Written by scripts/cli_types.py from src/video_agent/contract.py; change that file, not this one.
 
-export type JsonVersion = 1;
+export type JsonVersion = 2;
 export type CollectionVersion = 1;
 
 export type CompressionState = 'compressed' | 'efficient' | 'not-smaller' | null;
@@ -289,10 +289,6 @@ export interface Member {
 export interface Collection {
   name: string;
   folder: string;
-  overview: string | null;
-  guide: string | null;
-  overview_behind: number[];
-  guide_behind: number[];
   terms: string[][];
   source: Source | null;
   videos: Member[];

@@ -14,9 +14,8 @@
 // Compressing takes the whole CPU for minutes, as processing does; one at a time by default. Summaries through
 // DeepSeek's web chat each have a window of their own and count as summaries.
 const DEFAULT_LIMITS = { download: 3, process: 1, summary: 2, compress: 1 };
-// Collection tasks write the collection's own files; their `video` is "合集:<name>", so one runs per collection.
 // Compressing replaces the video file, so it does not run beside processing or a summary of the same video.
-const EXCLUSIVE = new Set(['process', 'summary', 'collection', 'compress']);
+const EXCLUSIVE = new Set(['process', 'summary', 'compress']);
 const ACTIVE = new Set(['queued', 'running']);
 const OUTPUT_LIMIT = 512 * 1024; // characters of output kept per task for the window; the log file has all of it
 
@@ -28,7 +27,6 @@ function videoKey(video) {
 function workKey(spec) {
   if (spec.kind === 'download') return `download|${spec.url.trim()}`;
   if (spec.kind === 'frame') return `frame|${videoKey(spec.video)}|${spec.times.join(' ')}`;
-  if (spec.kind === 'collection') return `collection|${spec.collection}|${spec.guide ? 'guide' : 'overview'}`;
   return `${spec.kind}|${videoKey(spec.video)}`;
 }
 

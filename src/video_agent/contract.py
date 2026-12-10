@@ -12,7 +12,7 @@ import types
 import typing
 from typing import Any, Literal, NotRequired, TypedDict
 
-JSON_VERSION = 1
+JSON_VERSION = 2
 COLLECTION_VERSION = 1
 
 Region = list[int]  # x, y, width, height
@@ -327,10 +327,6 @@ class Collection(TypedDict):
 
   name: str
   folder: str
-  overview: str | None
-  guide: str | None
-  overview_behind: list[int]
-  guide_behind: list[int]
   terms: list[Pair]
   source: Source | None
   videos: list[Member]

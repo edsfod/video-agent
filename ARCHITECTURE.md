@@ -49,7 +49,7 @@ Electron。不含处理媒体或写总结的逻辑，只运行命令行和 Agent
 - **主进程**（`gui/src/`）：
   - 启动和共用：`main.js` 启动其余模块和程序；`shared.js` 放各模块共用的窗口、托盘、日志、更新器、任务队列、运行中的任务和终端；`settings.js` 是窗口的设置；`window.js` 管窗口和托盘；`logs.js` 管程序日志和每个任务一份的日志。
   - 页面和主进程之间：`ipc.js` 是页面能调用的全部处理函数；`preload.js` 提供 `window.va`，类型在 `va.d.ts`；`cli-types.d.ts` 是命令行 JSON 的类型，由 `scripts/cli_types.py` 生成。
-  - 任务：`tasks.js` 是队列规则和哪些任务能同时跑，不依赖 Electron；`jobs.js` 拼每种任务的命令行、下载用的 cookie 和后续任务；`programs.js` 找到并运行命令行、agy、终端，以及许可文件；`models.js` 列出每种写总结的方式提供哪些模型和思考强度。
+  - 任务：`tasks.js` 是队列规则和哪些任务能同时跑，不依赖 Electron；`jobs.js` 拼每种任务的命令行、下载用的 cookie 和后续任务，`kill-tree.js` 停止任务时结束它的整棵进程树；`programs.js` 找到并运行命令行、agy、终端，以及许可文件；`models.js` 列出每种写总结的方式提供哪些模型和思考强度。
   - 外部的程序和网站：`chat-rounds.js`、`deepseek.js` 是 DeepSeek 网页版路线；`accounts.js` 管网站登录和下载用的 cookie；`extractor.js` 把 AutoSlides Extractor 的免安装版下载到数据文件夹，`childEnv` 让命令行用它。
   - 更新：`updater.js` 管更新源，`update-plan.js` 管差量下载，`update-signature.js` 验证 `latest.yml` 的签名。
 - **页面**（`gui/src/renderer/`）：ES 模块，从 `file://` 加载，没有构建步骤。`app.js` 启动，`state.js` 放状态和共用函数，每个视图一个模块。

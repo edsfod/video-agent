@@ -15,7 +15,7 @@
 | [routes-design.md](routes-design.md) | 几种写总结的方式：分阶段（agy）、模型 API、网页 AI 和 DeepSeek 网页版 |
 | [staged-design.md](staged-design.md) | 分阶段写总结：步骤、状态文件、程序检查、画面、agy 通道、代价 |
 | [app-design.md](app-design.md) | 桌面程序：技术、任务队列和并发、自动处理、界面、终端、日志、托盘 |
-| [collections-design.md](collections-design.md) | 合集、跟随播放列表、合集总结和学习提纲 |
+| [collections-design.md](collections-design.md) | 合集、跟随播放列表 |
 | [distribution-design.md](distribution-design.md) | 安装包、自带的 FFmpeg、许可和隐私说明、更新签名 |
 | [adr/](adr/) | 为什么选了现在的方案：跨模块的取舍，以及试过、否决的做法 |
 | [roadmap.md](roadmap.md) | 还没排期的方向和它们的前提 |

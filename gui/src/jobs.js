@@ -10,6 +10,7 @@ const accounts = require('./accounts');
 const chatRounds = require('./chat-rounds');
 const { TaskQueue, DEFAULT_LIMITS } = require('./tasks');
 const { cookiesDir, loadSettings } = require('./settings');
+const { killTree } = require('./kill-tree');
 const { childEnv, cliCommand, launch } = require('./programs');
 const { updateTray } = require('./window');
 
@@ -57,7 +58,7 @@ function startJob(id, command, args, { cwd, stdin, env, title = id, prompt, onCl
 
 function stopJob(id) {
   const job = shared.jobs.get(id);
-  if (job) spawn('taskkill', ['/PID', String(job.child.pid), '/T', '/F'], { windowsHide: true });
+  if (job) killTree(job.child.pid, () => !shared.jobs.has(id));
 }
 
 // The CLI arguments of each kind of task. The workspace is fixed when the task is added.
@@ -90,16 +91,6 @@ function cliArgs(task) {
       return ['frame', task.video, ...task.times, ...out];
     case 'compress':
       return ['compress', task.video, '--json'];
-    case 'collection': {
-      const args = ['summarize', '--collection', task.collection, ...out];
-      if (task.model) args.push('--model', task.model);
-      if (task.effort) args.push('--effort', task.effort);
-      if (task.template) args.push('--template', task.template);
-      if (task.guide) args.push('--guide');
-      if (task.request) args.push('--request', task.request);
-      if (task.overwrite) args.push('--overwrite');
-      return args;
-    }
     case 'summary': {
       const args = ['summarize', task.video, ...out];
       if (task.model) args.push('--model', task.model);
@@ -133,7 +124,7 @@ function removeLeftovers(video) {
 function startTask(task) {
   if (task.kind === 'summary' && task.route === 'deepseek') return chatRounds.startDeepSeek(task);
   // The staged route is the CLI's own (summarize --staged), run like the model API route.
-  if (['summary', 'collection'].includes(task.kind) && !['api', 'staged'].includes(task.route)) {
+  if (task.kind === 'summary' && !['api', 'staged'].includes(task.route)) {
     shared.queue.output(task.id, 'stderr', `没有「${task.route}」这种写法。\n`);
     return shared.queue.exited(task.id, -1);
   }

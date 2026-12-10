@@ -286,7 +286,6 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .member .index { width: 2em; color: var(--text-muted); font-family: var(--mono); font-size: 12px; text-align: right; }
 .member .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .member.skipped .name { color: var(--text-muted); text-decoration: line-through; }
-.doc-tabs { padding: 0; margin: 16px 0 12px; }
 #collection-request { width: 100%; box-sizing: border-box; margin-top: 8px; }
 .corrections-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .corrections-list:empty { display: none; }

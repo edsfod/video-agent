@@ -542,7 +542,7 @@ devTest('a folder for a chat AI holds the prompt and pictures within the file li
   assert.ok(fs.existsSync(path.join(parent, folder, '提示词.md')));
 });
 
-devTest('a collection lists its videos and copies the material for its overview', async () => {
+devTest('a collection lists its videos, follows a list and compresses its videos', async () => {
   await library();
   await page.click('#new-collection');
   await page.fill('#collection-dialog-name', '测试合集');
@@ -553,12 +553,7 @@ devTest('a collection lists its videos and copies the material for its overview'
   await page.click('#collection-add');
   await page.waitForSelector('#collection-members .member .badge:text("已总结")');
   assert.match(await page.textContent('#collection-list'), /测试合集1 集/);
-  await page.selectOption('#collection-route', 'copy');
-  await page.click('#collection-overview');
-  await page.waitForFunction(() => document.querySelector('#collection-state').textContent.includes('已复制'));
-  const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
-  assert.match(copied, /为合集「测试合集」写 合集总结\.md/);
-  assert.match(copied, /# 测试视频/);
+  assert.equal(await page.isDisabled('#collection-summarize-all'), true, 'the one video has a summary');
   // Following a list keeps its link for later checks; nothing is downloaded until 检查新视频.
   assert.equal(await page.isVisible('#collection-follow-form'), true);
   await page.fill('#collection-follow-url', 'https://example.com/list');
@@ -1136,38 +1131,48 @@ devTest('ticked tasks stop together, and 全部停止 stops the rest', async () 
   server.on('connection', (socket) => (sockets.add(socket), socket.on('close', () => sockets.delete(socket))));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
-  // Four downloads of it: three run (the default limit), the fourth is queued.
-  await page.evaluate((url) => Promise.all(['甲', '乙', '丙', '丁'].map((name) => window.va.addTask({
-    kind: 'download', title: `等待${name}`, url: `${url}/${encodeURIComponent(name)}`,
-  }))), `http://127.0.0.1:${port}`);
-  await library();
-  if (await page.isHidden('#log')) await page.click('#open-tasks');
-  const item = (name) => `#task-list .task-item:has-text("等待${name}")`;
-  const states = () => page.evaluate(async () => {
-    const tasks = (await window.va.tasks()).filter((task) => task.title.startsWith('等待'));
-    const outputs = await Promise.all(tasks.map((task) => window.va.taskOutput(task.id)));
-    return tasks.map((task, i) => `${task.title} ${task.status}: ${JSON.stringify(outputs[i]).slice(0, 400)}`).join('\n');
-  });
   try {
-    await page.waitForSelector(`${item('乙')} .badge:text("运行中")`, { timeout: 15_000 });
-  } catch (error) {
-    assert.fail(`等待乙 is not running:\n${await states()}\n${error.message}`);
+    // Four downloads of it: three run (the default limit), the fourth is queued.
+    await page.evaluate((url) => Promise.all(['甲', '乙', '丙', '丁'].map((name) => window.va.addTask({
+      kind: 'download', title: `等待${name}`, url: `${url}/${encodeURIComponent(name)}`,
+    }))), `http://127.0.0.1:${port}`);
+    await library();
+    if (await page.isHidden('#log')) await page.click('#open-tasks');
+    const item = (name) => `#task-list .task-item:has-text("等待${name}")`;
+    const states = () => page.evaluate(async () => {
+      const tasks = (await window.va.tasks()).filter((task) => task.title.startsWith('等待'));
+      const outputs = await Promise.all(tasks.map((task) => window.va.taskOutput(task.id)));
+      return tasks.map((task, i) => `${task.title} ${task.status}: ${JSON.stringify(outputs[i]).slice(0, 400)}`).join('\n');
+    });
+    try {
+      await page.waitForSelector(`${item('乙')} .badge:text("运行中")`, { timeout: 15_000 });
+    } catch (error) {
+      assert.fail(`等待乙 is not running:\n${await states()}\n${error.message}`);
+    }
+    const stopped = async (name) => {
+      try {
+        await page.waitForSelector(`${item(name)} .badge:text("已停止")`, { timeout: 15_000 });
+      } catch (error) {
+        assert.fail(`等待${name} did not stop:\n${await states()}\n${error.message}`);
+      }
+    };
+    assert.equal(await page.isDisabled('#stop-all'), false);
+    assert.equal(await page.isHidden('#stop-picked'), true, 'nothing ticked yet');
+    await page.check(`${item('甲')} .pick`);
+    await page.check(`${item('丁')} .pick`);
+    assert.equal(await page.textContent('#stop-picked'), '停止所选（2）');
+    await page.click('#stop-picked');
+    await stopped('甲');
+    await stopped('丁');
+    assert.equal(await page.textContent(`${item('乙')} .badge`), '运行中', 'the ones not ticked go on');
+    await page.click('#stop-all'); // its confirm() is accepted
+    await stopped('乙');
+    await stopped('丙');
+    assert.equal(await page.isDisabled('#stop-all'), true);
+    assert.equal(await page.$$eval('#task-list .pick', (all) => all.length), 0);
+  } finally {
+    for (const socket of sockets) socket.destroy();
+    server.close();
   }
-  assert.equal(await page.isDisabled('#stop-all'), false);
-  assert.equal(await page.isHidden('#stop-picked'), true, 'nothing ticked yet');
-  await page.check(`${item('甲')} .pick`);
-  await page.check(`${item('丁')} .pick`);
-  assert.equal(await page.textContent('#stop-picked'), '停止所选（2）');
-  await page.click('#stop-picked');
-  await page.waitForSelector(`${item('甲')} .badge:text("已停止")`);
-  await page.waitForSelector(`${item('丁')} .badge:text("已停止")`);
-  assert.equal(await page.textContent(`${item('乙')} .badge`), '运行中', 'the ones not ticked go on');
-  await page.click('#stop-all'); // its confirm() is accepted
-  await page.waitForSelector(`${item('乙')} .badge:text("已停止")`);
-  await page.waitForSelector(`${item('丙')} .badge:text("已停止")`);
-  assert.equal(await page.isDisabled('#stop-all'), true);
-  assert.equal(await page.$$eval('#task-list .pick', (all) => all.length), 0);
-  for (const socket of sockets) socket.destroy();
-  server.close();
 });
 
