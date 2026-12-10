@@ -627,27 +627,6 @@ devTest('the library page finds by name, and shows collections or videos alone',
   await page.waitForSelector('#video:not([hidden])');
 });
 
-test('settings list the summary templates and a new one shows on the summary page', async () => {
-  await page.click('#open-settings');
-  await page.waitForSelector('#rules-list .rules-row:has-text("标准"):has-text("正在用")');
-  assert.equal(await page.locator('#rules-list button:has-text("恢复自带的")').count(), 0);
-  await app.evaluate(({ shell }) => {
-    const open = shell.openPath;
-    globalThis.vaRestoreDialogs = () => Object.assign(shell, { openPath: open });
-    shell.openPath = async () => ''; // the new file would open in an editor
-  });
-  await page.fill('#rules-new-name', '测试模板');
-  await page.selectOption('#rules-new-from', '标准');
-  await page.click('#rules-new');
-  await page.waitForSelector('#rules-list .rules-row:has-text("测试模板"):has-text("你自己的")');
-  await page.waitForSelector('#route-template option[value="测试模板"]', { state: 'attached' });
-  assert.match(cli(['template', '测试模板']), /## 主线与单元/);
-  await page.click('#rules-list .rules-row:has-text("测试模板") button:has-text("删除")');
-  await page.waitForFunction(() => !document.querySelector('#route-template option[value="测试模板"]'));
-  await app.evaluate(() => globalThis.vaRestoreDialogs());
-  await page.click('#settings button[value=cancel]');
-});
-
 devTest('the settings download AutoSlides Extractor\'s portable build into the data folder', async () => {
   // A release as GitHub's API gives it, with a zip holding the program in a folder, served from here.
   const files = path.join(ROOT, 'extractor-release');

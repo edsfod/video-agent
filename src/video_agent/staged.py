@@ -15,7 +15,7 @@ from datetime import datetime
 from importlib import resources
 from pathlib import Path
 
-from . import evidence, files, importer, media, staged_agy, summary_data, templates
+from . import evidence, files, importer, media, staged_agy, summary_data
 from . import staged_prompts as prompts
 from .summary_data import blocks, clock, seconds
 
@@ -1289,7 +1289,6 @@ class Run:
       overwrite=overwrite,
       source=f'{self.channel.NAME} {"一个对话" if self.record["mode"] == "one" else "分阶段"}',
       note=f'{model}；{usage_text(total)}',
-      template=templates.STANDARD,
       usage=total,
       data=data,
       status=self.say,

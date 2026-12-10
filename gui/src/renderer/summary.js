@@ -2,14 +2,13 @@
 
 import { $, $$, baseName, current, element, failed, joinPath, markdown, pageVideo, state } from './state.js';
 import { ACTIVE, addTask, logAppend, sameVideo } from './task-panel.js';
-import { STANDARD_TEMPLATE, chosenTemplate } from './templates.js';
 import { when } from './updates.js';
 import { refresh } from './video-list.js';
 import { renderOutlines } from './summary-view.js';
 import { pictureSetLabel, showImage } from './video-view.js';
 
 const ROUTE_NOTES = {
-  staged: '用 Antigravity 命令行（agy）分阶段写：主对话分单元，几个对话同时写单元（相邻的短单元合在一个对话里），程序检查后只把问题发回原对话改，最后由主对话写全局的部分；短视频可以一个对话写完，检查和修改照旧。只给模型看图的工具，不运行命令。用你的 Antigravity 账号和额度；只能用自带的「标准」模板。',
+  staged: '用 Antigravity 命令行（agy）分阶段写：主对话分单元，几个对话同时写单元（相邻的短单元合在一个对话里），程序检查后只把问题发回原对话改，最后由主对话写全局的部分；短视频可以一个对话写完，检查和修改照旧。只给模型看图的工具，不运行命令。用你的 Antigravity 账号和额度。',
   api: '用设置里的模型 API 写总结（字幕和画面会发给该服务商）。支持工具调用的模型会按需补截画面。',
   deepseek: '在 DeepSeek 网页版里写总结：程序打开 DeepSeek 窗口（第一次要在里面登录），发去提示词和画面，开着深度思考和智能搜索，写完自动导入。之后每一轮请它对照字幕复查上一稿，补上漏掉的内容，并把程序查出的问题（缺的节、没写到的时间段）和它要补的画面一起发过去，直到复查不再补上或改正，最多的轮数在下面设。每一轮都能在窗口里看到。',
   copy: '把规则、模板和字幕材料复制到剪贴板，贴进任何聊天 AI。要连画面一起给，用「导出 zip」；不收 zip、文件数有上限的（如 DeepSeek 网页版最多 50 个），用「导出文件夹」，屏幕页和画面会拼成总图凑进上限。写好后用「导入总结」存回来，画面链接照样能点开。',
@@ -160,23 +159,18 @@ async function renderPictureSet(video) {
   line.hidden = false;
 }
 
-// The card above the text: routes, model, template note and the buttons the chosen route has.
+// The card above the text: routes, model and the buttons the chosen route has.
 export function renderSetup(video) {
   renderRoutes();
   renderWay(video);
   const info = video.info;
-  // The staged route writes to the built-in template only: its steps take that template's sections apart.
-  const ownTemplate = state.route === 'staged' && chosenTemplate() !== STANDARD_TEMPLATE;
-  $('run-summary').disabled = !info?.processed || !state.route || ownTemplate;
-  if (ownTemplate) $('route-note').textContent = `${ROUTE_NOTES.staged} 现在选的是「${chosenTemplate()}」模板，换回「${STANDARD_TEMPLATE}」才能用。`;
+  $('run-summary').disabled = !info?.processed || !state.route;
   $('run-summary').textContent = state.route === 'copy' ? '复制材料' : info?.summary ? '重新生成总结' : '生成总结';
   $('open-summary').hidden = !info?.summary;
   const copying = state.route === 'copy' && !!info?.processed;
   for (const id of ['export-zip', 'export-folder', 'export-limit-label', 'import-summary']) $(id).hidden = !copying;
   $('export-limit').value = state.settings.webFiles || 50;
   $('rounds-limit-label').hidden = state.route !== 'deepseek' || !info?.processed;
-  // The staged route takes no wishes: its steps each have their own task text.
-  $('summary-request').hidden = state.route === 'staged';
   $('rounds-limit').value = state.settings.webRounds || 6;
 }
 
@@ -402,7 +396,6 @@ $('run-summary').onclick = async () => {
   const info = video.info;
   const route = state.route;
   if (!info || !route) return; // not read yet, or no route chosen
-  const request = route === 'staged' ? '' : $('summary-request').value.trim();
   if (route === 'copy') return copyMaterial();
   const one = route === 'staged' && stagedWay(video) === 'one';
   const name = one ? '一个对话 agy' : routeName(route);
@@ -416,16 +409,13 @@ $('run-summary').onclick = async () => {
     maxRounds: route === 'deepseek' ? state.settings.webRounds || 6 : undefined,
     video: video.path,
     folder: info.folder,
-    request,
     oneConversation: one || undefined,
     overwrite: false,
   });
 };
 
 // The prompt comes from the CLI (`pack`), the same text the zip holds.
-const packArgs = (video) => [
-  'pack', video.path, '-o', state.settings.workspace, '--request', $('summary-request').value.trim(), '--template', chosenTemplate(),
-];
+const packArgs = (video) => ['pack', video.path, '-o', state.settings.workspace];
 
 let summaryTimer;
 function summaryState(text) {

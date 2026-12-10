@@ -193,7 +193,7 @@ def numbered_pictures(asset, manifest, budget, work_dir):
   return entries, note + '\n\n' + '\n'.join(lines), sent
 
 
-def material(video, workspace, *, request='', max_images=40, work_dir=None, max_files=None, template=None):
+def material(video, workspace, *, max_images=40, work_dir=None, max_files=None):
   """The prompt for a chat AI: rules, template and the evidence. With `work_dir`, also the files that go along as
   (path in the zip, file): every screen page and up to `max_images` other frames, at their paths in the video's folder
   (so links written from the evidence still work once the summary is imported there), and 2x2 contact sheets of the
@@ -232,12 +232,11 @@ def material(video, workspace, *, request='', max_images=40, work_dir=None, max_
         f'如果一次收不了这么多图片，就看 {SHEET_FOLDER}/ 里的 {len(sheets)} 张总图：每张拼了 4 页屏幕页，从左到右、'
         '从上到下，对应下表。链接时仍写原来的屏幕页路径。' + SHEET_NOTE + '\n\n' + '\n'.join(lines)
       )
-  rules = templates.text(template)
+  rules = templates.text()
   text = '\n\n'.join(
     part
     for part in (
       f'请按下面的规则和模板，为这个视频写 {SUMMARY_NAME}（Markdown）。{OUTPUT_FENCE}',
-      f'我的要求：{request}' if request else '',
       *notes,
       f'「视频」那一行的开头照抄：{video_line(video, media.duration(info))}',
       rules,
@@ -254,7 +253,7 @@ def material(video, workspace, *, request='', max_images=40, work_dir=None, max_
   return text, entries
 
 
-def follow_up(video, workspace, *, work_dir=None, max_files=None, new_chat=False, request='', template=None):
+def follow_up(video, workspace, *, work_dir=None, max_files=None, new_chat=False):
   """The next round for a chat AI: the 复查 of its draft (summary_review.py) with what the checks found, the
   candidates taken for the pictures its 画面调整 section asked for, and the summary as it was saved (with the
   transcript corrections applied), to rewrite. Returns (text, entries) as `material` does: with `max_files`, numbered
@@ -263,7 +262,7 @@ def follow_up(video, workspace, *, work_dir=None, max_files=None, new_chat=False
   the whole of `material` comes first, with the current set of pictures, and the candidates take at most half the
   files."""
   video, _, asset, _ = processed(video, workspace)
-  rules = templates.text(template)
+  rules = templates.text()
   state = picture_review.load(asset)
   review = summary_review.load(asset)
   name = review.get('draft') or state.get('draft')
@@ -335,14 +334,12 @@ def follow_up(video, workspace, *, work_dir=None, max_files=None, new_chat=False
   )
   entries = [(names[relative], labels.path(relative)) for relative in names] if labels else []
   if new_chat:
-    start, shown = material(
-      video, workspace, request=request, work_dir=work_dir, max_files=max_files - len(entries), template=template
-    )
+    start, shown = material(video, workspace, work_dir=work_dir, max_files=max_files - len(entries))
     return f'{NEW_CHAT_NOTE}\n\n{start}\n\n---\n\n{text}', shown + entries
   return text, entries
 
 
-def pack(video, workspace, target, *, request='', max_images=40, template=None, follow=False):
+def pack(video, workspace, target, *, max_images=40, follow=False):
   """Writes a zip with 提示词.md, the screen pages, frames and contact sheets, for chat AIs that take files; with
   `follow`, the next round's prompt and candidates (`follow_up`). Returns the zip and the number of pictures in it."""
   target = Path(target)
@@ -353,9 +350,7 @@ def pack(video, workspace, target, *, request='', max_images=40, template=None, 
       if follow:
         text, entries = follow_up(video, workspace, work_dir=work_dir)
       else:
-        text, entries = material(
-          video, workspace, request=request, max_images=max_images, work_dir=work_dir, template=template
-        )
+        text, entries = material(video, workspace, max_images=max_images, work_dir=work_dir)
       with zipfile.ZipFile(temporary, 'w') as archive:
         archive.writestr(PROMPT_NAME, text, compress_type=zipfile.ZIP_DEFLATED)
         for name, path in entries:
@@ -366,7 +361,7 @@ def pack(video, workspace, target, *, request='', max_images=40, template=None, 
   return target, len(entries)
 
 
-def pack_folder(video, workspace, parent, *, request='', max_files=50, template=None, follow=False, new_chat=False):
+def pack_folder(video, workspace, parent, *, max_files=50, follow=False, new_chat=False):
   """Writes a new folder in `parent` with 提示词.md and numbered pictures, `max_files` files in all, for chat AIs that
   take files one by one up to a limit and no zip; with `follow`, the next round's (`follow_up`), for a new conversation
   with `new_chat`. Returns the folder and
@@ -388,13 +383,9 @@ def pack_folder(video, workspace, parent, *, request='', max_files=50, template=
         work_dir=work_dir,
         max_files=max_files,
         new_chat=new_chat,
-        request=request,
-        template=template,
       )
     else:
-      text, entries = material(
-        video, workspace, request=request, work_dir=work_dir, max_files=max_files, template=template
-      )
+      text, entries = material(video, workspace, work_dir=work_dir, max_files=max_files)
     temporary = files.temporary_beside(target)
     try:
       temporary.mkdir(parents=True)

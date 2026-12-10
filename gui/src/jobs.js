@@ -98,8 +98,6 @@ function cliArgs(task) {
       if (task.oneConversation) args.push('--one-conversation');
       if (task.fixModel) args.push('--fix-model', task.fixModel);
       if (task.effort) args.push('--effort', task.effort);
-      if (task.template) args.push('--template', task.template);
-      if (task.request && task.route !== 'staged') args.push('--request', task.request);
       if (task.overwrite) args.push('--overwrite');
       return args;
     }

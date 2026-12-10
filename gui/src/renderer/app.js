@@ -9,7 +9,7 @@ import { cliMismatch, loadCollections } from './collections.js';
 import { renderAccounts } from './site-accounts.js';
 import { $, $$, failed, state } from './state.js';
 import { renderTasks } from './task-panel.js';
-import { loadTemplates, renderAbout } from './templates.js';
+import { renderAbout } from './settings.js';
 import { renderUpdate } from './updates.js';
 import { refresh, renderList, select } from './video-list.js';
 import { renderTab, renderVideo } from './video-view.js';
@@ -26,7 +26,6 @@ async function init() {
   // Nothing is opened at start. The list waits for the collections, which hide their videos from 视频; drawn before, it
   // showed every video for a moment.
   renderVideo();
-  loadTemplates();
   renderAbout();
   await loadCollections();
   window.va.cliJson(['tools', '--json']).then((found) => {

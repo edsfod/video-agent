@@ -3,7 +3,7 @@
 // found, pictures wanted (summary_review.py, picture_review.py). The CLI does all the summary work; this only carries
 // the material and the answers. Each task has a conversation, in a window, of its own, so several run at once.
 // Each round writes over the one before; a run cut short (network, rate limit, stopped) keeps its last round, noted
-// 未收敛, and the next run with the same template goes on from it in a new conversation (`pack --resume`).
+// 未收敛, and the next run goes on from it in a new conversation (`pack --resume`).
 
 const { app } = require('electron');
 const fs = require('node:fs');
@@ -60,10 +60,6 @@ async function startDeepSeek(task) {
       if (round > 1) args.push('--follow-up');
       if (round > 1 && newChat) args.push('--new-chat');
       if (round === 1) args.push('--resume');
-      if (newChat || round === 1) {
-        if (task.template) args.push('--template', task.template);
-        if (task.request) args.push('--request', task.request);
-      }
       const packed = await cli(args);
       if (packed.code) throw new Error((packed.err || packed.out).trim());
       const stopped = round === 1 && /接着上次没有收敛的第 (\d+) 轮/.exec(packed.err);
@@ -80,7 +76,6 @@ async function startDeepSeek(task) {
       said = (newChat ? 0 : said + text.length) + answer.length;
       if (!fenced) say('回答没有放在代码块里，按页面上的文字导入');
       const importArgs = ['summarize', task.video, '-o', task.workspace, '--import', '-', '--source', SOURCE, '--note', `第 ${round} 轮`];
-      if (task.template) importArgs.push('--template', task.template); // the sections the import checks for
       const saved = await cli(current ? [...importArgs, '--make-current'] : importArgs, answer);
       for (const line of saved.err.split('\n').filter((item) => item.trim() && !item.includes('video-agent pack'))) say(line.trim());
       if (saved.code) {

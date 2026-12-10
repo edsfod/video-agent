@@ -16,7 +16,7 @@ def _json(capsys):
   return json.loads(capsys.readouterr().out)
 
 
-def test_collection_fix_inspect_and_a_deleted_template_print_their_types(sample_video, tmp_path, capsys):
+def test_collection_fix_and_inspect_print_their_types(sample_video, tmp_path, capsys):
   workspace = tmp_path / 'work'
   assert cli.main(['process', str(sample_video), '-o', str(workspace), '--json']) == 0
   capsys.readouterr()
@@ -35,11 +35,6 @@ def test_collection_fix_inspect_and_a_deleted_template_print_their_types(sample_
   assert fixed['unmatched'] == [] and fixed['changed_lines'] == 2  # the collection's term changed the other line
   assert cli.main(['inspect', str(sample_video)]) == 0
   assert _json(capsys)['streams']
-
-  assert cli.main(['template', '标准', '--copy', '我的']) == 0
-  assert _json(capsys)['name'] == '我的'
-  assert cli.main(['template', '我的', '--reset']) == 0
-  assert _json(capsys) == {'name': '我的', 'deleted': True}
 
 
 def test_the_check_finds_missing_extra_and_wrong_fields():

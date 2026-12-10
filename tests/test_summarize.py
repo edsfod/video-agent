@@ -253,7 +253,7 @@ def test_pack_zips_the_prompt_with_frames_at_their_folder_paths(processed, capsy
   asset = asset_folder(workspace, video.resolve())
   assert cli.main(['frame', str(video), '3', '-o', str(workspace)]) == 0
   target = workspace / 'out' / 'material.zip'
-  assert cli.main(['pack', str(video), '-o', str(workspace), '--zip', str(target), '--request', '写短一点']) == 0
+  assert cli.main(['pack', str(video), '-o', str(workspace), '--zip', str(target)]) == 0
   with zipfile.ZipFile(target) as archive:
     names = archive.namelist()
     prompt = archive.read('提示词.md').decode('utf-8')
@@ -269,7 +269,6 @@ def test_pack_zips_the_prompt_with_frames_at_their_folder_paths(processed, capsy
   first = manifest['screen_pages'][0]
   assert f'- 总图/总图-001.jpg：#1 00:00:{round(first["time_s"]):02d} {first["path"]}' in prompt
   assert '左下角印着编号和时间' in prompt, 'each picture carries its number'
-  assert '我的要求：写短一点' in prompt
   assert '「视频」那一行的开头照抄：视频：sample clip [test] · [打开视频]' in prompt
   assert '我们看看这张图表' in prompt and '# 总结的规则和模板' in prompt
   # The 字幕改正 section comes after the template with its form, like the template's own sections.
@@ -364,93 +363,16 @@ def test_screen_pages_and_frames_go_on_contact_sheets_when_they_exceed_the_budge
   )
 
 
-def test_the_users_copy_of_a_template_is_used_and_knows_when_the_built_in_one_changed(capsys):
-  from video_agent import cli, templates
-
-  assert cli.main(['template', '--info']) == 0
-  assert json.loads(capsys.readouterr().out)['customized'] is False
-  assert cli.main(['template', '--edit']) == 0
-  info = json.loads(capsys.readouterr().out)
-  copy = Path(info['path'])
-  assert info['customized'] and not info['outdated'] and Path(info['default']).is_file()
-  copy.write_text(copy.read_text(encoding='utf-8') + '\n- 全部用英文写。\n', encoding='utf-8')
-  assert template().endswith('- 全部用英文写。\n') and not template().startswith('<!--')
-  assert cli.main(['template']) == 0
-  assert capsys.readouterr().out.endswith('- 全部用英文写。\n')
-
-  original = templates.built_in
-  templates.built_in = lambda name: original(name) + '\n新规则\n'
-  try:
-    assert templates.info()['outdated'] is True
-    assert cli.main(['template']) == 0
-    assert 'older version' in capsys.readouterr().err
-    assert templates.accept()['outdated'] is False
-    assert template().endswith('- 全部用英文写。\n'), 'accepting keeps the copy as it is'
-  finally:
-    templates.built_in = original
-  assert templates.reset()['customized'] is False
-  assert template() == templates.built_in(templates.STANDARD)
-
-
 def test_the_checks_are_written_once_in_the_template_and_repeated_from_it():
   from video_agent import packing, templates
 
-  rules = templates.built_in(templates.STANDARD)
+  rules = templates.text()
   checks = templates.checklist(rules)
   assert checks.startswith('1. ') and '## ' not in checks and '每个单元内部的关系写全了' in checks
   assert checks in packing.reminder(rules) and '「自查」' in packing.review_section(rules)
   own = '# 我的模板\n\n## 视频总结\n\n```markdown\n## 概要\n```\n'
   assert templates.checklist(own) == '' and '对一遍上面的规则' in packing.reminder(own)
   assert '自查' not in packing.review_section(own)
-
-
-def test_several_templates_one_chosen_and_one_named_per_summary(processed, capsys):
-  from video_agent import cli, templates
-
-  assert cli.main(['template', '--list']) == 0
-  listed = json.loads(capsys.readouterr().out)
-  assert [entry['name'] for entry in listed] == ['标准'], 'one built-in template since 2026-11-16'
-  assert [entry['current'] for entry in listed] == [True]
-  assert all(name in template() for name in ('## 要点', '## 主线与单元', '讲者接上', '拓展：', '核对：', '`引用`'))
-
-  templates.edit('标准')
-  own = templates.folder() / '标准.md'
-  own.write_text(own.read_text(encoding='utf-8').replace('## 要点', '## 我的要点'), encoding='utf-8')
-  assert cli.main(['template', '标准', '--copy', '我的']) == 0
-  assert json.loads(capsys.readouterr().out)['builtin'] is False
-  with pytest.raises(templates.TemplateError):
-    templates.copy('标准', '我的')
-  with pytest.raises(templates.TemplateError):
-    templates.copy('标准', 'a/b')
-  assert cli.main(['template', '我的', '--use']) == 0
-  capsys.readouterr()
-  assert template() == templates.text('标准')
-  templates.reset('标准')
-
-  video, workspace = processed
-  assert cli.main(['pack', str(video), '-o', str(workspace)]) == 0
-  assert '我的要点' in capsys.readouterr().out
-  assert cli.main(['pack', str(video), '-o', str(workspace), '--template', '标准']) == 0
-  assert '我的要点' not in capsys.readouterr().out
-  with pytest.raises(SystemExit):
-    cli.main(['pack', str(video), '-o', str(workspace), '--template', '没有这个'])
-  assert 'template --list' in capsys.readouterr().err
-
-  assert templates.reset('我的') == {'name': '我的', 'deleted': True}
-  assert templates.current() == '标准'
-
-
-def test_the_one_copy_from_before_moves_into_the_templates(capsys):
-  from video_agent import settings, templates
-
-  old = settings.settings_path().parent / 'summary.md'
-  old.parent.mkdir(parents=True, exist_ok=True)
-  old.write_text('<!-- video-agent default: 0123456789ab -->\r\n' + templates.built_in('标准'), encoding='utf-8')
-  assert templates.current() == '标准' and not old.exists(), 'a copy that is a built-in word for word chooses it'
-
-  old.write_text('<!-- video-agent default: 0123456789ab -->\n# 我自己的规则\n', encoding='utf-8')
-  assert templates.text('标准') == '# 我自己的规则\n', 'any other copy becomes the copy of the standard one'
-  assert not old.exists() and templates.info('标准')['outdated'] is True
 
 
 def test_imported_windows_line_endings_stay_single(processed):
@@ -801,23 +723,6 @@ def test_the_checks_ask_that_key_points_leave_nothing_out(processed):
   assert summary_review.misplaced(text) == ['P2 `00:21:30`（一个演示，00:05:00–00:20:00）']
   # No 要点 at all is the missing-section check's to name.
   assert summary_review.unlisted_parts(text.split('## 详细内容')[1]) == []
-
-
-def test_an_unedited_copy_of_the_built_in_template_gives_way_to_a_new_one():
-  from video_agent import templates
-
-  templates.edit('标准')
-  own = templates.folder() / '标准.md'
-  old = '<!-- video-agent default: {} -->\n# 旧的自带模板\n'
-  own.write_text(old.format(templates._fingerprint('# 旧的自带模板\n')), encoding='utf-8')
-  assert templates.text('标准') == templates.built_in('标准') and not own.exists(), 'nobody changed it: it goes'
-  own.write_text(old.format('0123456789ab'), encoding='utf-8')
-  assert templates.text('标准') == '# 旧的自带模板\n', 'one the user changed stays'
-  stale = templates.folder() / '.defaults' / '命题分析.md'
-  stale.parent.mkdir(exist_ok=True)
-  stale.write_text('# 以前自带的\n', encoding='utf-8')
-  templates.names()
-  assert not stale.exists(), 'nothing to compare with once a template is no longer built in'
 
 
 def test_an_unfinished_run_of_rounds_is_kept_and_gone_on_with(processed, capsys):

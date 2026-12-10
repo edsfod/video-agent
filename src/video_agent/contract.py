@@ -265,25 +265,6 @@ class Pictures(TypedDict):
   nodes: list[PictureNode]
 
 
-class Template(TypedDict):
-  """`template --list` (a list of these), and `template NAME --info|--use|--edit|--accept|--reset|--copy NEW`."""
-
-  name: str
-  path: str
-  builtin: bool
-  customized: bool
-  outdated: bool
-  default: str | None
-  current: bool
-
-
-class TemplateDeleted(TypedDict):
-  """`template NAME --reset` for a template of the user's own."""
-
-  name: str
-  deleted: bool
-
-
 # collection.json and `collection ... --json`.
 
 
@@ -505,7 +486,6 @@ OUTPUTS: dict[str, Any] = {
   'compress': Compressed | Checked | Failed,
   'versions': Versions,
   'pictures': Pictures,
-  'template': Template | TemplateDeleted | list[Template],
   'collection': Collection | list[Collection] | Saved,
   'models': list[str],
   'delete': list[Deleted],

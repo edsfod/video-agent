@@ -1,9 +1,10 @@
 // The settings dialog.
 
-import { $, $$, element, failed, LIMITED, state } from './state.js';
+import { $, $$, element, failed, LIMITED, markdown, state } from './state.js';
 import { ACTIVE } from './task-panel.js';
-import { renderRules } from './templates.js';
-import { renderUpdate } from './updates.js';
+import { renderUpdate, SOURCE_PAGE } from './updates.js';
+import { refresh } from './video-list.js';
+import { renderVideo } from './video-view.js';
 
 $('open-settings').onclick = async () => {
   $('set-workspace').value = state.settings.workspace;
@@ -19,7 +20,6 @@ $('open-settings').onclick = async () => {
   renderWorkspaceLock();
   $('set-update-mirror').value = state.settings.updateMirror || '';
   renderUpdate(await window.va.updateState());
-  renderRules();
   const cli = state.env.bundled ? '安装程序自带的 video-agent' : state.env.cli.join(' ');
   $('env-info').textContent = `正在用的命令：${cli} · Antigravity CLI（agy）：${state.env.agy ? '已找到' : '没有找到'}`;
   renderExtractor();
@@ -123,3 +123,70 @@ export function renderWorkspaceLock() {
   $('settings').addEventListener('toggle', mark);
   mark();
 }
+
+// 关于: the version and licence, PRIVACY.md shown in a dialog, the licence and third-party notices opened as files.
+export async function renderAbout() {
+  const about = await window.va.about();
+  $('about-text').textContent = `Video Agent ${about.version}。自由软件，以 GNU AGPL 3.0 或更高版本发布，不提供任何担保。`;
+  $('about-privacy').onclick = () => {
+    const text = about.privacy.replace(/^# .*\n+/, ''); // the dialog has the title
+    $('privacy-text').innerHTML = markdown(text);
+    $('privacy-dialog').showModal();
+  };
+  $('about-license').hidden = !about.license;
+  $('about-license').onclick = () => about.license && window.va.open(about.license);
+  $('about-notices').hidden = !about.notices;
+  $('about-notices').onclick = () => about.notices && window.va.open(about.notices);
+  $('about-source').onclick = () => window.va.external(SOURCE_PAGE);
+}
+$('close-privacy').onclick = () => $('privacy-dialog').close();
+
+$('pick-workspace').onclick = async () => {
+  const folder = await window.va.pickFolder('选择工作区');
+  if (folder) $('set-workspace').value = folder;
+};
+
+$('set-provider').onchange = async () => {
+  const config = await window.va.cliJson(['config', '--json', '--provider', $('set-provider').value]);
+  if (!failed(config)) {
+    $('set-model').value = config.model || '';
+    $('set-base-url').value = config.base_url || '';
+    $('api-info').textContent = `API key：${config.key || '还没有'}`;
+  }
+};
+
+$('delete-key').onclick = async () => {
+  const result = await window.va.cliText(['config', '--provider', $('set-provider').value, '--delete-key']);
+  $('api-info').textContent = result.out.split('\n')[0] || result.err;
+};
+
+$('settings').addEventListener('close', async () => {
+  if ($('settings').returnValue !== 'save') return;
+  const workspaceChanged = $('set-workspace').value !== state.settings.workspace;
+  state.settings = await window.va.saveSettings({
+    workspace: $('set-workspace').value,
+    cli: $('set-cli').value.trim(),
+    closeToTray: $('set-close-to-tray').checked,
+    compressDownloads: $('set-compress-downloads').checked,
+    compressLocal: $('set-compress-local').checked,
+    theme: $('set-theme').value,
+    checkUpdates: $('set-check-updates').checked,
+    // Kept only when it differs from the default, so a beta installed later still looks for betas.
+    betaUpdates: $('set-beta-updates').checked === (state.appVersion || '').includes('-') ? undefined : $('set-beta-updates').checked,
+    updateMirror: $('set-update-mirror').value.trim(),
+    limits: Object.fromEntries(
+      LIMITED.map((kind) => [kind, Math.min(8, Math.max(1, Number($(`set-limit-${kind}`).value) || 1))]),
+    ),
+  });
+  const args = ['config', '--provider', $('set-provider').value];
+  if ($('set-model').value.trim()) args.push('--model', $('set-model').value.trim());
+  if ($('set-base-url').value.trim()) args.push('--base-url', $('set-base-url').value.trim());
+  const key = $('set-key').value;
+  if (key) args.push('--set-key');
+  const result = await window.va.cliText(args, key ? key + '\n' : '');
+  $('set-key').value = '';
+  if (result.code !== 0) alert(`API 设置没有保存：${result.err || result.out}`);
+  state.env = await window.va.env();
+  renderVideo(); // the routes follow the settings: the model API's, and whether agy is found
+  if (workspaceChanged) await Promise.all(state.videos.map(refresh));
+});

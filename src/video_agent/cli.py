@@ -237,7 +237,6 @@ def build_parser():
     help='with --staged: write the whole summary in one conversation, checked and fixed the same way (short videos)',
   )
   summarize.add_argument('--base-url', help='API base URL, such as http://127.0.0.1:11434/v1 for Ollama')
-  summarize.add_argument('--request', default='', help="the user's wishes for this summary, passed to the model")
   summarize.add_argument(
     '--max-images',
     type=positive_int,
@@ -274,9 +273,6 @@ def build_parser():
     const=True,
     help='save a summary written elsewhere (a file, or - for stdin) instead of calling a model; without FILE, the '
     'draft beside the summary (总结.draft.md), removed once saved',
-  )
-  summarize.add_argument(
-    '--template', metavar='NAME', help='the summary template to follow (default: the chosen one; see template --list)'
   )
   summarize.add_argument('--note', default='', help='with --import: a note kept with this version, such as the model')
   summarize.add_argument('--source', default='', help='with --import: what wrote it, such as 网页 AI (default: 导入)')
@@ -327,10 +323,6 @@ def build_parser():
     default=Path.cwd() / 'video-agent-output',
     help='the workspace passed to process (default: video-agent-output)',
   )
-  packing.add_argument('--request', default='', help="the user's wishes for this summary")
-  packing.add_argument(
-    '--template', metavar='NAME', help='the summary template to follow (default: the chosen one; see template --list)'
-  )
   packing.add_argument('--zip', type=Path, help='write 提示词.md and the frames into this zip file')
   packing.add_argument(
     '--follow-up',
@@ -346,7 +338,7 @@ def build_parser():
   packing.add_argument(
     '--resume',
     action='store_true',
-    help='with --folder, for a first round: go on instead from where an unfinished run of rounds with the same template '
+    help='with --folder, for a first round: go on instead from where an unfinished run of rounds '
     'stopped (in a new conversation), when there is one',
   )
   packing.add_argument(
@@ -493,21 +485,6 @@ def build_parser():
   )
   removing.add_argument('--json', action='store_true', help='print what went and what stayed as JSON')
 
-  rules = commands.add_parser(
-    'template',
-    help='print the summary rules and template to follow: the chosen one, or the one named; several can exist',
-  )
-  rules.add_argument('name', nargs='?', help='a template (default: the chosen one); --list lists them')
-  choice = rules.add_mutually_exclusive_group()
-  choice.add_argument('--list', action='store_true', help='list the templates as JSON, the chosen one marked current')
-  choice.add_argument('--use', action='store_true', help='choose the named template for every summary from now on')
-  choice.add_argument('--default', action='store_true', help='print the built-in template as it ships, not your copy')
-  choice.add_argument('--edit', action='store_true', help='make your copy of a built-in (once); print its path as JSON')
-  choice.add_argument('--copy', metavar='NEW', help='make a template of your own named NEW from the named one')
-  choice.add_argument('--reset', action='store_true', help='delete your copy of a built-in, or a template of your own')
-  choice.add_argument('--accept', action='store_true', help="mark your copy as up to date with the built-in's changes")
-  choice.add_argument('--info', action='store_true', help='print as JSON where it is and whether it is outdated')
-
   # What runs each command.
   handlers = {
     download: _download,
@@ -527,7 +504,6 @@ def build_parser():
     show: _show,
     outlining: _outlines,
     removing: _delete,
-    rules: _template,
   }
   for command, handler in handlers.items():
     command.set_defaults(handler=handler)
@@ -948,34 +924,6 @@ def _compress(args):
   return 1 if failures else 0
 
 
-def _template(args):
-  if args.list:
-    _emit(templates.listing(), list[contract.Template])
-  elif args.copy is not None:
-    _emit(templates.copy(args.name, args.copy), contract.Template)
-  elif args.use and not args.name:
-    raise ValueError('template --use needs the name of a template')
-  else:
-    action = {'use': templates.use, 'edit': templates.edit, 'reset': templates.reset}
-    action |= {'accept': templates.accept, 'info': templates.info}
-    chosen = next((name for name in action if getattr(args, name)), None)
-    if chosen:
-      _emit(action[chosen](args.name), contract.Template | contract.TemplateDeleted)
-    elif args.default:
-      name = args.name or templates.current()
-      if name not in templates.BUILT_IN:
-        raise ValueError(f'{name!r} is a template of your own; only a built-in one has a version as it ships')
-      sys.stdout.write(templates.built_in(name))
-    else:
-      sys.stdout.write(templates.text(args.name))
-      if templates.info(args.name)['outdated']:
-        print(
-          'Note: your copy was made from an older version of this template; compare with template --default',
-          file=sys.stderr,
-        )
-  return 0
-
-
 def _versions_command(args):
   try:
     return _versions(args)
@@ -1006,7 +954,6 @@ def _import(args):
     **written,
     rounds=rounds,
     agent=not rounds,
-    template=args.template,
     status=lambda message: print(message, file=sys.stderr),
   )
   if pairs:
@@ -1051,20 +998,16 @@ def _summarize(args):
     args.output,
     chosen,
     settings.get_key(chosen['provider']),
-    request=args.request,
     max_images=args.max_images,
     max_extra_frames=args.max_extra_frames,
     use_tools=not args.no_tools,
     overwrite=args.overwrite,
-    template=args.template,
   )
   _written(path, args)
   return 0
 
 
 def _staged(args):
-  if args.template and args.template != templates.STANDARD:
-    raise ValueError(f"--staged writes one video's summary to the built-in template ({templates.STANDARD}) only")
   path = staged.summarize(
     args.video,
     args.output,
@@ -1084,10 +1027,10 @@ def _pack(args):
     raise ValueError('--new-chat goes with --follow-up and --folder')
   if args.resume and (args.follow_up or not args.folder):
     raise ValueError('--resume goes with --folder, without --follow-up')
-  chosen = {'request': args.request, 'template': args.template, 'follow': args.follow_up}
+  chosen = {'follow': args.follow_up}
   new_chat = args.new_chat
   if args.resume:
-    stopped = summary_review.unfinished(asset_folder(args.output, probe(args.video)[0]), templates.name(args.template))
+    stopped = summary_review.unfinished(asset_folder(args.output, probe(args.video)[0]), templates.STANDARD)
     if stopped:
       chosen['follow'] = new_chat = True
       print(f'接着上次没有收敛的第 {stopped} 轮稿子复查（在新对话里）', file=sys.stderr)
@@ -1102,7 +1045,7 @@ def _pack(args):
   elif args.follow_up:
     sys.stdout.write(follow_up(args.video, args.output)[0])
   else:
-    sys.stdout.write(material(args.video, args.output, request=args.request, template=args.template)[0])
+    sys.stdout.write(material(args.video, args.output)[0])
   return 0
 
 

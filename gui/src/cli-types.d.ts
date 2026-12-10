@@ -235,23 +235,6 @@ export interface Pictures {
   nodes: PictureNode[];
 }
 
-/** `template --list` (a list of these), and `template NAME --info|--use|--edit|--accept|--reset|--copy NEW`. */
-export interface Template {
-  name: string;
-  path: string;
-  builtin: boolean;
-  customized: boolean;
-  outdated: boolean;
-  default: string | null;
-  current: boolean;
-}
-
-/** `template NAME --reset` for a template of the user's own. */
-export interface TemplateDeleted {
-  name: string;
-  deleted: boolean;
-}
-
 /** The list a collection follows. */
 export interface Source {
   url: string;
@@ -456,7 +439,6 @@ export interface CliOutputs {
   compress: Compressed | Checked | Failed;
   versions: Versions;
   pictures: Pictures;
-  template: Template | TemplateDeleted | Template[];
   collection: Collection | Collection[] | Saved;
   models: string[];
   delete: Deleted[];

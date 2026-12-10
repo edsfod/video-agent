@@ -97,7 +97,6 @@ def import_summary(
   note='',
   rounds=False,
   agent=False,
-  template=None,
   usage=None,
   data=None,
   status=lambda message: None,
@@ -130,7 +129,7 @@ def import_summary(
   with files.video_lock(asset, 'import the summary'):
     text = _capture_frames(text, video, asset, length, status)
     if data is None:
-      text, _ = forest.place(text, templates.text(template))  # the logic view and 要点 links, from 详细内容 (forest.py)
+      text, _ = forest.place(text, templates.text())  # the logic view and 要点 links, from 详细内容 (forest.py)
     # A chat AI's round grows a set of pictures from the current one: without those it does not need, with every
     # picture its draft links (pictures.py).
     node = pictures.current(asset)
@@ -149,7 +148,7 @@ def import_summary(
     # the round before, wherever that text is (current or a version), as long as it is still as the rounds wrote it
     # and to the same template. Anything else is a new text beside the others: a first draft, an answer after a run
     # that converged, a draft changed by hand, another template, and every text from another route (versions.py).
-    name = templates.name(template) if rounds or agent else None
+    name = templates.STANDARD if rounds or agent else None
     if agent:
       # An Agent importing again after the checks found something: its own text of a moment ago, as it left it.
       before = summary_review.load(asset)
@@ -160,7 +159,7 @@ def import_summary(
     earlier = summary_review.own_draft(asset, before, name) if later else None
     draft = earlier.read_text(encoding='utf-8') if earlier else None  # to see what changed
     written['based_on'] = _based_on(
-      asset / SUMMARY_NAME, text, template, line, before['draft'] if draft is not None else None, status
+      asset / SUMMARY_NAME, text, line, before['draft'] if draft is not None else None, status
     )
     if draft is not None:
       target, _ = versions.overwrite(asset / SUMMARY_NAME, before['draft'], text, **written)
@@ -182,7 +181,7 @@ def import_summary(
       saved = target.read_text(encoding='utf-8')
       asked = (before.get('asked') or []) if draft is not None else []
       problems = summary_review.check(
-        saved, asset, templates.text(template), length, pictures=True, review=None, asked=asked, agent=True
+        saved, asset, templates.text(), length, pictures=True, review=None, asked=asked, agent=True
       )
       if problems:
         gaps = [list(span) for span in summary_review.gaps_in(saved, asset)]
@@ -206,7 +205,7 @@ def import_summary(
       saved = target.read_text(encoding='utf-8')
       asked = (before.get('asked') or []) if draft is not None else []
       problems = summary_review.check(
-        saved, asset, templates.text(template), length, pictures=adjusted, review=review, asked=asked
+        saved, asset, templates.text(), length, pictures=adjusted, review=review, asked=asked
       )
       again = summary_review.record(asset, target, review, problems, status, before=draft, asked=asked)
       more = again or bool(picture_review.load(asset).get('requests'))
@@ -220,10 +219,10 @@ def import_summary(
   return target, pairs
 
 
-def _based_on(target, text, template, line, skip, status):
+def _based_on(target, text, line, skip, status):
   """The id of the version a text was written from, said when there is one; None when it was written afresh
   (versions.closest). Lines of the template and the 视频 line, which every text has, do not count."""
-  found = versions.closest(target, text, ignore=[*templates.text(template).splitlines(), line or ''], skip=skip)
+  found = versions.closest(target, text, ignore=[*templates.text().splitlines(), line or ''], skip=skip)
   if not found:
     return None
   status(f'这一稿有 {found[2]:.0%} 的内容行和「{found[1]}」一字不差，记为在那一版上改的')

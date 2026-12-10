@@ -303,9 +303,10 @@ def test_environment_key_is_the_fallback(isolated_settings, monkeypatch):
   assert settings.key_source('anthropic') == 'environment variable ANTHROPIC_API_KEY'
 
 
-def test_template_is_packaged(capsys):
-  assert cli.main(['template']) == 0
-  out = capsys.readouterr().out
+def test_template_is_packaged():
+  from video_agent import templates
+
+  out = templates.text()
   assert out.startswith('# 总结的规则和模板') and '## 视频总结 `总结.md`' in out
 
 

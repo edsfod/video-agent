@@ -116,7 +116,6 @@ $('collection-summarize-all').onclick = async () => {
       route,
       video: member.video,
       folder: member.folder,
-      request: '',
       oneConversation: one || undefined,
       overwrite: false,
     });

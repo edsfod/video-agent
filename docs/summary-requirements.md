@@ -6,7 +6,7 @@
 
 提示词由三部分组成：
 
-- **模板**：`src/video_agent/prompts/summary.md`（`video-agent template` 打印）。除分阶段外的路线都读它：`summarize`、网页 AI 的材料。
+- **模板**：`src/video_agent/prompts/summary.md`。除分阶段外的路线都读它：`summarize`、网页 AI 的材料。
 - **网页 AI 的附加部分**：在 `src/video_agent/packing.py` 里，只有网页 AI 的材料会带上。包括 `reminder`（材料末尾重复模板的「自查」，再加三条网页 AI 才有的事）、`review_section`（复查轮的要求）、`CORRECTIONS_SECTION`、`PICTURES_SECTION`，以及认图、总图、新对话的说明。
 - **其他路线的附加部分**：`summarize.py` 的截帧工具提示。
 - **分阶段的规则**：`src/video_agent/prompts/staged.md`，按 `SUM-06` 的结构写（单元、单元树、主线、两个提纲），只给分阶段用；各步取用到的节（`staged.RULES`），步骤怎么做、交回什么写在 `staged_prompts.py`（[ADR-0015](adr/0015-one-structure.md)）。

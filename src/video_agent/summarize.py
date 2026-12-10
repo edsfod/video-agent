@@ -50,13 +50,11 @@ def summarize_video(
   config,
   key,
   *,
-  request='',
   max_images=60,
   max_extra_frames=8,
   use_tools=True,
   overwrite=False,
   status=print,
-  template=None,
 ):
   video, info = media.probe(video)
   asset = asset_folder(workspace, video)
@@ -64,16 +62,16 @@ def summarize_video(
   if not manifest_path.is_file() or not context_path.is_file():
     raise SummaryError(f'{video.name} has not been processed in {workspace}; run process with the same --output first')
   model_api.provider(config, key)  # a missing key is said before anything else
-  rules = templates.text(template)
+  rules = templates.text()
   processor.update_context(asset)
   with files.video_lock(asset, 'summarize'):
     return _summarize_locked(
-      video, info, asset, config, key, request, max_images, max_extra_frames, use_tools, overwrite, status, rules
+      video, info, asset, config, key, max_images, max_extra_frames, use_tools, overwrite, status, rules
     )
 
 
 def _summarize_locked(
-  video, info, asset, config, key, request, max_images, max_extra_frames, use_tools, overwrite, status, rules
+  video, info, asset, config, key, max_images, max_extra_frames, use_tools, overwrite, status, rules
 ):
   manifest_path, context_path = asset / 'manifest.json', asset / 'summary-context.md'
   target = asset / SUMMARY_NAME
@@ -84,20 +82,18 @@ def _summarize_locked(
     if dropped:
       status(f'{video.name}: {dropped} pictures do not fit in {max_images} images even on sheets; pass --max-images')
     text = _ask(
-      video, info, asset, config, key, request, images, max_extra_frames, use_tools, context_path, target, status, rules
+      video, info, asset, config, key, images, max_extra_frames, use_tools, context_path, target, status, rules
     )
   # An existing summary stays current unless the new one is asked to replace it; either way neither is lost.
   text, _ = forest.place(text, rules)  # the logic view, laid out from 详细内容 (forest.py)
   source = f'模型 API · {config["model"]}'
   path, _ = versions.save(
-    target, text, source=source, note=request, make_current=overwrite, pictures=pictures.current(asset), based_on=None
+    target, text, source=source, make_current=overwrite, pictures=pictures.current(asset), based_on=None
   )
   return path
 
 
-def _ask(
-  video, info, asset, config, key, request, images, max_extra_frames, use_tools, context_path, target, status, rules
-):
+def _ask(video, info, asset, config, key, images, max_extra_frames, use_tools, context_path, target, status, rules):
   tools = _Tools(video, asset, media.duration(info), max_extra_frames, status) if use_tools else None
   intro = '\n\n'.join(
     part
@@ -108,7 +104,6 @@ def _ask(
         f'each image. Start the 视频 line exactly with: {video_line(video, media.duration(info))}'
       ),
       _TOOL_HINT if tools else '',
-      f'The user asked: {request}' if request else '',
       'The evidence prepared by Video Agent follows: summary-context.md, then the screen pages and the frames.',
       context_path.read_text(encoding='utf-8'),
     )

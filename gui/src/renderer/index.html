@@ -218,10 +218,6 @@
                 <p id="summary-pictures" class="muted small-text" hidden></p>
               </div>
               <div class="setup-options">
-                <div class="route-model">
-                  <label>模板<select id="route-template"></select></label>
-                  <span id="route-template-note" class="muted small-text"></span>
-                </div>
                 <div id="route-model-label" class="route-model" hidden title="合集页用同一种方式时也用这里选的">
                   <label>模型<select id="route-model"></select></label>
                   <input id="route-model-custom" type="text" spellcheck="false" placeholder="模型名" hidden />
@@ -231,7 +227,6 @@
                   <label id="route-way-label" hidden title="一个对话写完：分单元、写单元、写全局在一个对话里做完，用量约为分单元写的四分之一，细处少一些；按时长时，20 分钟以内建议一个对话写完，更长的建议分单元写">写法<select id="route-way"></select></label>
                   <span id="route-model-note" class="muted small-text"></span>
                 </div>
-                <textarea id="summary-request" rows="2" placeholder="对总结的要求（可不填），例如：写详细一点，重点讲数据"></textarea>
                 <div class="row">
                   <button id="run-summary" class="primary">生成总结</button>
                   <label id="rounds-limit-label" class="limit" hidden title="复查一直在补上或改正时，到这么多轮就停">最多<input id="rounds-limit" type="number" min="1" />轮</label>
@@ -420,15 +415,6 @@
 
             <section id="set-sec-summary" class="set-section">
               <h3>总结</h3>
-              <h4>模板</h4>
-              <p class="set-hint">模板是总结的规则和格式，总结页上选用哪个。自带的「标准」可以直接改，更新程序不会覆盖你改过的；也可以照着它新建一份。</p>
-              <div id="rules-list" class="rules-list"></div>
-              <span class="row">
-                <input id="rules-new-name" type="text" spellcheck="false" placeholder="新模板的名字" />
-                <label class="inline-label">照着<select id="rules-new-from"></select></label>
-                <button id="rules-new" type="button">新建并编辑…</button>
-              </span>
-              <p id="rules-status" class="set-hint"></p>
               <h4>模型 API</h4>
               <div class="set-row">
                 <div class="set-label"><label for="set-provider">服务商</label></div>

@@ -5,7 +5,6 @@ import { renderWorkspaceLock } from './settings.js';
 import { askPlaylist } from './site-accounts.js';
 import { $, element, state } from './state.js';
 import { FIX_ROUTE, effortFor, modelFor, modelTakes } from './summary.js';
-import { STANDARD_TEMPLATE, chosenTemplate } from './templates.js';
 import { addVideos, refresh, renderList } from './video-list.js';
 
 // The queue runs in the main process, so it survives a reload of this page and keeps going in the tray. This page adds
@@ -24,14 +23,13 @@ export function logAppend(text) {
 
 // Adds a task, or shows the same one already in the queue. Resolves to true when a new task was added.
 export async function addTask(spec) {
-  // A summary runs with the template chosen on the summary page, and the model chosen there for its route, if any.
+  // A summary runs with the model chosen on the summary page for its route, if any.
   if (spec.kind === 'summary' && spec.route) {
     const model = modelTakes(spec.route) ? modelFor(spec.route) : '';
     const effort = modelTakes(spec.route) ? effortFor(spec.route) : '';
-    const template = chosenTemplate();
     const fixModel = spec.route === 'staged' ? modelFor(FIX_ROUTE) : '';
-    spec = { ...spec, model: model || undefined, effort: effort || undefined, fixModel: fixModel || undefined, template };
-    const chosen = [model, effort, fixModel && `修改轮 ${fixModel}`, template === STANDARD_TEMPLATE ? '' : template].filter(Boolean);
+    spec = { ...spec, model: model || undefined, effort: effort || undefined, fixModel: fixModel || undefined };
+    const chosen = [model, effort, fixModel && `修改轮 ${fixModel}`].filter(Boolean);
     if (chosen.length) spec.title = spec.title.replace(/^(总结)（([^）]+)）/, `$1（$2 · ${chosen.join(' · ')}）`);
   }
   const result = await window.va.addTask(spec);

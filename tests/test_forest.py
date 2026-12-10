@@ -73,7 +73,7 @@ def test_no_main_line_without_a_join_and_no_section_without_relations():
 
 
 def test_the_section_is_put_in_place_of_the_writers_and_keeps_units_of_the_writers_own():
-  rules = templates.built_in(templates.STANDARD)
+  rules = templates.text()
   assert forest.wanted(rules)
   written = (
     '# 标题\n\n## 要点\n\n- 一点（**P2**）\n\n## 主线与单元\n\n### 模型自己排的\n\n- **P2** 简述\n\n'
@@ -92,7 +92,7 @@ def test_the_section_is_put_in_place_of_the_writers_and_keeps_units_of_the_write
 
 
 def test_points_link_their_numbers_and_bring_the_pictures_of_their_items():
-  rules = templates.built_in(templates.STANDARD)
+  rules = templates.text()
   body = BODY.replace('出了问题。\n', '出了问题。\n  - 报错的画面 [截图：报错](frames/run/frame-002.jpg)\n').replace(
     '改好了。\n', '改好了。[截图：改好](<frames/run/frame 003.jpg>)\n'
   )
@@ -123,7 +123,7 @@ def test_points_link_their_numbers_and_bring_the_pictures_of_their_items():
 
 
 def test_points_clean_stray_dots_after_drop_links_and_keep_pictures_after_join():
-  rules = templates.built_in(templates.STANDARD)
+  rules = templates.text()
   body = (
     BODY.replace(
       '一个观测。[画面：图](frames/run/frame-001-00-01-00.jpg)',
@@ -161,7 +161,7 @@ def test_points_clean_stray_dots_after_drop_links_and_keep_pictures_after_join()
 
 
 def test_points_take_only_bold_numbers_and_the_pictures_of_a_parent_after_a_nested_item():
-  rules = templates.built_in(templates.STANDARD)
+  rules = templates.text()
   body = BODY.replace(
     '  - **P10** `事实` 书里的一个例子，写在子行也算一条。\n',
     '  - **P10** `事实` 书里的一个例子，写在子行也算一条。\n  - 书的封面 [画面：封面](<frames/run/frame 09.jpg>)\n',
@@ -210,7 +210,7 @@ def test_an_agents_draft_is_saved_with_the_section_laid_out_and_told_what_the_pr
 
 
 def test_a_numbered_list_of_points_is_linked_too_and_a_bare_p_number_points_to_no_part():
-  rules = templates.built_in(templates.STANDARD)
+  rules = templates.text()
   written = (
     '# 标题\n\n## 要点\n\n1. `00:01:00`–`00:02:00` 观测（**P1**）\n2) `00:03:00`–`00:04:00` 讲 P3P 协议\n\n' + BODY
   )

@@ -51,8 +51,6 @@ export const state = {
   term: null,
   /** @type {Awaited<ReturnType<Va['accounts']>>} */
   accounts: [], // accounts.js status() of each site: { key, name, why, urls, ready, loggedIn, user? }
-  /** @type {import('../cli-types').Template[]} */
-  templates: [], // `video-agent template --list`: each summary template, the chosen one marked current
   /** @type {string | null} why the collection list could not be read */
   collectionsError: null,
   /** @type {string | null} what to say when the CLI's JSON is not this window's */

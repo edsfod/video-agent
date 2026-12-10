@@ -176,7 +176,7 @@ video-agent frame "D:\Videos\lecture.mp4" 1:10 00:41:20 --output "D:\Video-Work"
 
 ```text
 video-agent summarize VIDEO [-o WORKSPACE] [--provider anthropic|openai] [--model NAME] [--base-url URL]
-                      [--request TEXT] [--template NAME] [--effort low|medium|high] [--max-images N]
+                      [--effort low|medium|high] [--max-images N]
                       [--max-extra-frames N] [--no-tools] [--make-current] [--import [FILE] [--source S] [--note N]]
 video-agent summarize VIDEO --staged [-o WORKSPACE] [--model NAME] [--fix-model NAME] [--restart] [--one-conversation] [--make-current]
 ```
@@ -187,11 +187,9 @@ video-agent summarize VIDEO --staged [-o WORKSPACE] [--model NAME] [--fix-model 
 | `--provider` | 用 `config` 设的（起初是 `anthropic`） | `anthropic` 用 Messages API；`openai` 用任何 OpenAI 兼容的 Chat Completions API |
 | `--model NAME` | 用 `config` 设的；Anthropic 是 `claude-sonnet-5-5` | 必须能看图。`openai` 没有默认模型 |
 | `--base-url URL` | 用 `config` 设的，否则服务商的官方地址 | 例如 Ollama 的 `http://127.0.0.1:11434/v1` |
-| `--request TEXT` | 无 | 用户的要求，例如深度或侧重，交给模型 |
 | `--max-images N` | 60 | 第一次请求附的图数；屏幕页和画面拼成总图来放下，3×3 也放不下时才均匀去掉 |
 | `--max-extra-frames N` | 8 | 模型通过工具调用能要的补截数；`0` 不许要 |
 | `--no-tools` | 关 | 不发工具定义，给不支持工具调用的模型 |
-| `--template NAME` | 选定的那个 | 这次总结用的模板（见 `template --list`） |
 | `--effort low\|medium\|high` | 不传 | 模型想多深（见 `models`） |
 | `--make-current`, `--overwrite` | 关 | 新文字成为当前的 `总结.md`，被替换的存成版本。不加时，已有总结旁边的新文字存成版本（见 `versions`） |
 | `--staged` | 关 | 分阶段写（[staged-design.md](staged-design.md)）：主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后组装并保存；经 Antigravity 命令行 `agy`，只用自带模板。没跑完时再运行同一条命令接着跑。用掉的 token 记进版本 |
@@ -203,13 +201,13 @@ video-agent summarize VIDEO --staged [-o WORKSPACE] [--model NAME] [--fix-model 
 | `--note TEXT` | 无 | 和 `--import` 一起用：记在版本里的备注，例如模型 |
 | `--import [FILE]` | 无 | 不调用模型，保存别处写的总结：一个文件，`-` 表示标准输入，不给值就读总结旁边的草稿（视频文件夹里的 `总结.draft.md`），存好后删掉草稿 |
 
-用自带模板时，不管哪种方式写的（导入，或 `summarize` 用模型 API），「主线与单元」都由程序排：详细内容里有关系的命题（`← P1`、`反驳 P4`、`步骤 P39`）连成一棵棵树，放在根所在那一段的标题下；主线是带 `接上：` 那一行的命题和它从各单元接过来的条目；每个条目只展开一次，每个编号链接到它在正文里的那一条；写的人写的这一节被替换，其中标 `` `拓展` `` 的单元保留。同时，「要点」里在详细内容中存在的 `**P<n>**` 会换成 `[**P<n>**](#P<n>)` 跳转链接，行末带上这些命题（或其直接前提、步骤）在详细内容里链接的画面。自己的模板，「主线与单元」里没有模板的标记时，两处都交给写的人。
+不管哪种方式写的（导入，或 `summarize` 用模型 API），「主线与单元」都由程序排：详细内容里有关系的命题（`← P1`、`反驳 P4`、`步骤 P39`）连成一棵棵树，放在根所在那一段的标题下；主线是带 `接上：` 那一行的命题和它从各单元接过来的条目；每个条目只展开一次，每个编号链接到它在正文里的那一条；写的人写的这一节被替换，其中标 `` `拓展` `` 的单元保留。同时，「要点」里在详细内容中存在的 `**P<n>**` 会换成 `[**P<n>**](#P<n>)` 跳转链接，行末带上这些命题（或其直接前提、步骤）在详细内容里链接的画面。
 
 网页 AI 写的总结最后可以有两节，导入时取出。`## 字幕改正` 列出反复听错的写法（`错的写法 → 正确写法`），套进改正后的字幕。`## 画面调整` 列出它不需要的图（`不用：frames/…` 或课件页的路径），导入时从在用的画面集里去掉（见 `pictures`）；以及它缺图的时间段（`补截：00:02:20–00:02:30 应该看到什么`），导入时在那段时间里截最多四张互不相同的候选到 `frames/extra/`，优先取停在屏幕上的画面。
 
 从文件或标准输入导入的回答算网页 AI 的，走多轮复查。只用 `--import` 导入的草稿（`总结.draft.md`）：检查一次写的人能改的问题（模板的各节、没覆盖的长时间讲话、要点没指到的段、时间点不在所在段的命题、「主线与单元」排不出来的地方、超出结尾的时间）；查出问题时草稿先存下，导入说明要改什么，再运行同一条命令会覆盖刚存的那份，不另加版本。改一次之后还剩的问题照样说明，文字就这样留下。
 
-导入检查程序看得出的问题：模板的各节（`--template`，默认选定的那个）；`画面调整` 一节（没有要改的写「无」）；两分钟以上有讲话、却没有哪一段的时间范围覆盖的时间段（只提一次，再略过就不再提）；要点一条都没指到的段（按段里的时间或命题编号）；时间点不在所在段范围里的命题；「主线与单元」排不出来的地方（关系用了不存在的编号，接到主结论的条目在 `接上：` 里没写来源）；超出视频结尾的时间点。
+导入检查程序看得出的问题：模板的各节；`画面调整` 一节（没有要改的写「无」）；两分钟以上有讲话、却没有哪一段的时间范围覆盖的时间段（只提一次，再略过就不再提）；要点一条都没指到的段（按段里的时间或命题编号）；时间点不在所在段范围里的命题；「主线与单元」排不出来的地方（关系用了不存在的编号，接到主结论的条目在 `接上：` 里没写来源）；超出视频结尾的时间点。
 
 从第二轮起，请网页 AI 做复查：对照字幕把稿子过一遍，补上值得记的、删去不值得的，检查要点没有漏掉重要的，结尾写 `## 复查`，列出补上的（`补上：`）、改正的（`改正：`）、删去的（`删去：`）、故意删掉的节（`删掉的节：`）、要点不收的段（`要点不收：<段> 为什么`，检查随之接受），以及每张链接的图上有什么字幕里没有的（`画面：frames/… 内容`）；写「无」的链接被去掉，那张图不再发；没写这一行的图下一轮点名。
 
@@ -228,22 +226,6 @@ video-agent config --delete-key
 ```
 
 `--provider` 同时把这个服务商设为默认；`--json` 以 JSON 打印设置结果。`--set-key` 读 key 时不回显（不在终端里运行时从标准输入读一行）；`--delete-key` 删掉它。
-
-### `template`
-
-```powershell
-video-agent template [NAME] [--list | --use | --default | --edit | --copy NEW | --reset | --accept | --info]
-```
-
-打印 `summarize` 和 `pack` 遵循的总结规则和 Markdown 模板：选定的那个，或指名的那个。几个模板并存：自带的「标准」（把说法拆成编号的命题，标出事实、观点、推断或引用；要点不漏重要的；自成一体的单元和它们连成的主线；总结者加的以拓展和核对标出），以及用户在 `%APPDATA%\video-agent\templates` 里自己的模板。从没改过的「标准」副本在自带模板更新后让位给新版。`summarize` 和 `pack` 可以用 `--template NAME` 只指定这一次。
-
-- `--list`：以 JSON 列出所有模板，选定的标 `current`。
-- `--use`：以后的总结都用指名的模板。
-- `--default`：打印自带模板出厂时的样子，不是用户的副本。
-- `--edit`：建立自带模板的用户副本（只建一次），以 JSON 打印路径；更新从不改它。
-- `--copy NEW`：从指名的模板建一个名叫 `NEW` 的用户模板。
-- `--reset`：删掉自带模板的用户副本，或用户自己的模板。
-- `--accept`、`--info`：标记副本已经合并了自带模板的更新；打印它在哪、是否过时。
 
 ### `tools`
 
@@ -306,7 +288,7 @@ video-agent pictures VIDEO [-o WORKSPACE] [--use SET] [--drop PATH... | --restor
 ### `pack`
 
 ```text
-video-agent pack VIDEO [-o WORKSPACE] [--request TEXT] [--template NAME] [--follow-up [--new-chat] | --resume]
+video-agent pack VIDEO [-o WORKSPACE] [--follow-up [--new-chat] | --resume]
                  [--zip FILE | --folder PARENT [--max-files N]] [--max-images N]
 ```
 
@@ -316,7 +298,7 @@ video-agent pack VIDEO [-o WORKSPACE] [--request TEXT] [--template NAME] [--foll
 
 `--new-chat` 和 `--follow-up`、`--folder` 一起用：给出新对话用的这一轮，规则、字幕和在用的画面集在前，然后是这一轮本身；不带以前的回答。
 
-`--resume` 和 `--folder` 一起用、不带 `--follow-up`，用于一次运行的第一轮：同一模板的上一次轮次没收敛就停了（断网、限流、手动停止），且它的稿子还和它写的时候一样，就给出那份稿子在新对话里的下一轮，并在标准错误上说 `接着上次没有收敛的第 N 轮稿子复查`；否则给出第一轮。
+`--resume` 和 `--folder` 一起用、不带 `--follow-up`，用于一次运行的第一轮：上一次轮次没收敛就停了（断网、限流、手动停止），且它的稿子还和它写的时候一样，就给出那份稿子在新对话里的下一轮，并在标准错误上说 `接着上次没有收敛的第 N 轮稿子复查`；否则给出第一轮。
 
 ### `fix`
 
