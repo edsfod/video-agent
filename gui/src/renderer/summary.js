@@ -162,9 +162,10 @@ function renderRoutes() {
     input.parentElement.classList.toggle('unavailable', missing);
     input.parentElement.title = !missing ? '' : input.value === 'staged' ? '没有找到 agy（winget install Google.AntigravityCLI）' : `没有找到 ${otherRoute(input.value)?.file || input.value} 命令`;
     input.checked = input.value === state.route;
+    // Only the setup above changes: the text below is the same whichever route writes the next one.
     input.onchange = () => {
       state.route = input.value;
-      renderSummary(current());
+      renderSetup(current());
     };
   }
   $('route-note').textContent = routeNote(state.route);
@@ -184,10 +185,10 @@ async function renderPictureSet(video) {
   line.hidden = false;
 }
 
-export async function renderSummary(video) {
+// The card above the text: routes, model, template note and the buttons the chosen route has.
+export function renderSetup(video) {
   renderRoutes();
   renderWay(video);
-  const article = $('summary');
   const info = video.info;
   // The staged route writes to the built-in template only: its steps take that template's sections apart.
   const ownTemplate = state.route === 'staged' && chosenTemplate() !== STANDARD_TEMPLATE;
@@ -202,6 +203,12 @@ export async function renderSummary(video) {
   // The staged route takes no wishes: its steps each have their own task text.
   $('summary-request').hidden = state.route === 'staged';
   $('rounds-limit').value = state.settings.webRounds || 6;
+}
+
+export async function renderSummary(video) {
+  renderSetup(video);
+  const article = $('summary');
+  const info = video.info;
   renderPictureSet(video);
   $('summary-toc').hidden = true;
   if (!info?.processed) {

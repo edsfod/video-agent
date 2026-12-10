@@ -1,7 +1,8 @@
 // Summary templates: the summary page's choice and 设置 → 总结模板, and 设置 → 关于.
 
 import { agentRowsShown, agentRowsValue } from './settings.js';
-import { $, element, failed, LIMITED, markdown, state } from './state.js';
+import { $, element, failed, LIMITED, markdown, pageVideo, state } from './state.js';
+import { renderSetup } from './summary.js';
 import { SOURCE_PAGE } from './updates.js';
 import { refresh } from './video-list.js';
 import { renderVideo } from './video-view.js';
@@ -26,6 +27,9 @@ $('route-template').onchange = async () => {
   const result = await window.va.cliJson(['template', $('route-template').value, '--use']);
   if (result.error) alert(`没有换成：${result.error}`);
   await loadTemplates();
+  // The staged route takes only the built-in template, so its button and note follow the choice.
+  const video = pageVideo();
+  if (video) renderSetup(video);
 };
 
 /** @returns {Promise<Partial<import('../cli-types').Template> & { error?: string }>} */
