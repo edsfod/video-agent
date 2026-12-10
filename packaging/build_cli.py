@@ -74,6 +74,11 @@ subprocess.run(
   ],
   check=True,
 )
+# Subtitles beside it, so that pack has something to write the message from.
+(work / 'clip.srt').write_text(
+  '1\n00:00:01,000 --> 00:00:05,000\n今天看一段测试画面\n\n2\n00:00:06,000 --> 00:00:11,000\n画面里是彩色的方格\n',
+  encoding='utf-8',
+)
 alone = {**os.environ, 'PATH': os.environ.get('SystemRoot', r'C:\Windows') + r'\System32'}
 for args in (
   ['process', str(clip), '-o', str(work / 'out')],
@@ -82,13 +87,13 @@ for args in (
   result = subprocess.run(
     [str(EXE), *args], check=False, env=alone, capture_output=True, text=True, encoding='utf-8', errors='replace'
   )
-  if result.returncode not in (0, 1):  # 1: the clip has no subtitles, which process reports
+  if result.returncode != 0:
     sys.exit(f'frozen CLI failed: {args[0]}\n{result.stdout}\n{result.stderr}')
 manifest = next((work / 'out').glob('*/manifest.json'))
 if '"screen_pages"' not in manifest.read_text(encoding='utf-8'):
   sys.exit('frozen CLI wrote no screen pages')
-if not (work / 'm.zip').is_file():  # pack reads the rules from video_agent/prompts
-  sys.exit('frozen CLI wrote no prompt zip')
+if not (work / 'm.zip').is_file():  # pack reads the rules from video_agent/prompts and draws the sheets
+  sys.exit('frozen CLI wrote no message zip')
 shutil.rmtree(work)
 
 sys.path.insert(0, str(ROOT / 'packaging'))

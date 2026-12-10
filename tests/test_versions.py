@@ -28,17 +28,12 @@ def test_each_text_records_whether_it_was_written_afresh_or_from_another_and_kee
   assert by_source['Codex']['origin'] == 'fresh'
   assert (by_source['Antigravity']['origin'], by_source['Antigravity']['based_on']) == ('revised', old)
 
-  # Made current, it keeps its id and where it came from; written over by a later round, too.
+  # Made current, it keeps its id and where it came from.
   mine = by_source['Antigravity']['id']
   versions.use(target, path.name)
   current = versions.listing(target)['current']
   assert (current['id'], current['based_on']) == (mine, old)
-  versions.overwrite(
-    target, '总结.md', edited + '- 再加一条，长过二十个字的内容放在最后。\n', source='Antigravity', based_on=None
-  )
-  current = versions.listing(target)['current']
-  assert (current['id'], current['based_on']) == (mine, old)
-  # The lines the template gives every text do not count.
+  # The lines every text has do not count.
   assert versions.closest(target, body, ignore=body.splitlines()) is None
 
 

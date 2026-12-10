@@ -144,7 +144,6 @@ def save(
   based_on=UNKNOWN,
   usage=None,
   data=None,
-  _same=None,
 ):
   """Writes a new text. The first one, or one asked to be current, becomes the current text (the one it replaces is
   kept as a version); otherwise it is kept as a version beside the current one. `pictures` names the set of pictures
@@ -154,7 +153,6 @@ def save(
   index = _load(target)
   meta = _meta(source, note, pictures, based_on, usage)
   _give_id(index, meta)
-  meta |= _same or {}
   if target.is_file() and not make_current:
     path = _version_name(target, meta['created'])
     _write(path, text, data)
@@ -167,42 +165,6 @@ def save(
   index['current'] = meta
   _save(target, index)
   return target, True
-
-
-def overwrite(
-  target, name, text, *, source='', note='', make_current=False, pictures=None, based_on=UNKNOWN, usage=None, data=None
-):
-  """Writes a new text over an earlier one, the current text (`name` the target's own name) or a version, keeping
-  neither: a chat AI's later round over the round before, whether or not it became current. A version written over
-  takes the new time in its name; with `make_current` it becomes the current text. It stays the same text in the
-  record: its id, and where it came from unless a source is found now. Returns (path written, is current)."""
-  target = Path(target)
-  index = _load(target)
-  old = index['current'] if name == target.name else _find(target, index, name)
-  same = {'id': _id(old)}
-  if based_on in (None, UNKNOWN) and 'based_on' in old:
-    same['based_on'] = old['based_on']
-  if name == target.name:
-    _write(target, text, data)
-    index['current'] = _meta(source, note, pictures, based_on, usage) | same
-    _save(target, index)
-    return target, True
-  index['versions'].remove(old)
-  target.with_name(name).unlink(missing_ok=True)
-  data_path(target.with_name(name)).unlink(missing_ok=True)
-  _save(target, index)
-  return save(
-    target,
-    text,
-    source=source,
-    note=note,
-    make_current=make_current,
-    pictures=pictures,
-    based_on=based_on,
-    usage=usage,
-    data=data,
-    _same=same,
-  )
 
 
 def closest(target, text, *, ignore=(), skip=None):

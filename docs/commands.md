@@ -172,50 +172,37 @@ video-agent frame "D:\Videos\lecture.mp4" 1:10 00:41:20 --output "D:\Video-Work"
 
 ### `summarize`
 
-可选。给处理过的视频写 `总结.md`。加 `--staged` 时分阶段写，经 agy 命令行或模型 API（`--channel`，见下）；不加时用模型 API 一次写整篇（按模板，和模板一起删）。先用同样的 `--output` 运行 `process`。不加 `--staged` 时，模型收到 `summary-context.md` 和代表画面（含 `frames/extra/` 里的），照 `template` 打印的规则和模板写。开着工具调用时，模型可以要补截：`summarize` 把每张存进 `frames/extra/` 并把图发回去，最多 `--max-extra-frames` 张。
+可选。给处理过的视频写 `总结.md`，分阶段写（[staged-design.md](staged-design.md)），经 Antigravity 命令行 `agy` 或模型 API（`--channel`）；或用 `--import` 保存别处写的文字。先用同样的 `--output` 运行 `process`。
 
 ```text
-video-agent summarize VIDEO [-o WORKSPACE] [--provider anthropic|openai|deepseek] [--model NAME] [--base-url URL]
-                      [--effort low|medium|high] [--max-images N]
-                      [--max-extra-frames N] [--no-tools] [--make-current] [--import [FILE] [--source S] [--note N]]
-video-agent summarize VIDEO --staged [--channel agy|api] [-o WORKSPACE] [--model NAME] [--fix-model NAME] [--restart] [--one-conversation] [--make-current]
-                      [--provider …] [--base-url URL] [--effort …]   # 后三个只对 --channel api
+video-agent summarize VIDEO [-o WORKSPACE] [--channel agy|api] [--model NAME] [--fix-model NAME] [--restart]
+                      [--one-conversation] [--make-current]
+                      [--provider anthropic|openai|deepseek] [--base-url URL] [--effort low|medium|high]   # 只对 --channel api
+video-agent summarize VIDEO --import FILE|- [--chat] [--source S] [--note N] [--make-current]
 ```
 
 | 选项 | 默认 | 含义 |
 |---|---|---|
 | `-o`, `--output PATH` | `video-agent-output` | 处理时用的工作区 |
+| `--channel agy\|api` | `agy` | 经 Antigravity 命令行 `agy`，或经 `config` 设的模型 API |
+| `--model NAME` | 经 agy 是 `gemini-4-hydrogen-high`，经模型 API 是 `config` 设的 | 主对话和单元第一稿的模型；经模型 API 时必须能看图、支持工具调用 |
+| `--fix-model NAME` | 经 agy 是 `gemini-4-hydrogen-medium`，经模型 API 是同一个模型 | 单元修改轮的模型 |
+| `--restart` | 关 | 不接着上次没跑完的，另开一次 |
+| `--one-conversation` | 关 | 一个对话写完整篇（分单元、各单元、全局一次交出），检查和修改照旧，给短视频用。没跑完的运行按开始时的方式接着跑。视频 20 分钟以内而没加它、或更长却加了它时，进度里提一句，照样按参数跑 |
 | `--provider` | 用 `config` 设的（起初是 `anthropic`） | `anthropic` 用 Messages API；`openai` 用任何 OpenAI 兼容的 Chat Completions API；`deepseek` 是 DeepSeek 的 OpenAI 兼容接口，默认模型 `deepseek-flash`（能看图、调工具） |
-| `--model NAME` | 用 `config` 设的；Anthropic 是 `claude-sonnet-5-5` | 必须能看图。`openai` 没有默认模型 |
 | `--base-url URL` | 用 `config` 设的，否则服务商的官方地址 | 例如 Ollama 的 `http://127.0.0.1:11434/v1` |
-| `--max-images N` | 60 | 第一次请求附的图数；屏幕页和画面拼成总图来放下，3×3 也放不下时才均匀去掉 |
-| `--max-extra-frames N` | 8 | 模型通过工具调用能要的补截数；`0` 不许要 |
-| `--no-tools` | 关 | 不发工具定义，给不支持工具调用的模型 |
 | `--effort low\|medium\|high` | 不传 | 模型想多深（见 `models`） |
 | `--make-current`, `--overwrite` | 关 | 新文字成为当前的 `总结.md`，被替换的存成版本。不加时，已有总结旁边的新文字存成版本（见 `versions`） |
-| `--staged` | 关 | 分阶段写（[staged-design.md](staged-design.md)）：主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后组装并保存；用自己的规则，不读模板。没跑完时再运行同一条命令接着跑（同一种写法、同一个通道）。用掉的 token 记进版本 |
-| `--channel agy\|api` | `agy` | 和 `--staged` 一起用：经 Antigravity 命令行 `agy`，或经 `config` 设的模型 API（`--provider`、`--model`、`--base-url`、`--effort` 照样可用） |
-| `--model NAME`（和 `--staged`） | 经 agy 是 `gemini-4-hydrogen-high`，经模型 API 是 `config` 设的 | 主对话和单元第一稿的模型 |
-| `--fix-model NAME` | 经 agy 是 `gemini-4-hydrogen-medium`，经模型 API 是同一个模型 | 和 `--staged` 一起用：单元修改轮的模型 |
-| `--restart` | 关 | 和 `--staged` 一起用：不接着上次没跑完的，另开一次 |
-| `--one-conversation` | 关 | 和 `--staged` 一起用：一个对话写完整篇（分单元、各单元、全局一次交出），检查和修改照旧，给短视频用。没跑完的运行按开始时的方式接着跑。视频 20 分钟以内而没加它、或更长却加了它时，进度里提一句，照样按参数跑 |
+| `--import FILE` | 无 | 不写，保存别处写的文字：一个文件，`-` 表示标准输入 |
+| `--chat` | 关 | 和 `--import` 一起用：这是网页 AI 对 `pack` 给的那条消息的回答（见 `pack`） |
 | `--source TEXT` | `导入` | 和 `--import` 一起用：是谁写的，例如 `网页 AI`，记在版本里 |
-| `--note TEXT` | 无 | 和 `--import` 一起用：记在版本里的备注，例如模型 |
-| `--import [FILE]` | 无 | 不调用模型，保存别处写的总结：一个文件，`-` 表示标准输入，不给值就读总结旁边的草稿（视频文件夹里的 `总结.draft.md`），存好后删掉草稿 |
+| `--note TEXT` | 无 | 和 `--import` 一起用：记在版本里的备注 |
 
-不管哪种方式写的（导入，或 `summarize` 用模型 API），「主线与单元」都由程序排：详细内容里有关系的命题（`← P1`、`反驳 P4`、`步骤 P39`）连成一棵棵树，放在根所在那一段的标题下；主线是带 `接上：` 那一行的命题和它从各单元接过来的条目；每个条目只展开一次，每个编号链接到它在正文里的那一条；写的人写的这一节被替换，其中标 `` `拓展` `` 的单元保留。同时，「要点」里在详细内容中存在的 `**P<n>**` 会换成 `[**P<n>**](#P<n>)` 跳转链接，行末带上这些命题（或其直接前提、步骤）在详细内容里链接的画面。
+分阶段写时，主对话分单元，写单元的对话同时跑（相邻的短单元合在一个对话里依次写），程序检查后只把问题发回原对话改，最后组装并保存；没跑完时再运行同一条命令接着跑（同一种写法、同一个通道）。用掉的 token 记进版本。早先的 `--staged` 照样接受，不起作用。
 
-网页 AI 写的总结最后可以有两节，导入时取出。`## 字幕改正` 列出反复听错的写法（`错的写法 → 正确写法`），套进改正后的字幕。`## 画面调整` 列出它不需要的图（`不用：frames/…` 或课件页的路径），导入时从在用的画面集里去掉（见 `pictures`）；以及它缺图的时间段（`补截：00:02:20–00:02:30 应该看到什么`），导入时在那段时间里截最多四张互不相同的候选到 `frames/extra/`，优先取停在屏幕上的画面。
+`--import` 不带 `--chat` 时，文字照原样存成一个版本：外面包着的 ```markdown 去掉，被网页 AI 改成搜索或沙盒链接的画面链接改回来，`视频：` 那一行换成程序写的，最后的 `## 字幕改正`（`错的写法 → 正确写法`）套进改正后的字幕。
 
-从文件或标准输入导入的回答算网页 AI 的，走多轮复查。只用 `--import` 导入的草稿（`总结.draft.md`）：检查一次写的人能改的问题（模板的各节、没覆盖的长时间讲话、要点没指到的段、时间点不在所在段的命题、「主线与单元」排不出来的地方、超出结尾的时间）；查出问题时草稿先存下，导入说明要改什么，再运行同一条命令会覆盖刚存的那份，不另加版本。改一次之后还剩的问题照样说明，文字就这样留下。
-
-导入检查程序看得出的问题：模板的各节；`画面调整` 一节（没有要改的写「无」）；两分钟以上有讲话、却没有哪一段的时间范围覆盖的时间段（只提一次，再略过就不再提）；要点一条都没指到的段（按段里的时间或命题编号）；时间点不在所在段范围里的命题；「主线与单元」排不出来的地方（关系用了不存在的编号，接到主结论的条目在 `接上：` 里没写来源）；超出视频结尾的时间点。
-
-从第二轮起，请网页 AI 做复查：对照字幕把稿子过一遍，补上值得记的、删去不值得的，检查要点没有漏掉重要的，结尾写 `## 复查`，列出补上的（`补上：`）、改正的（`改正：`）、删去的（`删去：`）、故意删掉的节（`删掉的节：`）、要点不收的段（`要点不收：<段> 为什么`，检查随之接受），以及每张链接的图上有什么字幕里没有的（`画面：frames/… 内容`）；写「无」的链接被去掉，那张图不再发；没写这一行的图下一轮点名。
-
-第一稿之后，或复查补上、改正了什么，或检查查出了问题，或要了画面，导入会说明原因和还有下一轮；`pack VIDEO --follow-up`（单独、`--zip` 或 `--folder`）给出下一轮：复查要求、查出的问题、候选和保存的稿子，让它改写。复查的补上、改正、删去只在稿子和上一稿不同时才算（不计空行和空格）。之后每一轮的回答（带复查的）覆盖上一轮：不管上一轮成了当前总结还是旁边的版本，只要那份文字还和轮次写的时候一样、且是同一个模板；其他的（第一稿、收敛之后的回答、手改过的稿子、换了模板的、别的方式写的）都是并列的新文字。备注说明轮次进行到哪：给的备注，加上还要下一轮时的 `未收敛` 或 `已收敛`。中途断掉的保留最后一轮，`pack --folder --resume` 从它接着跑。轮次之间的状态在视频文件夹里的 `summary-review.json` 和 `picture-review.json`。
-
-API key 来自 Windows 凭据管理器（用 `config --set-key` 保存），否则 `ANTHROPIC_API_KEY` 或 `OPENAI_API_KEY`。不需要 key 的 OpenAI 兼容服务（例如 Ollama）不用 key 也能用。总结和画面会发给配置的服务商。
+API key 来自 Windows 凭据管理器（用 `config --set-key` 保存），否则 `ANTHROPIC_API_KEY`、`OPENAI_API_KEY` 或 `DEEPSEEK_API_KEY`。不需要 key 的 OpenAI 兼容服务（例如 Ollama）不用 key 也能用。经模型 API 时字幕和画面会发给配置的服务商。
 
 ### `config`
 
@@ -289,18 +276,15 @@ video-agent pictures VIDEO [-o WORKSPACE] [--use SET] [--drop PATH... | --restor
 
 ### `pack`
 
+给网页 AI 的消息：网页 AI 在一个对话里写完整篇，程序检查它的回答（分阶段的一个对话写完，通道是网页 AI，[staged-design.md](staged-design.md)「通道」）。
+
 ```text
-video-agent pack VIDEO [-o WORKSPACE] [--follow-up [--new-chat] | --resume]
-                 [--zip FILE | --folder PARENT [--max-files N]] [--max-images N]
+video-agent pack VIDEO [-o WORKSPACE] [--zip FILE | --folder PARENT [--max-files N]] [--new-chat] [--restart]
 ```
 
-给不能运行命令的网页 AI 的总结提示词：规则、模板和材料，要求把回答放进一个 Markdown 代码块。单独用时打印提示词；`--zip FILE` 把 `提示词.md` 和图片写进 zip，画面保留相对路径，导入后总结里的链接能用；`--folder PARENT` 把 `提示词.md` 和编号的图片写进一个新文件夹，给不收 zip、文件数有限的网页 AI：超过 `--max-files`（默认 50，含提示词）时，屏幕页和整幅画面拼成总图放下，屏幕页放得更大。每张图左下角印着编号和时间。`--max-images`（默认 40）限制屏幕页之外另放的整幅画面数。
+第一条消息是整个任务：规则、画面清单和字幕，要它分单元、写各单元和全局的部分。把回答用 `summarize --import - --chat` 交回：程序检查，有要改的地方就停在下一条消息上（导入说 `pack the next message with: …`），再运行 `pack` 拿到它，发回同一个对话；检查都通过就存成总结，来源记为 `网页 AI 一个对话`（`--source` 给的名字加「一个对话」），备注写来回了几轮。没跑完的运行接着跑，`--restart` 另开一次。
 
-`--follow-up` 在导入的回答需要下一轮时（见 `summarize`）给出下一轮：保存的稿子的复查要求、检查查出的问题、为要的画面截的候选，让它改写。回答用 `summarize --import` 存回。桌面程序的「DeepSeek 网页」方式在 DeepSeek 窗口里自己跑这些轮次。
-
-`--new-chat` 和 `--follow-up`、`--folder` 一起用：给出新对话用的这一轮，规则、字幕和在用的画面集在前，然后是这一轮本身；不带以前的回答。
-
-`--resume` 和 `--folder` 一起用、不带 `--follow-up`，用于一次运行的第一轮：上一次轮次没收敛就停了（断网、限流、手动停止），且它的稿子还和它写的时候一样，就给出那份稿子在新对话里的下一轮，并在标准错误上说 `接着上次没有收敛的第 N 轮稿子复查`；否则给出第一轮。
+不加选项时把消息打印出来，不带图。`--zip` 把消息（`提示词.md`）和图打进一个 zip；`--folder` 在 PARENT 里新建一个文件夹放消息和图，给不收 zip、有文件数上限的网页 AI，`--max-files` 是连消息在内的文件数，先放总图，再放单张图，放不下的单张图在消息里写成没有附上。消息里的图写成附上的文件名（序号加原名），不写本机路径。`--new-chat` 给一个什么都没看过的新对话：前面的消息和回答依次放在前面，最后是这一条。
 
 ### `fix`
 

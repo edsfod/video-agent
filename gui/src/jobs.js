@@ -95,7 +95,7 @@ function cliArgs(task) {
       const args = ['summarize', task.video, ...out];
       if (task.model) args.push('--model', task.model);
       // Both write through the staged run: agy, or the model API set in the settings.
-      args.push('--staged', '--channel', task.route === 'api' ? 'api' : 'agy');
+      args.push('--channel', task.route === 'api' ? 'api' : 'agy');
       if (task.oneConversation) args.push('--one-conversation');
       if (task.fixModel) args.push('--fix-model', task.fixModel);
       if (task.effort) args.push('--effort', task.effort);

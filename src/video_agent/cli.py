@@ -3,15 +3,17 @@
 import argparse
 import getpass
 import json
+import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 from . import (
   collection,
   contract,
   corrections,
+  evidence,
   files,
-  picture_review,
   pictures,
   processor,
   removal,
@@ -19,21 +21,18 @@ from . import (
   staged,
   staged_agy,
   staged_api,
+  staged_chat,
   summary_data,
-  summary_review,
-  templates,
   transcript,
   versions,
 )
 from . import compress as compression
 from .download import DownloadError, clean_url, download_urls
 from .evidence import SUMMARY_NAME
-from .importer import draft_path, import_summary
+from .importer import import_summary
 from .media import MediaError, duration, parse_clock, probe, save_frame
 from .model_api import EFFORTS, list_models
-from .packing import follow_up, material, pack, pack_folder
 from .processor import asset_folder, process_video
-from .summarize import summarize_video
 from .transcript import format_clock as transcript_clock
 
 # Where the window saves downloads in a workspace, and so where a followed list's new videos go by default.
@@ -51,13 +50,6 @@ def positive_int(value):
   number = int(value)
   if number < 1:
     raise argparse.ArgumentTypeError('must be at least 1')
-  return number
-
-
-def count_value(value):
-  number = int(value)
-  if number < 0:
-    raise argparse.ArgumentTypeError('must be 0 or more')
   return number
 
 
@@ -211,7 +203,11 @@ def build_parser():
     help='the workspace passed to process (default: video-agent-output)',
   )
 
-  summarize = commands.add_parser('summarize', help='optionally write 总结.md with a model API from processed evidence')
+  summarize = commands.add_parser(
+    'summarize',
+    help='write 总结.md in stages through agy or a model API (units written at once, each in a conversation of its '
+    'own, or the whole in one conversation; checked and fixed by the program), or save a text written elsewhere',
+  )
   summarize.add_argument('video', type=Path, help='the video')
   summarize.add_argument(
     '-o',
@@ -222,47 +218,29 @@ def build_parser():
   )
   summarize.add_argument('--provider', choices=tuple(settings.PROVIDERS), help='default: the one set with config')
   summarize.add_argument(
-    '--model', help=f'default: the one set with config; with --staged through agy, {staged_agy.MODEL}'
+    '--model', help=f'through agy, default {staged_agy.MODEL}; through the API, the one set with config'
   )
-  summarize.add_argument(
-    '--staged',
-    action='store_true',
-    help='write it in stages: units written at once, each in a conversation of its own, checked and fixed by the '
-    'program; goes on with an unfinished staged run of the video begun the same way through the same channel',
-  )
+  # Every summary is written in stages now; the flag that once chose it is still taken.
+  summarize.add_argument('--staged', action='store_true', help=argparse.SUPPRESS)
   summarize.add_argument(
     '--channel',
     choices=('agy', 'api'),
     default='agy',
-    help='with --staged: the agy command line (Antigravity, the default) or the model API set with config '
-    '(--provider, --model, --base-url and --effort apply)',
+    help='the agy command line (Antigravity, the default) or the model API set with config (--provider, --model, '
+    '--base-url and --effort apply); goes on with an unfinished run of the video begun the same way and channel',
   )
   summarize.add_argument(
     '--fix-model',
-    help=f"with --staged: the model of the units' fix turns (default: {staged_agy.FIX_MODEL} through agy, the same "
-    'model through the API)',
+    help=f"the model of the units' fix turns (default: {staged_agy.FIX_MODEL} through agy, the same model through "
+    'the API)',
   )
-  summarize.add_argument('--restart', action='store_true', help='with --staged: start afresh instead of going on')
+  summarize.add_argument('--restart', action='store_true', help='start afresh instead of going on')
   summarize.add_argument(
     '--one-conversation',
     action='store_true',
-    help='with --staged: write the whole summary in one conversation, checked and fixed the same way (short videos)',
+    help='write the whole summary in one conversation, checked and fixed the same way (short videos)',
   )
   summarize.add_argument('--base-url', help='API base URL, such as http://127.0.0.1:11434/v1 for Ollama')
-  summarize.add_argument(
-    '--max-images',
-    type=positive_int,
-    default=60,
-    help='images sent with the first request; screen pages and frames go on contact sheets when they need more '
-    '(default: 60)',
-  )
-  summarize.add_argument(
-    '--max-extra-frames',
-    type=count_value,
-    default=8,
-    help='frames the model may ask for through tool calling (default: 8)',
-  )
-  summarize.add_argument('--no-tools', action='store_true', help='for models without tool calling')
   summarize.add_argument(
     '--effort',
     choices=EFFORTS,
@@ -281,10 +259,13 @@ def build_parser():
     '--import',
     dest='import_from',
     metavar='FILE',
-    nargs='?',
-    const=True,
-    help='save a summary written elsewhere (a file, or - for stdin) instead of calling a model; without FILE, the '
-    'draft beside the summary (总结.draft.md), removed once saved',
+    help='save a summary written elsewhere (a file, or - for stdin) instead of writing one',
+  )
+  summarize.add_argument(
+    '--chat',
+    action='store_true',
+    help='with --import: the reply of the chat AI to the message pack gave; checked, and either saved or answered '
+    'with the next message (pack gives it)',
   )
   summarize.add_argument('--note', default='', help='with --import: a note kept with this version, such as the model')
   summarize.add_argument('--source', default='', help='with --import: what wrote it, such as 网页 AI (default: 导入)')
@@ -325,7 +306,10 @@ def build_parser():
   sets.add_argument('--json', action='store_true', help='print the sets as JSON')
 
   packing = commands.add_parser(
-    'pack', help='the summary prompt for a chat AI: print it, or zip it with the frames (--zip)'
+    'pack',
+    help='the message for a chat AI that writes the summary in one conversation: print it, or with its pictures '
+    '(--zip, --folder); the first time the whole task, after an imported reply (summarize --import --chat) what the '
+    'checks found, to send back to the same conversation',
   )
   packing.add_argument('video', type=Path, help='the video')
   packing.add_argument(
@@ -335,41 +319,26 @@ def build_parser():
     default=Path.cwd() / 'video-agent-output',
     help='the workspace passed to process (default: video-agent-output)',
   )
-  packing.add_argument('--zip', type=Path, help='write 提示词.md and the frames into this zip file')
-  packing.add_argument(
-    '--follow-up',
-    action='store_true',
-    help='the next round, after importing a summary whose 画面调整 section asked for pictures: the candidates taken '
-    'and the summary to rewrite',
-  )
-  packing.add_argument(
-    '--new-chat',
-    action='store_true',
-    help='with --follow-up and --folder: for a new conversation, with the rules, transcript and pictures as well',
-  )
-  packing.add_argument(
-    '--resume',
-    action='store_true',
-    help='with --folder, for a first round: go on instead from where an unfinished run of rounds '
-    'stopped (in a new conversation), when there is one',
-  )
+  packing.add_argument('--zip', type=Path, help='write 提示词.md and the pictures into this zip file')
   packing.add_argument(
     '--folder',
     type=Path,
     metavar='PARENT',
-    help='write 提示词.md and numbered pictures into a new folder in PARENT, for chat AIs that take no zip',
+    help='write 提示词.md and the pictures into a new folder in PARENT, for chat AIs that take no zip',
   )
   packing.add_argument(
     '--max-files',
     type=positive_int,
-    default=50,
-    help='with --folder: files in all, the prompt included; pages go on contact sheets to fit (default: 50)',
+    help='with --folder: files in all, the prompt included; the sheets go first, then single pictures while there is '
+    'room (default: all)',
   )
   packing.add_argument(
-    '--max-images',
-    type=positive_int,
-    default=40,
-    help='whole frames put into the zip besides every screen page (default: 40)',
+    '--new-chat',
+    action='store_true',
+    help='for a conversation that has seen nothing: the messages and replies so far, then the message',
+  )
+  packing.add_argument(
+    '--restart', action='store_true', help='start afresh instead of going on with the unfinished run of messages'
   )
 
   models = commands.add_parser(
@@ -720,9 +689,7 @@ def _versions(args):
     if args.note:
       versions.set_note(target, *args.note)
     if args.use:
-      kept = versions.use(target, args.use)
-      # a chat AI's rounds follow their draft to its new name
-      summary_review.renamed(target.parent, {args.use: target.name, **({target.name: kept} if kept else {})})
+      versions.use(target, args.use)
     if args.delete:
       versions.delete(target, args.delete)
   found = versions.listing(target)
@@ -944,57 +911,53 @@ def _versions_command(args):
     return 1
 
 
+def _chat_run(args, restart=False):
+  """The run of messages to a chat AI (staged_chat.py), one conversation, gone on with until it is saved."""
+  channel = staged_chat.Channel(getattr(args, 'source', '') or staged_chat.NAME)
+  status = lambda message: print(message, file=sys.stderr, flush=True)
+  return staged.Run(args.video, args.output, one=True, restart=restart, status=status, channel=channel)
+
+
+def _chat_reply(args, text):
+  """summarize --import --chat: the reply goes to the message the run waits for; the run goes on to the next message
+  or the saved summary."""
+  video, workspace = Path(args.video).resolve(), Path(args.output).resolve()
+  asset = evidence.processed(video, workspace)[2]
+  found = staged.open_run(asset, 'one', staged_chat.KIND)
+  if not found or not staged_chat.waiting(found):
+    raise ValueError('no message is waiting for a reply; get one with pack first')
+  run = _chat_run(args)
+  key = staged_chat.answer(run.dir, text)
+  print(f'收到 {key} 的回答', file=sys.stderr)
+  try:
+    path = run.go(overwrite=args.overwrite)
+  except staged_chat.Waiting:
+    print('检查查出要改的地方，下一条消息发回同一个对话', file=sys.stderr)
+    print(f'pack the next message with: video-agent pack "{args.video}" -o "{args.output}"', file=sys.stderr)
+    return 0
+  _written(path, args)
+  return 0
+
+
 def _import(args):
-  """summarize --import: a text written elsewhere, saved as a summary."""
+  """summarize --import: a text written elsewhere, saved as a summary, or with --chat a chat AI's reply."""
   # Bytes, not text: the GUI sends UTF-8, whatever code page a frozen build would decode stdin with.
-  draft = None
-  if args.import_from is True:
-    draft = draft_path(args.output, args.video)
-    if not draft.is_file():
-      raise ValueError(f'no draft at {draft}; write the text there first, or give --import a file')
-    source = draft.read_bytes()
-  else:
-    source = sys.stdin.buffer.read() if args.import_from == '-' else Path(args.import_from).read_bytes()
+  source = sys.stdin.buffer.read() if args.import_from == '-' else Path(args.import_from).read_bytes()
   text = source.decode('utf-8-sig')
-  written = {'overwrite': args.overwrite, 'source': args.source, 'note': args.note}
-  # A chat AI's answer, from a file or pasted, goes through rounds; an Agent's draft (--import alone) does not.
-  rounds = draft is None
+  if args.chat:
+    return _chat_reply(args, text)
   target, pairs = import_summary(
     args.video,
     args.output,
     text,
-    **written,
-    rounds=rounds,
-    agent=not rounds,
+    overwrite=args.overwrite,
+    source=args.source,
+    note=args.note,
     status=lambda message: print(message, file=sys.stderr),
   )
   if pairs:
     listed = '、'.join(f'{wrong}→{right}' for wrong, right in pairs)
     print(f'applied {len(pairs)} transcript corrections from the summary: {listed}', file=sys.stderr)
-  asset = asset_folder(args.output, probe(args.video)[0])
-  wanted = picture_review.load(asset).get('requests')
-  review = summary_review.load(asset) if rounds else {}
-  if wanted or review.get('again'):
-    why = [
-      '复查上一稿' if review.get('first') else '',
-      f'{len(wanted)} 处补截的候选' if wanted else '',
-      f'{len(review.get("problems") or [])} 个检查出的问题' if review.get('problems') else '',
-      '上一轮复查有补上或改正，再查一遍' if review.get('review') and review.get('again') else '',
-    ]
-    print('下一轮：' + '；'.join(item for item in why if item), file=sys.stderr)
-    print(f'pack the next round with: video-agent pack "{args.video}" -o "{args.output}" --follow-up', file=sys.stderr)
-  checked = summary_review.load(asset_folder(args.output, probe(args.video)[0]))
-  if draft and checked.get('agent') and checked.get('problems') and checked.get('tries') == 1:
-    # Kept for the Agent to fix; importing it again writes over the text just saved.
-    print(
-      f'改好 {draft} 里上面这些问题，再运行同一条 summarize --import 命令：它会写在刚存的这一稿上，不会另存一个版本。'
-      '确实不用改的（比如这一节本来就没有内容），可以不管。',
-      file=sys.stderr,
-    )
-  elif draft:
-    if checked.get('agent') and checked.get('problems'):
-      print('上面的问题还在；这一稿照现在的样子保存了。', file=sys.stderr)
-    draft.unlink(missing_ok=True)
   _written(target, args)
   return 0
 
@@ -1002,21 +965,7 @@ def _import(args):
 def _summarize(args):
   if args.import_from:
     return _import(args)
-  if args.staged:
-    return _staged(args)
-  chosen = settings.resolve(args.provider, args.model, args.base_url) | {'effort': args.effort}
-  path = summarize_video(
-    args.video,
-    args.output,
-    chosen,
-    settings.get_key(chosen['provider']),
-    max_images=args.max_images,
-    max_extra_frames=args.max_extra_frames,
-    use_tools=not args.no_tools,
-    overwrite=args.overwrite,
-  )
-  _written(path, args)
-  return 0
+  return _staged(args)
 
 
 def _staged(args):
@@ -1040,29 +989,42 @@ def _staged(args):
 
 
 def _pack(args):
-  if args.new_chat and not (args.follow_up and args.folder):
-    raise ValueError('--new-chat goes with --follow-up and --folder')
-  if args.resume and (args.follow_up or not args.folder):
-    raise ValueError('--resume goes with --folder, without --follow-up')
-  chosen = {'follow': args.follow_up}
-  new_chat = args.new_chat
-  if args.resume:
-    stopped = summary_review.unfinished(asset_folder(args.output, probe(args.video)[0]), templates.STANDARD)
-    if stopped:
-      chosen['follow'] = new_chat = True
-      print(f'接着上次没有收敛的第 {stopped} 轮稿子复查（在新对话里）', file=sys.stderr)
-  if args.folder:
-    target, count = pack_folder(
-      args.video, args.output, args.folder, max_files=args.max_files, new_chat=new_chat, **chosen
+  run = _chat_run(args, restart=args.restart)
+  if staged_chat.waiting(run.dir) is None:
+    try:
+      path = run.go()
+    except staged_chat.Waiting:
+      pass
+    else:  # every reply was there already
+      _written(path, args)
+      return 0
+  past = len(staged_chat.history(run.dir))
+  if past:
+    print(
+      f'第 {past + 1} 条消息：发回同一个对话' + ('（新对话，带上前面的消息）' if args.new_chat else ''), file=sys.stderr
     )
-    print(f'{target} ({count} pictures)')
+  text, pictures = staged_chat.for_chat(
+    staged_chat.message(run.dir, new_chat=args.new_chat), run.asset, args.max_files if args.folder else None
+  )
+  if args.folder:
+    target, number = Path(args.folder) / f'{run.video.stem}-第{past + 1}条消息', 1
+    while target.exists():
+      number += 1
+      target = Path(args.folder) / f'{run.video.stem}-第{past + 1}条消息-{number}'
+    target.mkdir(parents=True)
+    files.write_text(target / staged_chat.PROMPT_NAME, text)
+    for name, path in pictures:
+      shutil.copyfile(path, target / name)
+    print(f'{target} ({len(pictures)} pictures)')
   elif args.zip:
-    target, count = pack(args.video, args.output, args.zip, max_images=args.max_images, **chosen)
-    print(f'{target} ({count} pictures)')
-  elif args.follow_up:
-    sys.stdout.write(follow_up(args.video, args.output)[0])
+    Path(args.zip).parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(args.zip, 'w', zipfile.ZIP_DEFLATED) as archive:
+      archive.writestr(staged_chat.PROMPT_NAME, text)
+      for name, path in pictures:
+        archive.write(path, name)
+    print(f'{args.zip} ({len(pictures)} pictures)')
   else:
-    sys.stdout.write(material(args.video, args.output)[0])
+    sys.stdout.write(text)
   return 0
 
 

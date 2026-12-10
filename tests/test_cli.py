@@ -303,11 +303,10 @@ def test_environment_key_is_the_fallback(isolated_settings, monkeypatch):
   assert settings.key_source('anthropic') == 'environment variable ANTHROPIC_API_KEY'
 
 
-def test_template_is_packaged():
-  from video_agent import templates
+def test_the_staged_rules_are_packaged():
+  from video_agent import staged
 
-  out = templates.text()
-  assert out.startswith('# 总结的规则和模板') and '## 视频总结 `总结.md`' in out
+  assert staged.rules('ONE').strip()
 
 
 def test_process_json_and_show(sample_video, tmp_path, capsys):

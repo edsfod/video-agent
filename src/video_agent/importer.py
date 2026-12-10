@@ -1,14 +1,13 @@
-"""Saving a text written elsewhere (a chat AI's answer to `pack`, a draft, the user's own) as a video's summary, and
-repairing what chat AIs do to it on the way: a code fence
-around it, links rewritten into searches or a sandbox, frames asked for by time, a 字幕改正 section, a 画面调整
-section (picture_review.py) and a 复查 section, with the checks of a chat AI's rounds (summary_review.py).
+"""Saving a text as a video's summary: the staged run's (with its data), or one written elsewhere, such as the
+user's own. On the way it repairs what chat AIs do to a text: a code fence around it, links rewritten into searches or
+a sandbox, a 字幕改正 section.
 """
 
 import re
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import files, forest, media, picture_review, pictures, processor, summary_review, templates, versions
+from . import files, media, pictures, processor, versions
 from .evidence import SUMMARY_NAME, processed, video_line
 from .model_api import SummaryError
 
@@ -65,28 +64,6 @@ def take_corrections(text):
   return (text[: found.start()] + text[found.end() :]).rstrip() + '\n', pairs
 
 
-# A chat AI cannot take a frame itself; it marks the time of a picture the material lacks, and the import takes it.
-CAPTURE = '补截'
-# Also inside a link a chat AI rewrote, such as Gemini's https://www.google.com/search?q=补截:00:12:34.
-CAPTURE_LINK = re.compile(rf'\]\(<?[^()<>\s]*?{CAPTURE}[:：]\s*((?:\d{{1,2}}:)?\d{{1,2}}:\d{{2}})\s*>?\)')
-
-
-def _capture_frames(text, video, asset, length, status):
-  """Takes the frames the summary asks for with CAPTURE links and points the links at them."""
-
-  def take(match):
-    second = sum(int(part) * 60**place for place, part in enumerate(reversed(match[1].split(':'))))
-    try:
-      path = media.save_frame(video, asset, second, length)
-    except media.MediaError as error:
-      status(f'{CAPTURE} {match[1]}: {error}')
-      return f']({CAPTURE}失败:{match[1]})'
-    status(f'{CAPTURE} {match[1]}: {path.name}')
-    return f']({path.relative_to(asset).as_posix()})'
-
-  return CAPTURE_LINK.sub(take, text)
-
-
 def import_summary(
   video,
   workspace,
@@ -95,142 +72,42 @@ def import_summary(
   overwrite=False,
   source='',
   note='',
-  rounds=False,
-  agent=False,
   usage=None,
   data=None,
   status=lambda message: None,
 ):
-  """Saves a summary written elsewhere, such as by a chat AI from `pack`, as 总结.md: a ```markdown fence is removed,
-  rewritten links point at the video's files again, frames asked for with CAPTURE links are taken, the 视频 line is the
-  one this program writes, a 字幕改正 section goes into the cleaned transcript and a 画面调整 section into
-  picture-review.json, with the candidates it asks for taken. With a summary there already, the
-  new one is kept as a version unless `overwrite` makes it current (versions.py). With `rounds` (a chat AI's answer,
-  written to `template`), a 复查 section is taken off and the summary checked for the next round. With `agent` (an
-  Agent's draft), the summary is checked too and what is found said, for the Agent to fix and import again, which
-  writes over its own text. `usage` (tokens and calls) goes into the version record. A text with `data` was written
-  by the program from the summary's data (summary_data.py): it has no 详细内容 to lay out, and the data is kept with
-  it. Returns (path written, corrections applied)."""
+  """Saves a text as 总结.md: a ```markdown fence is removed, rewritten links point at the video's files again, the
+  视频 line is the one this program writes and a 字幕改正 section goes into the cleaned transcript. With a summary
+  there already, the new one is kept as a version unless `overwrite` makes it current (versions.py). `usage` (tokens
+  and calls) goes into the version record; `data`, the summary's data the staged run wrote the text from
+  (summary_data.py), is kept with it. Returns (path written, corrections applied)."""
   video, info, asset, manifest = processed(video, workspace)
   text, pairs = take_corrections(clean(text))
-  adjusted = bool(picture_review.SECTION.search(text))
-  text, unused, wanted = picture_review.take(text)
-  text, review = summary_review.take(text) if rounds else (text, None)
   if len(text.strip()) < 40:
     raise SummaryError('The summary to import is empty or too short')
   text = repair_links(text, asset)
-  text, empty = summary_review.drop_links(text, review)
-  if empty:
-    status(f'去掉 {len(empty)} 张图的链接：复查说图上没有字幕以外的内容')
-    unused += empty  # dropped from the set of pictures below
   length = manifest.get('duration_s') or media.duration(info)
   line = video_line(video, length)
   text = re.sub(r'^视频：.*?时长：[0-9:]+', lambda _: line, text, count=1, flags=re.MULTILINE)
   with files.video_lock(asset, 'import the summary'):
-    text = _capture_frames(text, video, asset, length, status)
-    if data is None:
-      text, _ = forest.place(text, templates.text())  # the logic view and 要点 links, from 详细内容 (forest.py)
-    # A chat AI's round grows a set of pictures from the current one: without those it does not need, with every
-    # picture its draft links (pictures.py).
-    node = pictures.current(asset)
-    if rounds:
-      had = set(pictures.members(asset))
-      linked = [unquote(match[1]) for match in summary_review.LINK.finditer(text)]
-      seen = [path for path in picture_review.load(asset).get('sent') or [] if path not in linked]
-      node = pictures.branch(asset, unused + seen, linked, source=source or '导入', note=note)
-      now = set(pictures.members(asset))
-      if now != had:
-        status(f'画面：去掉 {len(had - now)} 张，加上 {len(now - had)} 张，这个视频以后的总结用剩下的 {len(now)} 张')
-        processor.write_context(asset)
-    written = {'source': source or '导入', 'note': note, 'make_current': overwrite, 'pictures': node, 'usage': usage}
-    written['data'] = data
-    # A later round of the same run (an answer with a 复查, after an import that asked for another round) writes over
-    # the round before, wherever that text is (current or a version), as long as it is still as the rounds wrote it
-    # and to the same template. Anything else is a new text beside the others: a first draft, an answer after a run
-    # that converged, a draft changed by hand, another template, and every text from another route (versions.py).
-    name = templates.STANDARD if rounds or agent else None
-    if agent:
-      # An Agent importing again after the checks found something: its own text of a moment ago, as it left it.
-      before = summary_review.load(asset)
-      later = before.get('agent') and before.get('tries') == 1 and before.get('source') == written['source']
-    else:
-      before = summary_review.load(asset) if review is not None else {}
-      later = before.get('again') or picture_review.load(asset).get('requests')
-    earlier = summary_review.own_draft(asset, before, name) if later else None
-    draft = earlier.read_text(encoding='utf-8') if earlier else None  # to see what changed
-    written['based_on'] = _based_on(
-      asset / SUMMARY_NAME, text, line, before['draft'] if draft is not None else None, status
-    )
-    if draft is not None:
-      target, _ = versions.overwrite(asset / SUMMARY_NAME, before['draft'], text, **written)
-    else:
-      target, _ = versions.save(asset / SUMMARY_NAME, text, **written)
-    if wanted or (asset / picture_review.NAME).is_file():
-      state = picture_review.apply(video, asset, target, wanted, length, status)
-      pictures.candidates(asset, [path for request in state['requests'] for path in request['candidates']])
+    written = {'source': source or '导入', 'note': note, 'make_current': overwrite, 'usage': usage, 'data': data}
+    written['pictures'] = pictures.current(asset)
+    written['based_on'] = _based_on(asset / SUMMARY_NAME, text, line, status)
+    target, _ = versions.save(asset / SUMMARY_NAME, text, **written)
     if pairs:
       from . import corrections
 
       known = [pair for pair in corrections.load(asset) if pair[0] not in {wrong for wrong, _ in pairs}]
       corrections.save(asset, known + pairs)
       processor.refresh_transcript(asset)
-    if agent:
-      # The checks an Agent can act on: the template's sections, long stretches of speech not covered, parts with
-      # nothing in 要点, propositions outside their part, times past the end. The pictures' checks belong to a chat AI's
-      # 画面调整 and 复查.
-      saved = target.read_text(encoding='utf-8')
-      asked = (before.get('asked') or []) if draft is not None else []
-      problems = summary_review.check(
-        saved, asset, templates.text(), length, pictures=True, review=None, asked=asked, agent=True
-      )
-      if problems:
-        gaps = [list(span) for span in summary_review.gaps_in(saved, asset)]
-        state = {
-          'draft': target.name,
-          'agent': True,
-          'problems': problems,
-          'source': written['source'],
-          'template': name,
-        }
-        state |= {'digest': summary_review.digest(saved), 'asked': asked + [span for span in gaps if span not in asked]}
-        state['tries'] = before.get('tries', 1) + 1 if draft is not None else 1  # one chance to fix, then it stands
-        summary_review.save_state(asset, state)
-        for problem in problems:
-          status(f'检查：{problem}')
-      else:
-        (asset / summary_review.NAME).unlink(missing_ok=True)
-    elif not rounds:
-      (asset / summary_review.NAME).unlink(missing_ok=True)  # a later round would rewrite an older draft
-    else:
-      saved = target.read_text(encoding='utf-8')
-      asked = (before.get('asked') or []) if draft is not None else []
-      problems = summary_review.check(
-        saved, asset, templates.text(), length, pictures=adjusted, review=review, asked=asked
-      )
-      again = summary_review.record(asset, target, review, problems, status, before=draft, asked=asked)
-      more = again or bool(picture_review.load(asset).get('requests'))
-      number = before.get('round', 0) + 1 if draft is not None else 1
-      summary_review.update(asset, round=number, template=name, digest=summary_review.digest(saved), more=more)
-      # The note says how far the rounds got, so a run cut short by the network or a rate limit is seen for what
-      # it is, kept and gone on with by the next run (summary_review.unfinished).
-      versions.set_note(
-        asset / SUMMARY_NAME, target.name, '，'.join(filter(None, (note, '未收敛' if more else '已收敛')))
-      )
   return target, pairs
 
 
-def _based_on(target, text, line, skip, status):
+def _based_on(target, text, line, status):
   """The id of the version a text was written from, said when there is one; None when it was written afresh
-  (versions.closest). Lines of the template and the 视频 line, which every text has, do not count."""
-  found = versions.closest(target, text, ignore=[*templates.text().splitlines(), line or ''], skip=skip)
+  (versions.closest). The 视频 line, which every text has, does not count."""
+  found = versions.closest(target, text, ignore=[line or ''])
   if not found:
     return None
   status(f'这一稿有 {found[2]:.0%} 的内容行和「{found[1]}」一字不差，记为在那一版上改的')
   return found[0]
-
-
-def draft_path(workspace, video):
-  """Where a summary is written before `summarize --import` saves it: beside the file it becomes (so its links
-  resolve), as 总结.draft.md; the import removes it."""
-  target = processed(video, workspace)[2] / SUMMARY_NAME
-  return target.with_name(f'{target.stem}.draft.md')

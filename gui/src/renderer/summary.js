@@ -10,8 +10,8 @@ import { pictureSetLabel, showImage } from './video-view.js';
 const ROUTE_NOTES = {
   staged: '用 Antigravity 命令行（agy）分阶段写：主对话分单元，几个对话同时写单元（相邻的短单元合在一个对话里），程序检查后只把问题发回原对话改，最后由主对话写全局的部分；短视频可以一个对话写完，检查和修改照旧。只给模型看图的工具，不运行命令。用你的 Antigravity 账号和额度。',
   api: '用设置里的模型 API 写，做法和「分阶段 agy」一样：分单元写或一个对话写完，程序检查后把问题发回原对话改。模型只有看图一个工具，要支持工具调用和图片。字幕和画面会发给该服务商，用量按它的价格计。',
-  deepseek: '在 DeepSeek 网页版里写总结：程序打开 DeepSeek 窗口（第一次要在里面登录），发去提示词和画面，开着深度思考和智能搜索，写完自动导入。之后每一轮请它对照字幕复查上一稿，补上漏掉的内容，并把程序查出的问题（缺的节、没写到的时间段）和它要补的画面一起发过去，直到复查不再补上或改正，最多的轮数在下面设。每一轮都能在窗口里看到。',
-  copy: '把规则、模板和字幕材料复制到剪贴板，贴进任何聊天 AI。要连画面一起给，用「导出 zip」；不收 zip、文件数有上限的（如 DeepSeek 网页版最多 50 个），用「导出文件夹」，屏幕页和画面会拼成总图凑进上限。写好后用「导入总结」存回来，画面链接照样能点开。',
+  deepseek: '在 DeepSeek 网页版里一个对话写完：程序打开 DeepSeek 窗口（第一次要在里面登录），发去消息和画面，开着深度思考和智能搜索。程序检查它的回答，有要改的地方就把下一条消息发回同一个对话，检查都通过就存成总结；最多的轮数在下面设。每一轮都能在窗口里看到。',
+  copy: '把写总结的消息复制到剪贴板，交给任何网页 AI，在一个对话里写完。要连画面一起给，用「导出 zip」；不收 zip、文件数有上限的（如 DeepSeek 网页版最多 50 个），用「导出文件夹」，先放总图。回答用「导入总结」粘贴回来：程序检查，有要改的地方，再点复制或导出拿下一条消息，发回同一个对话，检查都通过就存成总结。',
 };
 
 // The route's name in task titles.
@@ -426,8 +426,14 @@ $('run-summary').onclick = async () => {
   });
 };
 
-// The prompt comes from the CLI (`pack`), the same text the zip holds.
+// The message comes from the CLI (`pack`), the same text the zip holds: the first, or what the checks found in the
+// reply imported last.
 const packArgs = (video) => ['pack', video.path, '-o', state.settings.workspace];
+/** Which message `pack` gave, from what it said: 「第 2 条消息」 after the first. @param {string} said */
+const messageNumber = (said) => {
+  const found = /^第 \d+ 条消息/m.exec(said);
+  return found ? `（${found[0]}）` : '';
+};
 
 let summaryTimer;
 function summaryState(text) {
@@ -440,7 +446,7 @@ async function copyMaterial() {
   const result = await window.va.cliText(packArgs(current()));
   if (result.code !== 0) return alert(`没有复制：${result.err || result.out}`);
   await window.va.copy(result.out);
-  summaryState(`已复制 ${result.out.length} 个字符。画面没有一起复制；要连画面一起给，用「导出 zip」。`);
+  summaryState(`已复制${messageNumber(result.err)} ${result.out.length} 个字符。画面没有一起复制；要连画面一起给，用「导出 zip」。`);
 }
 
 $('export-zip').onclick = async () => {
@@ -450,7 +456,7 @@ $('export-zip').onclick = async () => {
   summaryState('正在打包…');
   const result = await window.va.cliText([...packArgs(video), '--zip', file]);
   if (result.code !== 0) return summaryState(`没有导出：${(result.err || result.out).trim()}`);
-  summaryState(`已导出：${result.out.trim()}。把 提示词.md 和图片交给网页 AI；不收 zip 的，就解压后上传。`);
+  summaryState(`已导出${messageNumber(result.err)}：${result.out.trim()}。把 提示词.md 和图片交给网页 AI；不收 zip 的，就解压后上传。`);
   window.va.reveal(file);
 };
 
@@ -465,7 +471,7 @@ $('export-folder').onclick = async () => {
   const result = await window.va.cliText([...packArgs(video), '--folder', parent, '--max-files', String(limit)]);
   if (result.code !== 0) return summaryState(`没有导出：${(result.err || result.out).trim()}`);
   const folder = result.out.trim().replace(/ \(\d+ pictures\)$/, '');
-  summaryState(`已导出到 ${baseName(folder)}：把里面的文件全部交给网页 AI，提示词.md 也是其中一个。`);
+  summaryState(`已导出${messageNumber(result.err)}到 ${baseName(folder)}：把里面的文件全部交给网页 AI，提示词.md 也是其中一个。`);
   window.va.reveal(folder);
 };
 
@@ -495,6 +501,9 @@ export function openImport() {
   $('import-file-name').textContent = '';
   $('import-note').value = '';
   $('import-current').checked = false;
+  // A reply to the copied message by default on the copy route; a text of one's own is saved as it is.
+  $('import-chat').checked = state.route === 'copy';
+  $('import-note-label').hidden = $('import-chat').checked;
   // Choosing only matters with something there already; the first text becomes current anyway.
   $('import-current-label').hidden = !current()?.info?.summary;
   $('import-dialog').showModal();
@@ -505,18 +514,25 @@ $('import-file').onclick = async () => {
   $('import-file-name').textContent = importFile ? `将导入 ${baseName(importFile)}（文本框里的内容不用）` : '';
 };
 
+$('import-chat').onchange = () => ($('import-note-label').hidden = $('import-chat').checked);
+
 $('import-dialog').addEventListener('close', async () => {
   if ($('import-dialog').returnValue !== 'save') return;
   const text = $('import-text').value;
   if (!importFile && !text.trim()) return;
   const video = pageVideo();
+  const chat = $('import-chat').checked;
   const args = ['summarize', video.path, '-o', state.settings.workspace, '--import', importFile || '-', '--source', '网页 AI'];
+  if (chat) args.push('--chat');
   const note = $('import-note').value.trim();
-  if (note) args.push('--note', note);
+  if (note && !chat) args.push('--note', note);
   const asCurrent = !video.info?.summary || $('import-current').checked;
   if (asCurrent) args.push('--make-current');
   const result = await window.va.cliText(args, importFile ? '' : text);
   if (result.code !== 0) return alert(`没有导入：${(result.err || result.out).trim()}`);
+  if (chat && result.err.includes('pack the next message')) {
+    return summaryState('检查查出要改的地方：再点「复制材料」或导出，把下一条消息发回同一个对话，回答照样导入。');
+  }
   const fixed = /applied (\d+) transcript corrections/.exec(result.err)?.[1];
   summaryState(
     (asCurrent ? '已导入，设为当前总结。' : '已导入，另存为一个版本；在上面的「版本」里查看或设为当前。') +

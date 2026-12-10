@@ -38,10 +38,11 @@ const ENV = {
   NO_PROXY: '127.0.0.1,localhost',
   no_proxy: '127.0.0.1,localhost',
 };
-// 要点 with a picture only in 详细内容: saving links the numbers and brings the picture to the point (forest.py).
+// A summary in the 标准 template as it was saved: the numbers in 要点 linked, and the picture of P1 brought to its point.
 const SUMMARY = '# 测试视频\n\n## 概要\n\n一段测试视频（**P1**）。\n\n## 要点\n\n'
-  + '- `00:00:00`–`00:00:05` 讲者展示一张图表（**P1**）\n- `00:00:00`–`00:00:02` 开场（**P2**）\n'
-  + '- `00:00:03`–`00:00:05` 图上是[彩条](frames/extra/frame-00-00-03.jpg)（**P1**）\n\n'
+  + '- `00:00:00`–`00:00:05` 讲者展示一张图表（[**P1**](#P1)） · [画面：图表](frames/extra/frame-00-00-03.jpg)\n'
+  + '- `00:00:00`–`00:00:02` 开场（[**P2**](#P2)）\n'
+  + '- `00:00:03`–`00:00:05` 图上是[彩条](frames/extra/frame-00-00-03.jpg)（[**P1**](#P1)）\n\n'
   + '## 详细内容\n\n### 演示 `00:00:00`–`00:00:08`\n\n'
   + '- **P1** `事实` `00:00:03` 讲者展示了一张图表。[画面：图表](frames/extra/frame-00-00-03.jpg)\n'
   + '- **P2** `事实` `00:00:01` 讲者打招呼。\n';
@@ -248,26 +249,42 @@ const FAKE_DEEPSEEK = `<!doctype html><meta charset="utf-8"><title>DeepSeek</tit
       setTimeout(() => icon.setAttribute('d', 'M8 1'), 200);
       return;
     }
-    const parent = step === 'wrong' ? 7 : text.startsWith('我照你上一稿') ? 2 : null;
+    const parent = step === 'wrong' ? 7 : text.startsWith('程序检查了') ? 2 : null;
     fetch('__API__/api/v0/chat/completion' + (step === 'refuse' ? '?refuse' : ''), {
       method: 'POST',
       body: JSON.stringify({ parent_message_id: parent, prompt: text, ref_file_ids: files }),
     });
     if (step === 'refuse' || step === 'wrong') return;
     setTimeout(() => {
-      const next = text.startsWith('我照你上一稿');
+      // The first message (the whole task) is answered with the second unit left out, which the checks send back; the
+      // next (that unit's fix, or in a new conversation the messages so far ending with it) with that unit.
+      const ask = text.split('===== 最后一条消息，现在回答它 =====').pop().trim();
+      const next = ask.startsWith('程序检查了');
+      const q = String.fromCharCode(96);
+      const shown = [...(text.split('===== 画面清单 =====')[1] || '').matchAll(/^- #(\\d+) .(\\d\\d):(\\d\\d):(\\d\\d)./gm)]
+        .map((m) => ({ n: m[1], s: Number(m[2]) * 3600 + Number(m[3]) * 60 + Number(m[4]) }));
+      const unit = (start, says, adds, title) => '## 正文\\n- **S0** ' + q + '事实' + q + ' ' + q + '00:00:0' + (start + 1) + q + ' ' + says + '\\n'
+        + '- **S1** 展开 S0 ' + q + '事实' + q + ' ' + q + '00:00:0' + (start + 1) + q + ' ' + adds + '\\n\\n## 画面\\n'
+        + shown.filter((p) => (p.s < 4) === (start === 0)).map((p) => '- #' + p.n + ' 用在 S0：' + title + '\\n').join('') + '\\n## 补截\\n';
+      if (!next) localStorage.setItem('unit4', unit(4, '后半段换成七条彩色竖条组成的标准测试图，用来核对显示器的颜色。', '竖条从左到右依次变暗。', '彩条'));
+      const first = '===== 单元表 =====\\n## 单元\\n- ' + q + '00:00:00' + q + ' 开场 | 话题 | 讲者说要讲什么\\n- ' + q + '00:00:04' + q + ' 图表 | 演示 | 看图表\\n\\n'
+        + '===== U000000 =====\\n' + unit(0, '开场时讲者先说今天要讲一个测试视频，听众由此知道后面的画面都是合成的。', '合成画面没有声音以外的信息。', '测试图案') + '无\\n\\n'
+        + '===== U000004 =====\\n\\n'
+        + '===== 全局 =====\\n## 主线\\n- L1 话题：测试图\\n  - 主结论：U000004\\n\\n'
+        + '## 推进\\n- U000000 铺垫 U000004 | 总结者归纳 | 贡献：先说明后面的画面是合成的\\n\\n'
+        + '## 归属\\n- U000000 L1\\n- U000004 L1\\n\\n## 概要\\n讲者用 U000004 演示了测试图。\\n\\n'
+        + '## 元信息\\n- 类型：测试\\n\\n## 须知\\n- 点名、签到、小测：无\\n\\n## 需确认\\n';
       const answer = document.createElement('div');
       answer.className = 'ds-markdown';
       const code = document.createElement('pre');
       if (busy) answer.textContent = '服务器繁忙，请稍后再试。';
-      else code.textContent = '# 测试视频\\n\\n视频：x · 时长：0:08\\n\\n## 概要\\n\\n' +
-        (next ? '第二轮写的测试总结，用上了补截的候选。\\n\\n## 画面调整\\n\\n无\\n\\n## 复查\\n\\n' : '第一轮写的测试总结，讲了彩条和测试图案。\\n\\n## 画面调整\\n\\n');
+      else code.textContent = next ? localStorage.getItem('unit4') : first;
       if (!busy) answer.append(code);
       document.querySelector('.ds-markdown')?.remove();
       document.getElementById('chat').append(answer);
       icon.setAttribute('d', 'M8 1');
       // The last line reaches the page after the button is back, as on the real page.
-      if (!busy) setTimeout(() => (code.textContent += next ? '- 删掉的节：元信息、要点、主线与单元、详细内容、需留意、需确认（测试视频只有 8 秒）\\n' : '- 补截：00:00:01–00:00:06 彩条\\n'), 1000);
+      if (!busy) setTimeout(() => (code.textContent += next ? '无\\n' : '- ' + q + '00:00:06' + q + ' 彩条的颜色顺序没听清\\n'), 1000);
     }, 2500);
   };
 </script>`;
@@ -476,7 +493,7 @@ devTest('summary through DeepSeek\'s web chat, in rounds until it asks for no mo
   assert.equal(sent.length, 4, 'sent again after it hung and after the busy notice; a second round for the pictures, then none');
   assert.equal(sent[1].text, sent[0].text, 'the same message again');
   assert.equal(sent[2].text, sent[0].text, 'the same message again');
-  assert.match(sent[2].text, /# 总结的规则和模板/);
+  assert.match(sent[2].text, /^你在做视频总结，一个对话写完整篇/);
   assert.deepEqual(sent[2].toggles, ['DeepThink', 'Search'], 'DeepThink and Search on');
   assert.ok(sent[2].files.length > 0 && sent[2].files.every((name) => name.endsWith('.jpg')));
   const attached = await app.evaluate(({ BrowserWindow }) =>
@@ -487,13 +504,12 @@ devTest('summary through DeepSeek\'s web chat, in rounds until it asks for no mo
     BrowserWindow.getAllWindows().find((win) => win.getTitle() === 'DeepSeek').webContents.executeJavaScript('window.retried'));
   assert.deepEqual(retried, [attached[1]], 'that card clicked, once');
   assert.ok(output.some(([, text]) => text.includes('点重试')), 'the upload retry is in the task output');
-  assert.match(sent[3].text, /^我照你上一稿/, 'the second answer found, though the page kept no more answers than before');
-  assert.ok(sent[3].files.length >= 1 && sent[3].files.every((name) => name.includes('补截')));
+  assert.match(sent[3].text, /^程序检查了你写的单元「图表」/, 'the second answer found, though the page kept no more answers than before');
   assert.ok(output.some(([, text]) => text.includes('正在分析图片')), 'the hang is in the task output');
   assert.ok(output.some(([, text]) => text.includes('服务器繁忙')), 'the retry is in the task output');
-  // A summary was there already (the model API's), so the rounds are a version beside it, the second over the first, noted as converged.
-  const versions = JSON.parse(cli(['versions', VIDEO, '-o', WORKSPACE, '--json'])).versions.filter((item) => item.source === 'DeepSeek 网页');
-  assert.deepEqual(versions.map((item) => item.note), ['第 2 轮，已收敛']);
+  // A summary was there already (the model API's), so it is a version beside it, saved once at the end.
+  const versions = JSON.parse(cli(['versions', VIDEO, '-o', WORKSPACE, '--json'])).versions.filter((item) => item.source === 'DeepSeek 网页 一个对话');
+  assert.deepEqual(versions.map((item) => item.note), ['2 轮']);
 });
 
 devTest('the 画面 tab shows one set of pictures, and a picture dropped by hand leaves it as a new set', async () => {
@@ -524,8 +540,7 @@ devTest('the 画面 tab shows one set of pictures, and a picture dropped by hand
   assert.match(await page.textContent('#summary-pictures'), /手动/);
 });
 
-// A summary in the 标准 template, as DeepSeek's web chat and copied material give it, saved as a version beside the
-// current one and shown.
+// A summary in the 标准 template, as earlier versions wrote it, saved as a version beside the current one and shown.
 devTest('a summary in the 标准 template shows the pictures of its points under them', async () => {
   cli(['frame', VIDEO, '00:00:03', '-o', WORKSPACE]);
   const file = path.join(ROOT, 'standard-summary.md');
@@ -569,12 +584,12 @@ devTest('a summary in the 标准 template shows the pictures of its points under
   await page.selectOption('#summary-version-pick', '');
 });
 
-devTest('copy material puts the rules and transcript on the clipboard', async () => {
+devTest('copy material puts the message, with the rules and transcript, on the clipboard', async () => {
   await page.check('input[name=route][value=copy]');
   await page.click('#run-summary');
   await page.waitForFunction(() => document.querySelector('#summary-state').textContent.includes('已复制'));
   const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
-  assert.match(copied, /# 总结的规则和模板/);
+  assert.match(copied, /^你在做视频总结，一个对话写完整篇/);
   assert.match(copied, /我们看看这张图表/);
 });
 
@@ -882,10 +897,11 @@ devTest('a long conversation goes on in a new one, with what the next round need
   assert.match(output, /第 2 轮：对话太长，换一个新对话/);
   const [first, second] = deepseekApi.messages.slice(before);
   assert.equal(second.parent_message_id, null, 'not in the conversation before');
-  assert.match(second.prompt, /换了一个新对话/);
-  assert.match(second.prompt, /# 总结的规则和模板/, 'the rules');
+  assert.match(second.prompt, /^下面是之前一个对话里的全部消息/);
+  assert.match(second.prompt, /你在做视频总结，一个对话写完整篇/, 'the first message, with the rules');
   assert.match(second.prompt, /大家好，今天讲测试视频/, 'the transcript');
-  assert.match(second.prompt, /第一轮写的测试总结/, 'the draft');
+  assert.match(second.prompt, /开场时讲者先说今天要讲一个测试视频/, 'the reply');
+  assert.match(second.prompt, /程序检查了你写的单元「图表」/, 'the message now');
   assert.ok(second.ref_file_ids.length > 0 && second.ref_file_ids.length <= first.ref_file_ids.length + 4, 'the pictures');
 });
 

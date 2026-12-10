@@ -197,7 +197,9 @@ def merge(text, patch):
   """A unit's draft with a fix reply merged in: (text, propositions changed). A proposition replaces the one of its
   number; one given without its sub-lines replaces only the proposition line. A picture line replaces the numbers it
   names, and an old line that covered more (#5–#6) keeps the rest (#6). A section the reply writes again replaces the
-  old one."""
+  old one. A draft with no 正文 (a unit the one reply left out) is the reply itself."""
+  if section(text, '正文') is None:
+    return patch.strip() + '\n', len(blocks(section(patch, '正文')))
   old, new = blocks(section(text, '正文')), blocks(section(patch, '正文'))
   for key, block in new.items():
     if key in old and '\n' not in block.strip() and '\n' in old[key]:
@@ -322,6 +324,23 @@ def usage_text(used):
   )
 
 
+def open_run(asset, mode, channel):
+  """The folder of the video's latest run cut short that was begun in `mode` ('one' or 'staged') through `channel`
+  (its KIND, or NAME), or None: such a run is gone on with in the way and through the channel it was begun with,
+  and others are left alone."""
+  root = Path(asset) / FOLDER
+  runs = sorted(p for p in root.glob('2*') if p.is_dir()) if root.is_dir() else []
+  for run in reversed(runs):
+    begun = json.loads(read(run / 'run.json') or '{}')
+    if (
+      not (run / 'imported').is_file()
+      and begun.get('mode', 'staged') == mode
+      and begun.get('channel', staged_agy.NAME) == channel
+    ):
+      return run
+  return None
+
+
 # ---- a run -----------------------------------------------------------------------------------------------------------
 
 
@@ -339,19 +358,10 @@ class Run:
     self.length = self.manifest.get('duration_s') or media.duration(info)
     self.channel, self.status = channel, status
     root = self.asset / FOLDER
-    runs = sorted(p for p in root.glob('2*') if p.is_dir()) if root.is_dir() else []
     mode = 'one' if one else 'staged'
-    # a run cut short is gone on with in the way and through the channel it was begun with; others are left alone
-    begun = {p: json.loads(read(p / 'run.json') or '{}') for p in runs}
-    open_runs = [
-      p
-      for p in runs
-      if not (p / 'imported').is_file()
-      and begun[p].get('mode', 'staged') == mode
-      and begun[p].get('channel', staged_agy.NAME) == channel.NAME
-    ]
-    if open_runs and not restart:
-      self.dir = open_runs[-1]
+    found = open_run(self.asset, mode, getattr(channel, 'KIND', channel.NAME))
+    if found and not restart:
+      self.dir = found
     else:
       stamp, number = datetime.now().strftime('%Y%m%d-%H%M%S'), 1
       self.dir = root / stamp
@@ -363,7 +373,7 @@ class Run:
     self.record = json.loads(read(self.dir / 'run.json') or '{}')
     self.record.setdefault('turns', {})
     self.record.setdefault('mode', mode)
-    self.record.setdefault('channel', channel.NAME)
+    self.record.setdefault('channel', getattr(channel, 'KIND', channel.NAME))  # the chat channel has several names
     self.record.setdefault('model', model or channel.MODEL)
     self.record.setdefault('fix_model', fix_model or channel.FIX_MODEL)
     self.save()
@@ -1050,6 +1060,10 @@ class Run:
     enlarged for it."""
     key = f'W-{unit["id"]}'
     self.tidy(unit, folder)
+    # Checked once a round: what was found and captured is kept, so a run gone on with sends what it found before
+    # (a chat AI's run stops at every turn until the reply is brought).
+    if 'pictures' in (done := self.record.get('checks', {}).get(f'{key}-{round_}', {})):
+      return done['problems'], done['pictures']
     wanted = self.requests(unit, folder, last)
     enlarge, again = self.zooms(unit, last)
     before = set(self.paths(folder))
@@ -1069,6 +1083,7 @@ class Run:
     with LOCK:
       self.record.setdefault('checks', {})[f'{key}-{round_}'] = {
         'problems': problems,
+        'pictures': pictures,
         'captures': len(wanted),
         'zooms': len(enlarge),
       }
@@ -1286,13 +1301,14 @@ class Run:
     model = self.record['model'] + (
       f'，修改轮 {self.record["fix_model"]}' if self.record['fix_model'] != self.record['model'] else ''
     )
+    note = self.channel.note(self.dir) if hasattr(self.channel, 'note') else f'{model}；{usage_text(total)}'
     target, _ = importer.import_summary(
       self.video,
       self.workspace,
       text,
       overwrite=overwrite,
       source=f'{self.channel.NAME} {"一个对话" if self.record["mode"] == "one" else "分阶段"}',
-      note=f'{model}；{usage_text(total)}',
+      note=note,
       usage=total,
       data=data,
       status=self.say,

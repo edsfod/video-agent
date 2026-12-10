@@ -486,13 +486,14 @@
     <dialog id="import-dialog">
       <form method="dialog" class="settings">
         <h2>导入总结</h2>
-        <p class="muted small-text">把网页 AI 写好的总结粘贴到下面，或者选一个 Markdown 文件。外面包着的 ```markdown 会自动去掉，被网页 AI 改坏的画面链接会修好，最后的「字幕改正」一节会用来整理字幕。</p>
+        <p class="muted small-text">把网页 AI 的回答或者自己写的总结粘贴到下面，或者选一个 Markdown 文件。外面包着的 ```markdown 会自动去掉，被网页 AI 改坏的画面链接会修好。</p>
+        <label class="check"><input id="import-chat" type="checkbox" /><span>这是网页 AI 对「复制材料」那条消息的回答（程序检查，有要改的地方会给出下一条消息；不勾就照原样存成一个版本）</span></label>
         <textarea id="import-text" rows="14" spellcheck="false" placeholder="粘贴总结"></textarea>
         <span class="row">
           <button id="import-file" type="button">从文件读取…</button>
           <span id="import-file-name" class="muted small-text grow"></span>
         </span>
-        <label>备注（可不填）<input id="import-note" type="text" spellcheck="false" placeholder="例如：Gemini 2.5 Pro，要求写详细一点" /></label>
+        <label id="import-note-label">备注（可不填）<input id="import-note" type="text" spellcheck="false" placeholder="例如：Gemini 2.5 Pro，要求写详细一点" /></label>
         <label id="import-current-label" class="check"><input id="import-current" type="checkbox" /><span>设为当前总结（不勾就另存为一个版本，原来的总结不动）</span></label>
         <div class="row end">
           <button value="cancel" class="ghost">取消</button>

@@ -1,7 +1,7 @@
 """The model APIs a summary can be written with: Anthropic's Messages API and any OpenAI-compatible Chat Completions
-API (a local Ollama, ModelScope and the like). Each is a Provider: where its model list is, whether it needs a key, its
-message format and one request. `ask` runs the frame tool on them for summarize.py; staged_api.py keeps the staged
-run's conversations with them. Adding a provider is a class here and its defaults in settings.PROVIDERS.
+API (a local Ollama, ModelScope, DeepSeek and the like). Each is a Provider: where its model list is, whether it needs
+a key, its message format and one request; staged_api.py keeps the staged run's conversations with them. Adding a
+provider is a class here and its defaults in settings.PROVIDERS.
 """
 
 import base64
@@ -17,19 +17,6 @@ from urllib3.util import Retry
 class SummaryError(RuntimeError):
   pass
 
-
-FRAME_TOOL = {
-  'name': 'frame',
-  'description': (
-    'Save the video frame at a given time and look at it. Use it where the speaker points at the screen or the '
-    'transcript is unclear and no frame you have is near. Returns the image and its relative path for linking.'
-  ),
-  'schema': {
-    'type': 'object',
-    'properties': {'time': {'type': 'string', 'description': 'Time in the video as HH:MM:SS, MM:SS or seconds'}},
-    'required': ['time'],
-  },
-}
 
 # How hard the model thinks, chosen per summary. OpenAI-compatible APIs take it as `reasoning_effort`; Anthropic's as
 # an extended-thinking budget, in tokens, added to the output allowance; the budgets are rough values, not measured.
@@ -83,8 +70,8 @@ class Reply(NamedTuple):
 
 class Provider:
   """One kind of model API: where its model list is, whether it needs a key, and its message format. `send` makes one
-  request; `user` and `results` build the messages that go into the history. `ask` (below) runs the frame tool on
-  these; the staged channel (staged_api.py) keeps a conversation with them."""
+  request; `user` and `results` build the messages that go into the history, which the staged channel
+  (staged_api.py) keeps."""
 
   name = ''
   needs_key = False
@@ -261,26 +248,6 @@ def provider(config, key):
   if found.needs_key and not key:
     raise SummaryError(f'No API key for {found.name}; run: video-agent config --provider {found.name} --set-key')
   return found
-
-
-def ask(config, key, system, intro, images, tools):
-  """The model's text for one summary: the system prompt, the intro text and the labelled images, with the frame tool
-  (`tools.frame(arguments)` gives a saved image or None, and a note) run as often as the model asks."""
-  found, http = provider(config, key), _session()
-  parts = [('text', intro)]
-  for label, path in images:
-    parts += [('text', label), ('image', path)]
-  messages = [found.user(parts)]
-  while True:
-    reply = found.send(http, config, key, system, messages, [FRAME_TOOL] if tools else None)
-    if not reply.calls:
-      return reply.text
-    messages.append(reply.message)
-    outcomes = []
-    for call_id, _, arguments in reply.calls:
-      path, note = tools.frame(arguments)
-      outcomes.append((call_id, note, path, path is None))
-    messages += found.results(outcomes)
 
 
 def list_models(config, key):
