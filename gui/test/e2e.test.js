@@ -1149,6 +1149,7 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   // Its edge drags it wider, and folded away it leaves its room to the summary.
   const widths = () => page.evaluate(() => [document.querySelector('#summary-side').offsetWidth, document.querySelector('#summary').offsetWidth]);
   const [side, text] = await widths();
+  await page.locator('#toc-resize').hover({ position: { x: 3, y: 5 } }); // scrolls to it on a short screen
   const edge = await page.locator('#toc-resize').boundingBox();
   await page.mouse.move(edge.x + edge.width / 2, edge.y + 5);
   await page.mouse.down();
