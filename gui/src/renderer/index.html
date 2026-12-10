@@ -277,7 +277,11 @@
             </div>
             <div class="summary-read">
               <article id="summary" class="markdown"></article>
-              <nav id="summary-toc" class="summary-toc" aria-label="总结的目录" hidden></nav>
+              <aside id="summary-side" class="summary-side" hidden>
+                <div id="toc-resize" class="toc-resize" title="左右拖动调整目录宽度"></div>
+                <div class="toc-head"><span class="toc-title">目录</span><button id="toc-fold" type="button" class="toc-fold"></button></div>
+                <nav id="summary-toc" class="summary-toc" aria-label="总结的目录"></nav>
+              </aside>
             </div>
             <button id="summary-top" type="button" class="to-top" hidden>↑ 回到顶部</button>
           </div>

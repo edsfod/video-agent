@@ -364,18 +364,27 @@ button.link:hover:not(:disabled) { background: none; color: var(--text-muted); }
 .markdown { max-width: 920px; line-height: 1.7; }
 #video.reading .video-head { display: none; }
 .to-top { position: sticky; bottom: 12px; float: right; margin-top: -40px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
-/* A summary is read at a width that keeps its lines short; on a wide window its sections are listed beside it. */
-.summary-read { display: grid; grid-template-columns: minmax(0, 920px) minmax(200px, 300px); gap: 40px; align-items: start; }
-.summary-toc { position: sticky; top: 0; max-height: calc(100vh - 140px); overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding: 4px 0 4px 14px; border-left: 1px solid var(--border); font-size: 13px; }
-.summary-toc .toc-title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
-.summary-toc button { border: 0; background: none; text-align: left; padding: 3px 8px; border-radius: 6px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A summary takes the width left by its table of contents (toc.js), which is dragged wider or narrower and folds. */
+.summary-read { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px; align-items: start; }
+#summary { max-width: none; }
+.summary-side { position: sticky; top: 0; display: flex; flex-direction: column; width: var(--toc-width, 260px); padding: 4px 0 4px 14px; border-left: 1px solid var(--border); font-size: 13px; }
+.summary-side[hidden] { display: none; }
+.summary-side.folded { width: auto; padding-left: 0; border-left: 0; }
+.summary-side.folded :is(.toc-resize, .toc-title, .summary-toc) { display: none; }
+.summary-side.folded .toc-fold { writing-mode: vertical-rl; padding: 10px 4px; }
+.summary-read:has(.summary-side.folded) { gap: 10px; }
+.toc-resize { position: absolute; left: -4px; top: 0; bottom: 0; width: 7px; cursor: col-resize; touch-action: none; }
+.toc-resize:hover, .toc-resize:active { background: linear-gradient(var(--border-input), var(--border-input)) center / 2px 100% no-repeat; }
+.toc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.summary-toc { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 1px; }
+.toc-title { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.toc-fold { padding: 1px 8px; font-size: 12px; color: var(--text-muted); }
+.summary-toc button { flex: none; border: 0; background: none; text-align: left; padding: 3px 8px; border-radius: 6px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .summary-toc button.toc-sub { padding-left: 22px; font-size: 12.5px; }
+.summary-toc button.toc-line { padding-left: calc(34px + var(--depth) * 12px); font-size: 12.5px; }
+#summary:has(.outline-bar) :is(h2, h3, [data-toc]) { scroll-margin-top: 60px; }
 .summary-toc button:hover { background: var(--bg-hover); color: var(--text); }
 .summary-toc button.current { color: var(--text); font-weight: 600; }
-@media (max-width: 1280px) {
-  .summary-read { display: block; }
-  .summary-toc { display: none; }
-}
 .markdown h1 { font-size: 22px; margin: 8px 0 12px; }
 .markdown h2 { font-size: 17px; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
 .markdown h3 { font-size: 15px; }

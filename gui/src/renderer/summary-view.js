@@ -31,6 +31,15 @@ const clock = (/** @type {number} */ second) => {
 };
 const seconds = (/** @type {string} */ text) => text.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
 const inline = (/** @type {string} */ text) => DOMPurify.sanitize(/** @type {string} */ (marked.parseInline(text)));
+/**
+ * A line of an outline that the table of contents (toc.js) lists too.
+ * @param {HTMLElement} line @param {string} title @param {number} depth
+ */
+function inContents(line, title, depth) {
+  line.dataset.toc = title;
+  line.dataset.depth = String(depth);
+  return line;
+}
 
 /**
  * Turns every time written in `node` (00:04:26, or `00:04:26`) into a button that calls `play` with its second.
@@ -149,7 +158,7 @@ export function renderOutlines(article, found, open, media) {
         group.rows.map((row) => {
           const unit = /** @type {Unit} */ (units.get(row.unit));
           const marks = [row.side ? SIDES[row.side] : '', row.conclusion ? '主结论' : ''].filter(Boolean);
-          return element('li', { className: 'outline-row timed' }, [
+          const line = element('li', { className: 'outline-row timed' }, [
             element('button', {
               type: 'button',
               className: 'outline-time',
@@ -165,6 +174,7 @@ export function renderOutlines(article, found, open, media) {
               ...moreUnder(row.unit, 'points'),
             ]),
           ]);
+          return inContents(line, unit.title, row.depth);
         }),
       ),
     ]);
@@ -177,10 +187,9 @@ export function renderOutlines(article, found, open, media) {
         const style = `margin-left: ${row.depth * 1.6}em`;
         const className = `outline-row${row.depth ? ' nested' : ''}`;
         if (row.unit === null) {
-          return element('li', { className, style }, [
-            element('span', { className: 'outline-mark', textContent: '总结者归纳' }),
-            html('span', row.text, 'argument'),
-          ]);
+          const said = html('span', row.text, 'argument');
+          const line = element('li', { className, style }, [element('span', { className: 'outline-mark', textContent: '总结者归纳' }), said]);
+          return inContents(line, said.textContent || '', row.depth);
         }
         const unit = /** @type {Unit} */ (units.get(row.unit));
         const kind = row.kind ? [element('span', { className: 'outline-edge', textContent: row.kind })] : [];
@@ -193,7 +202,7 @@ export function renderOutlines(article, found, open, media) {
           : source.by === '讲者'
             ? `（讲者 \`${clock(source.time || 0)}\`：${source.said || ''}）`
             : '（总结者归纳）';
-        return element('li', { className, style }, [
+        const line = element('li', { className, style }, [
           ...kind,
           unitLink(row.unit, 'argument'),
           '：',
@@ -201,6 +210,7 @@ export function renderOutlines(article, found, open, media) {
           ...(said ? [html('span', said, 'argument', 'muted')] : []),
           ...moreUnder(row.unit, 'argument'),
         ]);
+        return inContents(line, unit.title, row.depth);
       }),
     ),
   ];
@@ -228,6 +238,8 @@ export function renderOutlines(article, found, open, media) {
   const draw = () => {
     tabs.forEach((tab, index) => tab.setAttribute('aria-pressed', String(OUTLINES[index][0] === chosen)));
     body.replaceChildren(...(chosen === 'points' ? points() : argument()));
+    // The outline itself is a section of the table of contents (toc.js), its lines under it.
+    body.dataset.toc = OUTLINES.find(([key]) => key === chosen)?.[1];
     media.drawn?.();
   };
 

@@ -1141,9 +1141,26 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   // The id the model put in backticks in 概要 is a link to its unit, not code.
   assert.equal(await page.locator('#summary p a[href="#U000000"]').count(), 1);
   assert.equal(await page.locator('#summary p code', { hasText: 'U000000' }).count(), 0);
-  // The sections are listed beside it, and the video's header gives its room to the summary.
-  assert.equal(await page.getAttribute('#summary-toc', 'hidden'), null);
+  // The sections and the lines of the outline are listed beside it, and the video's header gives its room to the summary.
+  await page.waitForSelector('#summary-side:not([hidden])');
   assert.ok((await page.textContent('#summary-toc')).includes('概要'));
+  assert.ok((await page.textContent('#summary-toc')).includes('要点提纲'));
+  assert.deepEqual(await page.locator('#summary-toc .toc-line').allTextContents(), ['测试图案', '彩条']);
+  // Its edge drags it wider, and folded away it leaves its room to the summary.
+  const widths = () => page.evaluate(() => [document.querySelector('#summary-side').offsetWidth, document.querySelector('#summary').offsetWidth]);
+  const [side, text] = await widths();
+  const edge = await page.locator('#toc-resize').boundingBox();
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width / 2 - 60, edge.y + 5, { steps: 3 });
+  await page.mouse.up();
+  const [wider, narrower] = await widths();
+  assert.deepEqual([wider - side, text - narrower], [60, 60]);
+  await page.click('#toc-fold');
+  assert.equal(await page.isVisible('#summary-toc'), false);
+  assert.ok((await widths())[1] > text);
+  await page.click('#toc-fold');
+  assert.deepEqual(await widths(), [wider, narrower]);
   assert.equal(await page.isVisible('#video .video-head'), false);
   await page.click('.tabs button[data-tab=frames]');
   assert.equal(await page.isVisible('#video .video-head'), true);

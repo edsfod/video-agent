@@ -6,6 +6,7 @@ import { ACTIVE, addTask, logAppend, sameVideo } from './task-panel.js';
 import { when } from './updates.js';
 import { refresh } from './video-list.js';
 import { renderOutlines } from './summary-view.js';
+import { initToc, renderToc } from './toc.js';
 import { pictureSetLabel, showImage } from './video-view.js';
 
 const ROUTE_NOTES = {
@@ -248,7 +249,7 @@ export async function renderSummary(video) {
   const article = $('summary');
   const info = video.info;
   renderPictureSet(video);
-  $('summary-toc').hidden = true;
+  $('summary-side').hidden = true;
   if (!info?.processed) {
     $('summary-versions').hidden = true;
     article.replaceChildren(element('p', { className: 'placeholder', textContent: '先在「处理」里处理这个视频，再生成总结。' }));
@@ -298,33 +299,6 @@ export async function renderSummary(video) {
       openTarget(info, href);
     };
   }
-}
-
-// On a wide window the sections of a summary are listed beside it, each a jump to its heading, the one being read
-// marked: a summary shown as Markdown, or drawn from data (its front, the topics of the outline shown, 需确认).
-function renderToc(article) {
-  const toc = $('summary-toc');
-  const heads = /** @type {HTMLElement[]} */ ([...article.querySelectorAll('h2, h3')]);
-  toc.hidden = heads.length < 3;
-  if (toc.hidden) return toc.replaceChildren();
-  const links = heads.map((head) =>
-    element('button', {
-      type: 'button',
-      className: head.tagName === 'H3' ? 'toc-sub' : '',
-      textContent: head.textContent,
-      title: head.textContent,
-      onclick: () => head.scrollIntoView({ block: 'start' }),
-    }),
-  );
-  toc.replaceChildren(element('p', { className: 'toc-title', textContent: '目录' }), ...links);
-  const panel = /** @type {HTMLElement} */ (article.closest('.panel'));
-  panel.onscroll = () => {
-    const top = panel.getBoundingClientRect().top + 24;
-    let at = 0;
-    heads.forEach((head, index) => head.getBoundingClientRect().top <= top && (at = index));
-    links.forEach((link, index) => link.classList.toggle('current', index === at));
-  };
-  panel.onscroll(new Event('scroll'));
 }
 
 // A link in a summary: a web page, a picture (shown in the app), or a file of the video's folder or an absolute one.
@@ -623,4 +597,5 @@ $('import-dialog').addEventListener('close', async () => {
   const panel = /** @type {HTMLElement} */ (document.querySelector('#video .panel[data-panel=summary]'));
   panel.addEventListener('scroll', () => ($('summary-top').hidden = panel.scrollTop < panel.clientHeight));
   $('summary-top').onclick = () => panel.scrollTo({ top: 0, behavior: 'smooth' });
+  initToc();
 }
