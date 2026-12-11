@@ -16,7 +16,7 @@ from . import corrections, files, layout, media, page_rules, pictures, slide_ext
 
 @dataclass(frozen=True)
 class Prepared:
-  """Material made for a video before processing, found by an optional feature (yhkt.py) and handed in."""
+  """Material made for a video before processing, found by an optional feature (yanhekt.py) and handed in."""
 
   slides: Path  # a folder of slide images, as --slides takes
   whole_screen: bool  # the video is the screen alone and the slides are what it showed

@@ -13,7 +13,7 @@ $('open-settings').onclick = async () => {
   $('set-close-to-tray').checked = state.settings.closeToTray !== false;
   $('set-compress-downloads').checked = state.settings.compressDownloads !== false;
   $('set-compress-local').checked = state.settings.compressLocal === true;
-  $('set-yhkt').checked = !!state.settings.yhkt;
+  $('set-yanhekt').checked = !!state.settings.yanhekt;
   $('set-theme').value = state.settings.theme || 'system';
   $('set-check-updates').checked = state.settings.checkUpdates !== false;
   $('set-deepseek-web').checked = !!state.settings.deepseekWeb;
@@ -42,7 +42,7 @@ $('open-settings').onclick = async () => {
 // Closing by ×, Esc or a click outside keeps nothing; with changes it asks first, otherwise it just closes.
 let settingsShown = '';
 const SETTINGS_FIELDS = [
-  'set-theme', 'set-workspace', 'set-cli', 'set-close-to-tray', 'set-compress-downloads', 'set-compress-local', 'set-check-updates', 'set-beta-updates', 'set-deepseek-web', 'set-yhkt', 'set-update-mirror', 'set-limit-download',
+  'set-theme', 'set-workspace', 'set-cli', 'set-close-to-tray', 'set-compress-downloads', 'set-compress-local', 'set-check-updates', 'set-beta-updates', 'set-deepseek-web', 'set-yanhekt', 'set-update-mirror', 'set-limit-download',
   'set-limit-process', 'set-limit-summary', 'set-limit-compress', 'set-provider', 'set-model', 'set-base-url', 'set-key',
 ];
 const settingsValues = () => JSON.stringify(SETTINGS_FIELDS.map((id) => ($(id).type === 'checkbox' ? $(id).checked : $(id).value)));
@@ -171,7 +171,7 @@ $('settings').addEventListener('close', async () => {
     closeToTray: $('set-close-to-tray').checked,
     compressDownloads: $('set-compress-downloads').checked,
     compressLocal: $('set-compress-local').checked,
-    yhkt: $('set-yhkt').checked,
+    yanhekt: $('set-yanhekt').checked,
     theme: $('set-theme').value,
     checkUpdates: $('set-check-updates').checked,
     // Kept only when it differs from the default, so a beta installed later still looks for betas.

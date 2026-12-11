@@ -15,7 +15,7 @@
 
 - B 站只对登录的账号列出字幕（含 AI 字幕）。网站在桌面程序里登录（[ADR-0003](adr/0003-site-login-in-the-app.md)）：每个网站一个持久分区，打包后的程序开着 Electron 的 `enableCookieEncryption`，cookie 用 DPAPI 加密保存。
 - 每次下载时，主进程把该网站的 cookie 写成 Netscape 格式的临时文件，用 `download --cookies` 传给命令行，任务结束和程序启动时删掉。命令行只接受 `--cookies FILE`，从不读浏览器。
-- 账号列表：B 站在前，然后抖音，可以排序和隐藏（`accountOrder`、`hiddenAccounts`）。抖音不登录也要新的 cookie（打开网站就会设上），所以它那一行是「打开」；YouTube 只有年龄限制、会员视频和机器人检查才要 cookie。微博自己取访客 cookie、知乎没有登录处理、中国大学 MOOC 没有 yt-dlp 的提取器，所以都不列。雁课堂归 AutoSlides。
+- 账号列表：B 站在前，然后抖音，可以排序和隐藏（`accountOrder`、`hiddenAccounts`）。抖音不登录也要新的 cookie（打开网站就会设上），所以它那一行是「打开」；YouTube 只有年龄限制、会员视频和机器人检查才要 cookie。微博自己取访客 cookie、知乎没有登录处理、中国大学 MOOC 没有 yt-dlp 的提取器，所以都不列。Yanhekt 归 AutoSlides。
 - 每一行都有「从浏览器导入…」：通过 yt-dlp 的 `--cookies-from-browser` 读已装的浏览器（Firefox 可以；Edge 开着时锁库；Chrome 解不开，对话框会说明换什么办法），或导入 cookies.txt（附开源扩展 Get cookies.txt LOCALLY 的步骤）。只留该网站自己的 cookie；没取到登录 cookie 时说明是浏览器没登录这个网站。
 - 登录窗口是独立窗口，不是主窗口的模态子窗口，可以单独最小化。
 
@@ -62,9 +62,9 @@
 - 现成的课件先拿，拿到就不再运行 AutoSlides Extractor，课件都有时间时也不找屏幕页。
 - 有时间的课件代替屏幕页，用在字幕分组和发给模型的画面里。
 
-### 雁课堂录像（可选特性）
+### Yanhekt 录像（可选特性）
 
-平台的约定放在 `yhkt.py`，主线处理不认识它，只接收「这个视频已经备好的材料」（`processor.Prepared`：课件文件夹，以及视频是不是整个就是屏幕）。默认不开：设置「可选特性」里打开，或 `process --yhkt`。
+平台的约定放在 `yanhekt.py`，主线处理不认识它，只接收「这个视频已经备好的材料」（`processor.Prepared`：课件文件夹，以及视频是不是整个就是屏幕）。默认不开：设置「可选特性」里打开，或 `process --yanhekt`。
 
 - AutoSlides 下载的屏幕录像是 `screen_<名字>.mp4`，旁边的 `slides_<名字>/` 是它做好的课件和时间表，同名的 `screen_<名字>.srt` 照一般视频的方式当字幕。
 - 课件带时间时不通读视频：整个画面就是屏幕，课件就是画面，不读版面、不查场景变化、不抽代表帧，只取一张版面图。几秒处理完。
@@ -84,7 +84,7 @@
 
 ## 八、压缩
 
-- `compress` 重新编码省空间：默认只压缩本程序下载的；用户从硬盘添加的要同意（设置里「也压缩从本地添加的视频」，说明会替换原文件、不保留）；AutoSlides 的雁课堂录像不在这里压。
+- `compress` 重新编码省空间：默认只压缩本程序下载的；用户从硬盘添加的要同意（设置里「也压缩从本地添加的视频」，说明会替换原文件、不保留）；AutoSlides 的 Yanhekt 录像不在这里压。
 - 编码：SVT-AV1 preset 8 CRF 40，分辨率不变（[ADR-0006](adr/0006-svt-av1.md)）。几乎不动的画面（用 `layout.py` 的量法看十分钟）降到每秒 10 帧，动的保持原帧率；96 kbps 以内的 AAC 直接复制，其他音频转 64 kbps AAC；字幕轨和元数据保留。已经是 AV1、HEVC、VP9 的不动。
 - 新文件写在旁边，核对（时长差一秒以内、确实更小）后在同一路径替换，处理文件夹和总结仍属于它；打上注释标签，第二次运行什么都不做。复制出来更大的记为 `not-smaller`，不再试。
 - 每个视频的压缩状态单独记（`compress --check`、`show` 的 `compression`、`collection list` 的每一集），按路径、大小、修改时间存在设置旁的 `compression.json`，列表不用打开每个文件。

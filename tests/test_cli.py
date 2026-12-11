@@ -133,7 +133,7 @@ def test_slides_autoslides_keeps_beside_a_screen_recording_are_taken_with_their_
   (folder / 'timeline.json').write_text(json.dumps({'events': events, 'resolutions': resolutions}), encoding='utf-8')
   workspace = tmp_path / 'work'
   assert (
-    cli.main(['process', str(video), '-o', str(workspace), '--yhkt']) == 1
+    cli.main(['process', str(video), '-o', str(workspace), '--yanhekt']) == 1
   )  # no subtitles: the slides are still taken
   asset = asset_folder(workspace, video.resolve())
   taken = json.loads((asset / 'manifest.json').read_text(encoding='utf-8'))['slide_extraction']
@@ -145,7 +145,7 @@ def test_slides_autoslides_keeps_beside_a_screen_recording_are_taken_with_their_
   assert all((asset / item['path']).is_file() for item in taken['slides'])
 
 
-def test_without_yhkt_such_a_recording_is_processed_like_any_video(sample_video, tmp_path):
+def test_without_yanhekt_such_a_recording_is_processed_like_any_video(sample_video, tmp_path):
   video = tmp_path / 'screen_第1周.mp4'
   video.write_bytes(sample_video.read_bytes())
   _slide_image(sample_video, 1, tmp_path / 'slides_第1周' / 'Slide_001.png')

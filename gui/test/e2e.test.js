@@ -827,12 +827,12 @@ test('settings dialog saves the model through the CLI', async () => {
   await page.waitForFunction(() => document.querySelector('#set-model').value === 'fake-model');
   if (process.env.VA_E2E_EXE) assert.match(await page.textContent('#env-info'), /安装程序自带的 video-agent/);
   await page.fill('#set-model', 'fake-model-2');
-  assert.equal(await page.isChecked('#set-yhkt'), false, 'optional features are off until turned on');
-  await page.check('#set-yhkt');
+  assert.equal(await page.isChecked('#set-yanhekt'), false, 'optional features are off until turned on');
+  await page.check('#set-yanhekt');
   if (!keyBefore) await page.fill('#set-key', 'e2e-test-key');
   await page.click('#save-settings');
   await page.waitForFunction(() => !document.querySelector('#settings').open);
-  await page.waitForFunction(async () => (await window.va.settings()).yhkt === true);
+  await page.waitForFunction(async () => (await window.va.settings()).yanhekt === true);
   let shown;
   for (let i = 0; i < 40 && shown?.model !== 'fake-model-2'; i++) {
     await new Promise((resolve) => setTimeout(resolve, 250));
