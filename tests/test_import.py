@@ -185,8 +185,8 @@ def test_ffmpeg_lists_take_pictures_given_relative_to_the_working_folder(tmp_pat
   )
   # one slide of another size among the rest, as AutoSlides sometimes keeps
   subprocess.run(
-    [media.tool('ffmpeg'), '-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=100x76', '-frames:v', '1']
-    + [str(tmp_path / 'in' / 'p-003.jpg')],
+    [media.tool('ffmpeg'), '-y', '-v', 'error', '-filter_complex', 'testsrc=s=100x76:r=1:d=1[v]', '-map', '[v]']
+    + ['-frames:v', '1', str(tmp_path / 'in' / 'p-003.jpg')],
     check=True,
   )
   monkeypatch.chdir(tmp_path)  # a workspace given as a relative path (`-o some/folder`)
