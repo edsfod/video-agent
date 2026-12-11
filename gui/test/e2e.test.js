@@ -1118,7 +1118,7 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
         item('S0', null, null, 1, '讲者先放测试图案。', [{ path: pictures[0], caption: '测试图案', time: 1 }, { path: pictures[1], caption: '测试图案', time: 2 }]),
         item('S1', 'S0', '展开', 2, '图案在 `00:00:03` 换了一格。', [{ path: pictures[2], caption: '换格以后', time: 3 }]),
       ] },
-      { id: 'U000004', start: 4, end: 8, title: '彩条', kind: '演示', attach: { line: 'L1' }, items: [item('S0', null, null, 5, '然后放彩条。')] },
+      { id: 'U000004', start: 4, end: 8, title: '彩条', kind: '演示', attach: { line: 'L1' }, items: [item('S0', null, null, 5, '然后放彩条，解 $Ax=b$，两次各花 $5 和 $6。')] },
     ],
     lines: [{ id: 'L1', topic: '测试画面', conclusions: [] }],
     edges: [],
@@ -1138,6 +1138,10 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   await page.selectOption('#summary-version-pick', version);
   // the current summary is drawn from data too, so wait for this one's own unit
   await page.waitForSelector('#summary .unit-link:has-text("测试图案")');
+  // A formula written between dollar signs is set as one; two prices in a sentence are not.
+  const said = page.locator('#summary .outline-row', { hasText: '然后放彩条' });
+  assert.equal(await said.locator('.katex').count(), 1);
+  assert.ok((await said.textContent()).includes('两次各花 $5 和 $6'));
   // The id the model put in backticks in 概要 is a link to its unit, not code.
   assert.equal(await page.locator('#summary p a[href="#U000000"]').count(), 1);
   assert.equal(await page.locator('#summary p code', { hasText: 'U000000' }).count(), 0);

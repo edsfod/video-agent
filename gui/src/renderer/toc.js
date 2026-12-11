@@ -2,7 +2,7 @@
 // (summary-view.js marks them with data-toc). Each is a jump to its place, the one being read marked. The reader drags
 // its left edge to set its width and folds it away; the text takes the room left. Both choices are kept.
 
-import { $, element } from './state.js';
+import { $, element, inline } from './state.js';
 
 const NARROWEST = 160; // below this its edge is hard to find again
 const kept = (key) => localStorage.getItem(`summary-toc-${key}`);
@@ -19,7 +19,8 @@ export function renderToc(article) {
       type: 'button',
       className: head.dataset.depth ? 'toc-line' : head.tagName === 'H3' ? 'toc-sub' : '',
       style: `--depth: ${head.dataset.depth || 0}`,
-      textContent: title,
+      // a line of an outline is Markdown, which may hold a formula; a heading is shown as it is drawn
+      innerHTML: head.dataset.toc ? inline(title) : head.innerHTML,
       title,
       onclick: () => head.scrollIntoView({ block: 'start' }),
     });

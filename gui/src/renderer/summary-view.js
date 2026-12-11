@@ -5,7 +5,7 @@
 // The unit's window fills the program's window: the items on the left, the footage on the right. A picture clicked
 // under an item shows there large; a time clicked anywhere plays the video there from that moment.
 
-import { element, fileUrl, joinPath, markdown } from './state.js';
+import { element, fileUrl, inline, joinPath, markdown } from './state.js';
 
 /** @typedef {import('../cli-types').Outlines} Outlines */
 /** @typedef {import('../cli-types').Unit} Unit */
@@ -30,7 +30,6 @@ const clock = (/** @type {number} */ second) => {
   return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(':');
 };
 const seconds = (/** @type {string} */ text) => text.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
-const inline = (/** @type {string} */ text) => DOMPurify.sanitize(/** @type {string} */ (marked.parseInline(text)));
 /**
  * A line of an outline that the table of contents (toc.js) lists too.
  * @param {HTMLElement} line @param {string} title @param {number} depth
@@ -124,7 +123,7 @@ export function renderOutlines(article, found, open, media) {
     element('button', {
       type: 'button',
       className: 'unit-link',
-      textContent: units.get(id)?.title || id,
+      innerHTML: inline(units.get(id)?.title || id),
       onclick: () => openUnit(id, from),
     });
 
@@ -151,7 +150,7 @@ export function renderOutlines(article, found, open, media) {
 
   const points = () =>
     view.points.flatMap((group) => [
-      element('h3', { textContent: group.topic || group.line || '' }),
+      element('h3', { innerHTML: inline(group.topic || group.line || '') }),
       element(
         'ul',
         { className: 'outline' },
@@ -260,7 +259,7 @@ export function renderOutlines(article, found, open, media) {
       openUnit(last.id, last.from, true);
     };
     /** @type {HTMLElement} */ (dialog.querySelector('.unit-title')).replaceChildren(
-      unit.title,
+      element('span', { innerHTML: inline(unit.title) }),
       element('span', { className: 'unit-span', textContent: `${clock(unit.start)}–${clock(unit.end)}` }),
     );
     /** @type {HTMLElement} */ (dialog.querySelector('.unit-where')).textContent = `${unit.kind} · ${where(unit)}`;
@@ -329,7 +328,7 @@ export function renderOutlines(article, found, open, media) {
     return kept.length ? element('ul', {}, kept.map((line) => html('li', line))) : element('p', { textContent: '无' });
   };
   const front = [
-    element('h1', { textContent: data.title }),
+    element('h1', { innerHTML: inline(data.title) }),
     html('p', data.video),
     element('h2', { textContent: '元信息' }),
     listed(data.meta),

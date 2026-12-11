@@ -1,6 +1,8 @@
 // The page's state and the helpers every view uses. Every action runs the Video Agent CLI (or an Agent CLI) through
 // window.va; nothing in the page touches media.
 
+import { useMath } from './math.js';
+
 // An element by id. Typed loosely: each id stands for a known input, button or dialog, which the type checker cannot see.
 /** @type {(id: string) => any} */
 export const $ = (id) => document.getElementById(id);
@@ -110,5 +112,8 @@ export function element(tag, props = {}, children = []) {
  */
 export const failed = (result) => !!result && typeof result === 'object' && 'error' in result && !!result.error;
 
+useMath();
 // Markdown as HTML that is safe to show: summaries, PRIVACY.md and release notes.
 export const markdown = (text) => DOMPurify.sanitize(/** @type {string} */ (marked.parse(text)));
+// The same for a line, such as a title, which may hold a formula.
+export const inline = (/** @type {string} */ text) => DOMPurify.sanitize(/** @type {string} */ (marked.parseInline(text)));
