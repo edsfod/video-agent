@@ -26,7 +26,7 @@ VIEW_FILE = {
     'required': ['AbsolutePath'],
   },
 }
-MAX_TOKENS = 32000  # Anthropic asks for an output allowance; a unit or the whole summary in one reply fits in it
+MAX_TOKENS = 32000  # Anthropic asks for an output allowance: this, where the server does not give the model's
 PICTURES = ('.jpg', '.jpeg', '.png')
 
 

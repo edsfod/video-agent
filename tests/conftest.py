@@ -82,14 +82,15 @@ def sample_video(tmp_path_factory):
 class FakeModel:
   """Serves the scripted JSON replies in order and records each request body."""
 
-  def __init__(self, replies, models=()):
+  def __init__(self, replies, models=(), limit=None):
     self.replies, self.requests, self.models = list(replies), [], list(models)
     model = self
 
     class Handler(BaseHTTPRequestHandler):
       def do_GET(self):  # the model list
         model.requests.append({'path': self.path, 'headers': dict(self.headers), 'body': None})
-        reply = json.dumps({'data': [{'id': name, 'type': 'model'} for name in model.models]}).encode()
+        entry = {'max_tokens': limit} if limit else {}
+        reply = json.dumps({'data': [{'id': name, 'type': 'model'} for name in model.models], **entry}).encode()
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(reply)))
@@ -123,8 +124,8 @@ class FakeModel:
 def fake_model():
   servers = []
 
-  def start(replies, models=()):
-    servers.append(FakeModel(replies, models))
+  def start(replies, models=(), limit=None):
+    servers.append(FakeModel(replies, models, limit))
     return servers[-1]
 
   yield start

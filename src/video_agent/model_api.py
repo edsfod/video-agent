@@ -98,6 +98,24 @@ class Anthropic(Provider):
   name = 'anthropic'
   needs_key = True
 
+  def __init__(self):
+    self.limits = {}
+
+  def output_limit(self, http, config, key):
+    """The most the model may write in one reply, from its entry in the model list; None where a server does not
+    say."""
+    url = f'{config["base_url"]}/v1/models/{config["model"]}'
+    if url not in self.limits:
+      try:
+        reply = http.get(url, headers={'x-api-key': key or '', 'anthropic-version': '2023-06-01'}, timeout=30)
+        limit = int(reply.json().get('max_tokens') or 0) or None
+      except (requests.RequestException, ValueError, TypeError, AttributeError):
+        return None
+      if not reply.ok:
+        return None
+      self.limits[url] = limit
+    return self.limits[url]
+
   def models_request(self, config, key):
     return f'{config["base_url"]}/v1/models?limit=1000', {'x-api-key': key or '', 'anthropic-version': '2023-06-01'}
 
@@ -126,10 +144,11 @@ class Anthropic(Provider):
       blocks = [dict(block) for block in last['content']]
       blocks[-1]['cache_control'] = {'type': 'ephemeral'}
       messages = [*messages[:-1], {**last, 'content': blocks}]
-    body = {'model': config['model'], 'max_tokens': max_tokens, 'system': system, 'messages': messages}
-    if config.get('effort'):
-      budget = THINKING_BUDGET[config['effort']]
-      body |= {'max_tokens': max_tokens + budget, 'thinking': {'type': 'enabled', 'budget_tokens': budget}}
+    budget = THINKING_BUDGET[config['effort']] if config.get('effort') else 0
+    allowance = self.output_limit(http, config, key) or max_tokens + budget
+    body = {'model': config['model'], 'max_tokens': allowance, 'system': system, 'messages': messages}
+    if budget:
+      body['thinking'] = {'type': 'enabled', 'budget_tokens': budget}
     if tools:
       body['tools'] = [
         {'name': tool['name'], 'description': tool['description'], 'input_schema': tool['schema']} for tool in tools
@@ -154,6 +173,7 @@ class Anthropic(Provider):
 
 class OpenAICompatible(Provider):
   name = 'openai'
+  max_output: int | None = None  # max_tokens is not sent: the server's own limit applies
 
   def models_request(self, config, key):
     return f'{config["base_url"]}/models', {'Authorization': f'Bearer {key}'} if key else {}
@@ -180,12 +200,14 @@ class OpenAICompatible(Provider):
     return messages
 
   def send(self, http, config, key, system, messages, tools, *, max_tokens=16000, cache=False):
-    # max_tokens is not sent: the server's own limit applies; prompt caching is automatic where a server has it
+    # prompt caching is automatic where a server has it
     url = f'{config["base_url"]}/chat/completions'
     headers = {'Authorization': f'Bearer {key}'} if key else {}
     body = {'model': config['model'], 'messages': [{'role': 'system', 'content': system}, *messages]}
     if config.get('effort'):
       body['reasoning_effort'] = config['effort']
+    if self.max_output:
+      body['max_tokens'] = self.max_output
     if tools:
       body['tools'] = [
         {
@@ -237,6 +259,7 @@ class DeepSeek(OpenAICompatible):
 
   name = 'deepseek'
   needs_key = True
+  max_output = 393216  # the model's maximum; unset, a thinking reply stops at 64K tokens, thinking included
 
 
 PROVIDERS = {provider.name: provider for provider in (Anthropic(), OpenAICompatible(), DeepSeek())}

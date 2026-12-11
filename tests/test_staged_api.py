@@ -58,7 +58,7 @@ def test_an_anthropic_turn_opens_pictures_in_the_folder_and_goes_on_in_its_conve
   assert (found['calls'], found['tools'], found['tool_names']) == (2, 2, {'view_file': 2})
   assert found['usage'] == {'input': 125, 'cache_read': 120, 'output': 70, 'thinking': 0}
   assert len(found['denied']) == 1 and 'secret.txt' in found['denied'][0]
-  first, second = (request['body'] for request in server.requests[:2])
+  first, second = [request['body'] for request in server.requests if request['body']][:2]
   assert first['tools'][0]['name'] == 'view_file' and first['max_tokens'] == staged_api.MAX_TOKENS
   assert first['messages'][0]['content'][-1]['cache_control'] == {'type': 'ephemeral'}
   results = second['messages'][-1]['content']
@@ -70,7 +70,7 @@ def test_an_anthropic_turn_opens_pictures_in_the_folder_and_goes_on_in_its_conve
 
   again = channel.turn('改这些', asset, log, conversation=found['conversation'], model='fix-model')
   assert again['conversation'] == found['conversation'] and again['response'] == '改好了'
-  third = server.requests[2]['body']
+  third = [request['body'] for request in server.requests if request['body']][2]
   assert third['model'] == 'fix-model'
   assert [m['role'] for m in third['messages']] == ['user', 'assistant', 'user', 'assistant', 'user']
   assert third['messages'][-1]['content'][-1]['text'] == '改这些'
@@ -115,6 +115,17 @@ def test_an_openai_compatible_turn_sends_the_pictures_after_the_tool_messages(fo
   assert [m['role'] for m in messages[1:]] == ['user', 'assistant', 'tool', 'user']
   assert messages[2]['reasoning_content'] == '先看总图'  # DeepSeek refuses a tool round without its thinking
   assert messages[-1]['content'][1]['image_url']['url'].startswith('data:image/jpeg;base64,')
+
+
+def test_the_output_limit_is_the_models_maximum(folder, fake_model, no_proxy):
+  asset, log = folder
+  claude = fake_model([{'stop_reason': 'end_turn', 'content': [], 'usage': {}}], limit=128000)
+  staged_api.Channel(config('anthropic', claude.url), 'k').turn('写', asset, log)
+  assert [r['path'] for r in claude.requests] == ['/v1/models/test-model', '/v1/messages']
+  assert claude.requests[1]['body']['max_tokens'] == 128000
+  deepseek = fake_model([{'choices': [{'message': {'content': '好'}, 'finish_reason': 'stop'}], 'usage': {}}])
+  staged_api.Channel(config('deepseek', deepseek.url), 'k').turn('写', asset, log)
+  assert deepseek.requests[0]['body']['max_tokens'] == 393216
 
 
 def test_a_model_the_provider_does_not_have_stops_the_run_and_a_cut_reply_fails_the_turn(folder, fake_model, no_proxy):

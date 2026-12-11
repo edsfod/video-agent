@@ -1200,7 +1200,7 @@ class Run:
         transcript='\n'.join(lines),
       )
       if not (found := self.turn('ONE', prompt)):
-        raise StagedError('那个对话没有交出总结；再运行同一条命令接着写')
+        raise StagedError('那个对话没有交出总结；再运行同一条命令重写')
       with LOCK:
         self.record['conversation'] = found['conversation']
       self.save()
