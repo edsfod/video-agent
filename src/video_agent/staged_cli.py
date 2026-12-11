@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import tomllib
 import uuid
@@ -216,9 +217,9 @@ class Grok(_Messages):
 
 class Codex(Channel):
   """Codex 0.177.0. Neither its shell nor its sub-agents are on, and its sandbox is read-only, so the tool it has for
-  writing files writes nothing. The script runner that carries view_image stays: without it no picture opens. The
-  user's config is not read, apart from the address of its backend; the login is. Nor does a turn carry this computer's
-  skills, permissions or environment."""
+  writing files writes nothing. It is given its own list of models, changed so that view_image is a tool of its own
+  and no script environment is on. The user's config is not read, apart from the address of its backend; the login is.
+  Nor does a turn carry this computer's skills, permissions or environment."""
 
   NAME = PROGRAM = 'codex'
   TOOL = 'view_image'
@@ -238,8 +239,8 @@ class Codex(Channel):
     'hooks',
     'goals',
   )
-  # Settings that keep text out of every turn. A version that does not know one stops before it asks the model, so the
-  # turn is run again without it.
+  # Settings that keep text out of every turn. A version that does not know one of them, or the list of models, stops
+  # before it asks the model, so the turn is run again without it.
   QUIET = (
     'include_permissions_instructions',
     'include_apps_instructions',
@@ -251,14 +252,19 @@ class Codex(Channel):
   def __init__(self, model=None, effort=None):
     super().__init__(model, effort)
     self.unknown = set()
+    self.listed, self.listing = False, threading.Lock()
 
   def turn(self, prompt, workspace, log, **how):
+    with self.listing:  # units are written side by side; one of them fetches
+      if not self.listed:
+        _codex_fetch_models(self.program())
+        self.listed = True
     while True:
       try:
         return super().turn(prompt, workspace, log, **how)
       except ChannelError as error:
         refused = re.search(r'unknown configuration field `([^`]+)`', str(error))
-        if not refused or refused[1] not in self.QUIET:
+        if not refused or refused[1] not in (*self.QUIET, 'model_catalog_json'):
           raise
         self.unknown.add(refused[1])
 
@@ -279,6 +285,8 @@ class Codex(Channel):
       args += ['-c', setting]
     if address := _codex_address():
       args += ['-c', f'chatgpt_base_url={json.dumps(address)}']
+    if 'model_catalog_json' not in self.unknown and (listed := _codex_models(folder)):
+      args += ['-c', f'model_catalog_json={json.dumps(str(listed))}']
     for feature in self.OFF:
       args += ['--disable', feature]
     args += ['-m', model] if model else []
@@ -322,12 +330,54 @@ class Codex(Channel):
     }
 
 
+def _codex_home():
+  return Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex')
+
+
+def _codex_fetch_models(program):
+  """Codex given a list of models fetches none, so one older than a day is fetched first; no model is asked."""
+  cache = _codex_home() / 'models_cache.json'
+  if not program or (cache.is_file() and time.time() - cache.stat().st_mtime < 86400):
+    return
+  try:
+    subprocess.run(
+      [program, 'debug', 'models'],
+      stdin=subprocess.DEVNULL,
+      capture_output=True,
+      timeout=60,
+      check=False,
+      creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+    )
+  except (OSError, subprocess.TimeoutExpired):
+    pass  # the old list, or none, does
+
+
+def _codex_models(folder):
+  """Codex's list of models with every tool called directly, written into `folder`; None when this computer has no
+  list. As served, view_image is called from code in a script environment, whose tool definitions are several times as
+  long."""
+  direct = {
+    'tool_mode': None,
+    'multi_agent_version': None,
+    'experimental_supported_tools': [],
+    'supports_search_tool': False,
+  }
+  try:
+    models = json.loads((_codex_home() / 'models_cache.json').read_text(encoding='utf-8'))['models']
+    text = json.dumps({'models': [model | direct for model in models]})
+  except (OSError, ValueError, KeyError, TypeError):
+    return None
+  path = Path(folder) / 'codex-models.json'
+  if not path.is_file() or path.read_text(encoding='utf-8') != text:
+    files.write_text(path, text)
+  return path
+
+
 def _codex_address():
   """The backend address the user's config names, or None. Without it a run that ignores the config would go around
   the address the user chose."""
-  home = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex')
   try:
-    return tomllib.loads((home / 'config.toml').read_text(encoding='utf-8-sig')).get('chatgpt_base_url')
+    return tomllib.loads((_codex_home() / 'config.toml').read_text(encoding='utf-8-sig')).get('chatgpt_base_url')
   except (OSError, ValueError):
     return None
 

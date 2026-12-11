@@ -72,6 +72,17 @@ def test_codex_goes_to_the_address_the_user_s_config_names(tmp_path, codex_home)
   assert '-c chatgpt_base_url="https://example.test/api/"' in said()
 
 
+def test_codex_is_given_its_models_with_every_tool_called_directly(tmp_path, codex_home):
+  command = lambda: ' '.join(staged_cli.Codex().command('写', tmp_path, tmp_path, None, None)[0])
+  assert 'model_catalog_json' not in command()
+  codex_home.mkdir()
+  model = {'slug': 'm', 'tool_mode': 'code_mode_only', 'experimental_supported_tools': ['clock'], 'kept': 1}
+  (codex_home / 'models_cache.json').write_text(json.dumps({'models': [model]}), encoding='utf-8')
+  assert 'model_catalog_json=' in command()
+  [given] = json.loads((tmp_path / 'codex-models.json').read_text(encoding='utf-8'))['models']
+  assert (given['tool_mode'], given['experimental_supported_tools'], given['kept']) == (None, [], 1)
+
+
 def test_a_codex_that_does_not_know_a_setting_is_run_again_without_it(tmp_path):
   script = (
     'import sys\n'

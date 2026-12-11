@@ -92,7 +92,7 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 ### agy 命令行
 
 - 模型 `gemini-4-hydrogen-high`，Gemini 4 里快的一档（`gemini-3.8-flash` 只给 Enterprise 账号）；单元的修改轮用同一个模型的 medium（只处理列出的问题，medium 做得和 high 一样，用量少三分之一，这是在 3.8 Flash 上量的）。都可以在命令行和总结页改。agy 不认识的模型，第一轮就停下并写明（`staged_agy.ModelError`），不逐个单元重试。
-- 每轮是一次 `agy --model <模型> --agent reader --input-format stream-json --output-format stream-json --print-timeout 1800s [--conversation <id>]`，提示从标准输入送。在视频文件夹里运行，自定义 agent 和钩子写在它的 `.agents/` 里：
+- 每轮是一次 `agy --model <模型> --agent reader --input-format stream-json --output-format stream-json --print-timeout 1800s [--conversation <id>]`，提示从标准输入送。子进程带环境变量 `REINS_SUBTASK=1`（认得它的会话钩子不往对话里插提醒）。在视频文件夹里运行，自定义 agent 和钩子写在它的 `.agents/` 里：
   - agent `reader` 只声明 `view_file`（模型看到的名字是 `read_file`，系统提示里写明两者是一个），带 `excludeDefaultComponents: true`：系统提示只有自己的正文，默认内容（技能清单、工作区信息等）都不带。工作区路径也跟着没了，而画面清单给的是相对视频文件夹的路径，所以正文写明相对哪个文件夹；不写，模型逐个目录试，几次失败就到了被拒上限；
   - agy 照样执行模型发出的未声明工具，无头模式读工作区外的文件会卡在权限上、整轮没有回答，所以挂一个 PreToolUse 钩子 `video-agent _staged-gate <视频文件夹>`：视频文件夹里的读文件放行，其余一律拒绝并给出理由，模型收到理由后接着作答。
 - 用量取这一轮每次调用的 `usage` 相加：接着原对话时，结果里的用量是整个对话的累计。以 ERROR 结束的调用（agy 自己重来）也计入，另记次数。
@@ -123,7 +123,7 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 | 命令行 | 给模型留的工具 | 怎么限制 | 注意 |
 |---|---|---|---|
 | claude | `Read` | `--tools Read`；不读用户的设置（没有钩子、MCP、技能、`CLAUDE.md`），登录照用；关掉订阅登录时它自己带上的顾问工具（`CLAUDE_CODE_DISABLE_ADVISOR_TOOL`，会另调一个模型） | |
-| codex | `view_image`（经它的脚本环境） | 关掉 shell、子代理等功能；沙箱只读，它留着的写文件工具写不进去；本机的技能清单、权限说明、环境信息不带进对话 | 脚本环境不能关，关了图也打不开。续接时报的用量是整个对话的累计，减去上一次的。不读用户的配置，只从 `CODEX_HOME` 的 `config.toml` 取 `chatgpt_base_url` 带上，否则请求绕过用户指定的地址。旧版不认得不带进对话的某个设置时，发请求前就报错退出，去掉那一项重跑 |
+| codex | `view_image` | 关掉 shell、子代理等功能；沙箱只读，它留着的写文件工具写不进去；本机的技能清单、权限说明、环境信息不带进对话 | 随服务器的模型清单，`view_image` 要经脚本环境用代码调，工具定义长几倍：把本机缓存的清单改成工具直接调用后用 `model_catalog_json` 带上（缓存超过一天先 `codex debug models` 取一次；本机没有缓存就不带）。续接时报的用量是整个对话的累计，减去上一次的。不读用户的配置，只从 `CODEX_HOME` 的 `config.toml` 取 `chatgpt_base_url` 带上，否则请求绕过用户指定的地址。旧版不认得不带进对话的某个设置时，发请求前就报错退出，去掉那一项重跑 |
 | pi | `read` | `--tools read`，不加载扩展、技能、提示模板和 `AGENTS.md` | 连不上模型时退出码仍是 0，看事件里的 `stopReason` |
 | grok | `read_file` | `--tools read_file`，去掉通往 MCP 工具的两个工具，关掉从 Claude Code、Cursor 带来的规则、技能和 MCP | |
 | hermes | `vision_analyze` | 只开 `vision` 工具组，`--ignore-rules` | 不收系统提示，说明放在第一条消息开头；用量从它的会话记录里读 |

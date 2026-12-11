@@ -118,6 +118,8 @@ def _turn(prompt, workspace, log, conversation, model, limit_s):
       stdout=subprocess.PIPE,
       stderr=subprocess.PIPE,
       cwd=workspace,
+      # a session hook that reads it leaves its reminders out of this conversation; with no such hook nothing reads it
+      env=os.environ | {'REINS_SUBTASK': '1'},
       text=True,
       encoding='utf-8',
       errors='replace',
