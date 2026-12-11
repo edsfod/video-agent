@@ -178,7 +178,8 @@ video-agent frame "D:\Videos\lecture.mp4" 1:10 00:41:20 --output "D:\Video-Work"
 ```text
 video-agent summarize VIDEO [-o WORKSPACE] [--channel agy|api|claude|codex|pi|grok|hermes|dsh] [--model NAME] [--fix-model NAME] [--restart]
                       [--one-conversation] [--make-current]
-                      [--provider anthropic|openai|deepseek] [--base-url URL] [--effort low|medium|high]   # 只对 --channel api
+                      [--provider anthropic|openai|deepseek] [--base-url URL]   # 只对 --channel api
+                      [--effort LEVEL]                                      # api 和命令行通道
 video-agent summarize VIDEO --import FILE|- [--chat] [--source S] [--note N] [--make-current]
 ```
 
@@ -192,7 +193,7 @@ video-agent summarize VIDEO --import FILE|- [--chat] [--source S] [--note N] [--
 | `--one-conversation` | 关 | 一个对话写完整篇（分单元、各单元、全局一次交出），检查和修改照旧，给短视频用。没跑完的运行按开始时的方式接着跑。视频 20 分钟以内而没加它、或更长却加了它时，进度里提一句，照样按参数跑 |
 | `--provider` | 用 `config` 设的（起初是 `anthropic`） | `anthropic` 用 Messages API；`openai` 用任何 OpenAI 兼容的 Chat Completions API；`deepseek` 是 DeepSeek 的 OpenAI 兼容接口，默认模型 `deepseek-flash`（能看图、调工具） |
 | `--base-url URL` | 用 `config` 设的，否则服务商的官方地址 | 例如 Ollama 的 `http://127.0.0.1:11434/v1` |
-| `--effort low\|medium\|high` | 不传 | 模型想多深（见 `models`） |
+| `--effort LEVEL` | 不传 | 模型想多深。`api`：`low`、`medium`、`high`（见 `models`）；`claude`、`codex`、`pi`、`grok`、`hermes`：各自命令行认的档位；`agy` 的档位写在模型名里 |
 | `--make-current`, `--overwrite` | 关 | 新文字成为当前的 `总结.md`，被替换的存成版本。不加时，已有总结旁边的新文字存成版本（见 `versions`） |
 | `--import FILE` | 无 | 不写，保存别处写的文字：一个文件，`-` 表示标准输入 |
 | `--chat` | 关 | 和 `--import` 一起用：这是网页 AI 对 `pack` 给的那条消息的回答（见 `pack`） |

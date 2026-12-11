@@ -332,8 +332,12 @@ button.way-card { display: flex; flex-direction: column; align-items: flex-start
 .auto-fields label { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; font-size: 12.5px; color: var(--text-muted); }
 .auto-fields select, .auto-fields input { width: 100%; min-width: 0; font-size: 14px; color: var(--text); }
 .route-model { display: contents; }
-#route-model-note:empty { display: none; }
-#route-model-note { margin: 8px 0 0; }
+#route-model-note:empty, #batch-model-note:empty { display: none; }
+#route-model-note, #batch-model-note { margin: 8px 0 0; }
+.settings.batch { width: min(680px, 92vw); }
+.batch-videos { max-height: 38vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 4px; }
+.settings .batch-videos label { flex-direction: row; align-items: center; gap: 8px; margin: 0; padding: 4px 8px; flex: none; }
+.batch-videos .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auto-run { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: flex-end; margin-top: 12px; }
 #route-note { flex: 1 1 260px; margin: 0; }
 .limit { display: flex; gap: 6px; align-items: center; color: var(--text-muted); font-size: 13px; white-space: nowrap; }

@@ -66,32 +66,40 @@ export const summaryWay = (route, video) => {
   return { one, name: one ? `一个对话 ${{ staged: 'agy', api: '模型 API' }[route] || route}` : routeName(route) };
 };
 
-function renderWay(video) {
-  const shown = STAGED_ROUTES.includes(String(state.route));
-  $('route-way-label').hidden = !shown;
+// Who writes and how: on the summary page and in a collection's 总结 dialog (lists.js), the same saved choices in
+// controls whose ids begin with `prefix`.
+/**
+ * @typedef {object} Fields
+ * @property {'route' | 'batch'} prefix
+ * @property {() => string | null} route the writer chosen
+ * @property {(route: string) => void} choose another writer was chosen
+ * @property {() => number | undefined} seconds the video's length; undefined for several videos
+ * @property {() => void} [changed] after a choice is saved
+ */
+const field = (/** @type {Fields} */ fields, /** @type {string} */ name) => $(`${fields.prefix}-${name}`);
+
+function renderWay(/** @type {Fields} */ fields) {
+  const shown = STAGED_ROUTES.includes(String(fields.route()));
+  field(fields, 'way-label').hidden = !shown;
   if (!shown) return;
-  const seconds = video?.info?.duration_s;
-  const byLength = seconds ? `按时长（${Math.round(seconds / 60)} 分钟：${WAYS[suggestedWay(seconds)]}）` : '按时长';
-  $('route-way').replaceChildren(
+  const seconds = fields.seconds();
+  const byLength = seconds ? `按时长（${Math.round(seconds / 60)} 分钟：${WAYS[suggestedWay(seconds)]}）` : '按时长（超过 20 分钟的分单元写）';
+  field(fields, 'way').replaceChildren(
     element('option', { value: '', textContent: byLength }),
     ...Object.entries(WAYS).map(([value, label]) => element('option', { value, textContent: label })),
   );
-  $('route-way').value = state.settings.stagedWay || '';
+  field(fields, 'way').value = state.settings.stagedWay || '';
 }
-$('route-way').onchange = () => saveRouteChoice({ stagedWay: $('route-way').value });
 const modelLists = {};
 
-async function saveRouteChoice(changes) {
-  state.settings = await window.va.saveSettings(changes);
-}
-
-async function renderModel() {
-  const route = state.route;
-  $('route-model-label').hidden = !route || !modelTakes(route);
+async function renderModel(/** @type {Fields} */ fields) {
+  const route = fields.route();
+  field(fields, 'model-label').hidden = !route || !modelTakes(route);
   if (!route || !modelTakes(route)) return;
-  const select = $('route-model');
+  const select = field(fields, 'model');
+  const custom = field(fields, 'model-custom');
   const fill = (list, note) => {
-    if (route !== state.route) return; // another route was chosen meanwhile
+    if (route !== fields.route()) return; // another route was chosen meanwhile
     const saved = modelFor(route);
     const known = list.models.some((model) => model.value === saved);
     select.replaceChildren(
@@ -103,29 +111,29 @@ async function renderModel() {
       element('option', { value: CUSTOM_MODEL, textContent: '自定义…' }),
     );
     select.value = !saved ? '' : known ? saved : CUSTOM_MODEL;
-    $('route-model-custom').hidden = select.value !== CUSTOM_MODEL;
-    if (select.value === CUSTOM_MODEL) $('route-model-custom').value = saved;
+    custom.hidden = select.value !== CUSTOM_MODEL;
+    if (select.value === CUSTOM_MODEL) custom.value = saved;
     // A model may list the levels it takes; otherwise the route's list is for all.
     const levels = list.models.find((model) => model.value === saved)?.efforts || list.efforts;
-    $('route-effort-label').hidden = !levels.length;
-    $('route-effort').replaceChildren(
+    field(fields, 'effort-label').hidden = !levels.length;
+    field(fields, 'effort').replaceChildren(
       element('option', { value: '', textContent: '默认' }),
       ...levels.map((level) => element('option', { value: level, textContent: level })),
     );
-    $('route-effort').value = levels.includes(effortFor(route)) ? effortFor(route) : '';
-    $('route-model-note').textContent = note || '';
-    $('route-fix-model-label').hidden = route !== 'staged';
-    $('route-fix-model-custom').hidden = true;
+    field(fields, 'effort').value = levels.includes(effortFor(route)) ? effortFor(route) : '';
+    field(fields, 'model-note').textContent = note || '';
+    field(fields, 'fix-model-label').hidden = route !== 'staged';
+    field(fields, 'fix-model-custom').hidden = true;
     if (route === 'staged') {
       const fix = modelFor(FIX_ROUTE);
-      $('route-fix-model').replaceChildren(
+      field(fields, 'fix-model').replaceChildren(
         element('option', { value: '', textContent: '默认（gemini-4-hydrogen-medium）' }),
         ...list.models.map((model) => element('option', { value: model.value, textContent: model.label })),
         element('option', { value: CUSTOM_MODEL, textContent: '自定义…' }),
       );
-      $('route-fix-model').value = !fix ? '' : list.models.some((model) => model.value === fix) ? fix : CUSTOM_MODEL;
-      $('route-fix-model-custom').hidden = $('route-fix-model').value !== CUSTOM_MODEL;
-      if (!$('route-fix-model-custom').hidden) $('route-fix-model-custom').value = fix;
+      field(fields, 'fix-model').value = !fix ? '' : list.models.some((model) => model.value === fix) ? fix : CUSTOM_MODEL;
+      field(fields, 'fix-model-custom').hidden = field(fields, 'fix-model').value !== CUSTOM_MODEL;
+      if (!field(fields, 'fix-model-custom').hidden) field(fields, 'fix-model-custom').value = fix;
     }
   };
   if (!modelLists[route]) {
@@ -138,41 +146,65 @@ async function renderModel() {
   fill(list, list.error ? `读不到模型列表：${list.error}。可以选「自定义…」自己填。` : unread);
 }
 
-$('route-model').onchange = async () => {
-  const custom = $('route-model').value === CUSTOM_MODEL;
-  $('route-model-custom').hidden = !custom;
-  if (custom) return $('route-model-custom').focus();
-  await saveRouteChoice({ routeModels: { ...(state.settings.routeModels || {}), [String(state.route)]: $('route-model').value } });
-  renderModel(); // the thinking levels may follow the model
+export function bindFields(/** @type {Fields} */ fields) {
+  const save = async (changes) => {
+    state.settings = await window.va.saveSettings(changes);
+    fields.changed?.();
+  };
+  const keep = (/** @type {'routeModels' | 'routeEfforts'} */ key, /** @type {string} */ route, /** @type {string} */ value) =>
+    save({ [key]: { ...(state.settings[key] || {}), [route]: value } });
+  field(fields, 'writer').onchange = () => fields.choose(field(fields, 'writer').value);
+  field(fields, 'way').onchange = () => save({ stagedWay: field(fields, 'way').value });
+  field(fields, 'model').onchange = async () => {
+    const custom = field(fields, 'model').value === CUSTOM_MODEL;
+    field(fields, 'model-custom').hidden = !custom;
+    if (custom) return field(fields, 'model-custom').focus();
+    await keep('routeModels', String(fields.route()), field(fields, 'model').value);
+    renderModel(fields); // the thinking levels may follow the model
+  };
+  field(fields, 'model-custom').onchange = () => keep('routeModels', String(fields.route()), field(fields, 'model-custom').value.trim());
+  field(fields, 'fix-model').onchange = () => {
+    const custom = field(fields, 'fix-model').value === CUSTOM_MODEL;
+    field(fields, 'fix-model-custom').hidden = !custom;
+    if (custom) return field(fields, 'fix-model-custom').focus();
+    keep('routeModels', FIX_ROUTE, field(fields, 'fix-model').value);
+  };
+  field(fields, 'fix-model-custom').onchange = () => keep('routeModels', FIX_ROUTE, field(fields, 'fix-model-custom').value.trim());
+  field(fields, 'effort').onchange = () => keep('routeEfforts', String(fields.route()), field(fields, 'effort').value);
+}
+
+export function renderFields(/** @type {Fields} */ fields) {
+  renderWriter(fields);
+  renderModel(fields);
+  renderWay(fields);
+}
+
+/** @type {Fields} */
+const PAGE = {
+  prefix: 'route',
+  route: () => state.route,
+  choose: (route) => {
+    state.route = state.autoRoute = route;
+    renderSetup(current());
+  },
+  seconds: () => current()?.info?.duration_s,
 };
-$('route-model-custom').onchange = () =>
-  saveRouteChoice({ routeModels: { ...(state.settings.routeModels || {}), [String(state.route)]: $('route-model-custom').value.trim() } });
-$('route-fix-model').onchange = () => {
-  const custom = $('route-fix-model').value === CUSTOM_MODEL;
-  $('route-fix-model-custom').hidden = !custom;
-  if (custom) return $('route-fix-model-custom').focus();
-  saveRouteChoice({ routeModels: { ...(state.settings.routeModels || {}), [FIX_ROUTE]: $('route-fix-model').value } });
-};
-$('route-fix-model-custom').onchange = () =>
-  saveRouteChoice({ routeModels: { ...(state.settings.routeModels || {}), [FIX_ROUTE]: $('route-fix-model-custom').value.trim() } });
-$('route-effort').onchange = () =>
-  saveRouteChoice({ routeEfforts: { ...(state.settings.routeEfforts || {}), [String(state.route)]: $('route-effort').value } });
+
+// The writer 程序自动写 starts with: the one used last, else the first that is there.
+export const autoRoute = () =>
+  [state.autoRoute, 'staged', 'api'].find((route) => route && !routeOff(route) && !routeMissing(route)) || 'api';
 
 // Who writes: nothing is chosen for the user, who first says which of the two ways.
 function chooseWay(way) {
   if (way === 'web') state.route = 'copy';
-  else {
-    const usable = (route) => route && !routeOff(route) && !routeMissing(route);
-    state.route = [state.autoRoute, 'staged', 'api'].find(usable) || 'api';
-    state.autoRoute = state.route;
-  }
+  else state.route = state.autoRoute = autoRoute();
   // Only the setup above changes: the text below is the same whichever writes the next one.
   renderSetup(current());
 }
 for (const button of $$('[data-way]')) button.onclick = () => chooseWay(button.dataset.way);
 
-async function renderWriter() {
-  const select = $('route-writer');
+async function renderWriter(/** @type {Fields} */ fields) {
+  const select = field(fields, 'writer');
   const option = (route, name) => element('option', { value: route, textContent: name, disabled: routeMissing(route) });
   const names = (api) => ({
     ...COMMAND_LINES,
@@ -181,20 +213,20 @@ async function renderWriter() {
     deepseek: 'DeepSeek 网页',
   });
   const fill = (api) => {
-    // A command line not installed is left out; agy, the first way, stays and says it was not found.
-    const offered = AUTO_ROUTES.filter((route) => !routeOff(route) && !(route in COMMAND_LINES && routeMissing(route)));
+    // A command line not installed is left out; agy, the first way, stays and says it was not found. DeepSeek's web
+    // chat opens a window for each video, so it is offered for one video only.
+    const offered = AUTO_ROUTES.filter(
+      (route) => !routeOff(route) && !(route in COMMAND_LINES && routeMissing(route)) && !(route === 'deepseek' && fields.prefix === 'batch'),
+    );
     select.replaceChildren(...offered.map((route) => option(route, names(api)[route])));
-    select.value = String(state.route);
+    select.value = String(fields.route());
     select.title = routeMissing('staged') ? '没有找到 agy（winget install Google.AntigravityCLI）' : '';
   };
   fill('');
   const api = await providerName();
-  if (AUTO_ROUTES.includes(String(state.route))) fill(api);
+  if (AUTO_ROUTES.includes(String(fields.route()))) fill(api);
 }
-$('route-writer').onchange = () => {
-  state.route = state.autoRoute = $('route-writer').value;
-  renderSetup(current());
-};
+bindFields(PAGE);
 
 // The chat way: which message is next, where it goes, and the two ways out of a conversation that went wrong.
 function renderWeb(video) {
@@ -245,9 +277,7 @@ export function renderSetup(video) {
   $('open-summary').hidden = !info?.summary;
   if (way === 'web') renderWeb(video);
   if (way !== 'auto') return;
-  renderWriter();
-  renderModel();
-  renderWay(video);
+  renderFields(PAGE);
   $('route-note').textContent = ROUTE_NOTES[String(state.route)] || '';
   $('run-summary').disabled = !info?.processed;
   $('run-summary').textContent = info?.summary ? '重新生成总结' : '生成总结';

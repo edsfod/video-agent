@@ -101,3 +101,20 @@ def test_a_program_that_is_not_there_stops_the_run(tmp_path, monkeypatch):
   monkeypatch.setattr(staged_cli.shutil, 'which', lambda name: None)
   with pytest.raises(staged_agy.ModelError, match='找不到 claude'):
     staged_cli.Claude().turn('写', tmp_path, tmp_path / 'run' / 'log' / 'ONE.log')
+
+
+@pytest.mark.parametrize(
+  ('name', 'given'),
+  [
+    ('claude', '--effort high'),
+    ('codex', 'model_reasoning_effort="high"'),
+    ('pi', '--thinking high'),
+    ('grok', '--reasoning-effort high'),
+    ('hermes', '--reasoning high'),
+  ],
+)
+def test_the_thinking_level_goes_to_each_command_line_in_its_own_words(tmp_path, name, given):
+  for conversation in (None, 'c1'):
+    args, _ = staged_cli.CHANNELS[name](None, 'high').command('写', tmp_path, tmp_path, conversation, None)
+    assert given in ' '.join(args)
+  assert given not in ' '.join(staged_cli.CHANNELS[name]().command('写', tmp_path, tmp_path, None, None)[0])

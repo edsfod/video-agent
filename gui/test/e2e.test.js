@@ -683,7 +683,19 @@ devTest('a collection lists its videos, follows a list and compresses its videos
   await page.click('#collection-add');
   await page.waitForSelector('#collection-members .member .badge:text("已总结")');
   assert.match(await page.textContent('#collection-list'), /测试合集1 集/);
-  assert.equal(await page.isDisabled('#collection-summarize-all'), true, 'the one video has a summary');
+  // 总结… says which videos and how before anything starts; one summarized already is offered but not ticked.
+  await page.click('#collection-summarize-all');
+  await page.waitForSelector('#batch-dialog[open]');
+  assert.equal(await page.isChecked('#batch-videos input'), false);
+  assert.equal(await page.isDisabled('#batch-start'), true);
+  await page.selectOption('#batch-writer', 'api');
+  await page.selectOption('#batch-way', 'staged');
+  await page.check('#batch-videos input');
+  assert.match(await page.textContent('#batch-plan'), /总结 1 集：1 集分单元写.*另存为一个版本/);
+  await page.selectOption('#batch-way', 'one');
+  await page.waitForFunction(() => document.querySelector('#batch-plan').textContent.includes('0 集分单元写，1 集一个对话写完'));
+  await page.selectOption('#batch-way', '');
+  await page.click('#batch-dialog button[value=cancel]');
   // Following a list keeps its link for later checks; nothing is downloaded until 检查新视频.
   assert.equal(await page.isVisible('#collection-follow-form'), true);
   await page.fill('#collection-follow-url', 'https://example.com/list');

@@ -41,12 +41,14 @@ def _events(stdout):
 
 
 class Channel:
-  """One of the programs below, with the model every turn is run with (None: the program's own default)."""
+  """One of the programs below, with the model and thinking level every turn is run with (None: the program's own
+  default). The levels are each program's; it says so itself when it does not know one."""
 
   NAME = PROGRAM = TOOL = INSTALL = ''
 
-  def __init__(self, model=None):
+  def __init__(self, model=None, effort=None):
     self.MODEL = self.FIX_MODEL = model or DEFAULT
+    self.effort = effort
 
   def program(self):
     return shutil.which(self.PROGRAM)
@@ -180,6 +182,7 @@ class Claude(_Messages):
     args = ['-p', '--output-format', 'stream-json', '--verbose', '--system-prompt', _system(self.TOOL)]
     args += ['--tools', self.TOOL, '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands']
     args += ['--model', model] if model else []
+    args += ['--effort', self.effort] if self.effort else []
     args += ['--resume', conversation] if conversation else []
     return args, prompt
 
@@ -203,6 +206,7 @@ class Grok(_Messages):
     args += ['--tools', self.TOOL, '--disallowed-tools', 'search_tool,use_tool', '--deny', 'MCPTool']
     args += ['--no-subagents', '--no-plan', '--disable-web-search', '--permission-mode', 'dontAsk']
     args += ['--model', model] if model else []
+    args += ['--reasoning-effort', self.effort] if self.effort else []
     args += ['--resume', conversation] if conversation else ['--session-id', str(uuid.uuid4())]
     return args + ['--prompt-file', str(asked)], None
 
@@ -248,6 +252,7 @@ class Codex(Channel):
     for feature in self.OFF:
       args += ['--disable', feature]
     args += ['-m', model] if model else []
+    args += ['-c', f'model_reasoning_effort={json.dumps(self.effort)}'] if self.effort else []
     return (['exec', 'resume', *args, conversation, '-'] if conversation else ['exec', *args, '-']), prompt
 
   def parse(self, stdout, stderr, code, folder, conversation):
@@ -301,6 +306,7 @@ class Pi(Channel):
     # relative to the video folder, which it runs in: a .cmd file takes no path with & or ^ in it
     args += ['--session-dir', os.path.relpath(folder / 'pi', workspace)]
     args += ['--model', model] if model else []
+    args += ['--thinking', self.effort] if self.effort else []
     return args, prompt
 
   def parse(self, stdout, stderr, code, folder, conversation):
@@ -341,6 +347,7 @@ class Hermes(Channel):
   def command(self, prompt, workspace, folder, conversation, model):
     args = ['chat', '-Q', '--query-file', '-', '-t', 'vision', '--ignore-rules', '--source', 'tool']
     args += ['--model', model] if model else []
+    args += ['--reasoning', self.effort] if self.effort else []
     args += ['--resume', conversation] if conversation else []
     return args, prompt if conversation else f'{_system(self.TOOL)}\n\n{prompt}'
 

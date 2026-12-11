@@ -335,11 +335,7 @@
                 <span class="spacer"></span>
                 <button id="collection-compress-all" title="用 AV1 重新编码各集并替换原文件，分辨率不变；已经压缩过的、已是 AV1 或 HEVC 的跳过">压缩各集</button>
                 <button id="collection-process-all">处理未处理的</button>
-                <select id="collection-route" title="总结没总结的各集用哪种方式">
-                  <option value="staged">Antigravity（agy）</option>
-                  <option value="api">模型 API</option>
-                </select>
-                <button id="collection-summarize-all">总结没总结的</button>
+                <button id="collection-summarize-all" title="选要总结的各集、谁来写和怎么写">总结…</button>
               </div>
               <p id="collection-state" class="muted small-text"></p>
             </div>
@@ -639,6 +635,33 @@
         <div class="row end">
           <button value="cancel" class="ghost">取消</button>
           <button value="save" class="primary">跳过</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="batch-dialog">
+      <form method="dialog" class="settings batch">
+        <h2>总结合集里的视频</h2>
+        <div class="row">
+          <button type="button" class="ghost small" data-pick="missing">只选没总结的</button>
+          <button type="button" class="ghost small" data-pick="all">全选</button>
+          <button type="button" class="ghost small" data-pick="none">全不选</button>
+        </div>
+        <div id="batch-videos" class="batch-videos"></div>
+        <div class="auto-fields">
+          <label>谁来写<select id="batch-writer"></select></label>
+          <label id="batch-way-label" title="一个对话写完：分单元、写单元、写全局在一个对话里做完，用量约为分单元写的四分之一，细处少一些">写法<select id="batch-way"></select></label>
+          <div id="batch-model-label" class="route-model">
+            <label>模型<select id="batch-model"></select><input id="batch-model-custom" type="text" spellcheck="false" placeholder="模型名" hidden /></label>
+            <label id="batch-effort-label">思考强度<select id="batch-effort"></select></label>
+            <label id="batch-fix-model-label" title="修改轮只处理程序查出的问题">修改轮<select id="batch-fix-model"></select><input id="batch-fix-model-custom" type="text" spellcheck="false" placeholder="修改轮的模型名" hidden /></label>
+          </div>
+        </div>
+        <p id="batch-model-note" class="muted small-text"></p>
+        <p id="batch-plan" class="small-text"></p>
+        <div class="row end">
+          <button value="cancel" class="ghost">取消</button>
+          <button id="batch-start" value="start" class="primary">开始总结</button>
         </div>
       </form>
     </dialog>

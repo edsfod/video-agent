@@ -317,6 +317,26 @@ def rules(step, text=None):
   return ''.join(named.get(key, '') for key in RULES[step]).rstrip()
 
 
+STEPS = {
+  'M1': '读字幕，分单元',
+  'M1-fix': '改单元表',
+  'M2-bounds': '按写单元时的意见调整单元分界',
+  'M3': '写主线、概要这些全局部分',
+  'M3-fix': '改主线和归属',
+  'ONE': '一个对话写整篇',
+}
+
+
+def step_name(key):
+  """What a turn is for, for the progress lines; its key names its log file."""
+  if key in STEPS:
+    return STEPS[key]
+  if match := re.match(r'W-U(\d\d)(\d\d)(\d\d)(.*)', key):
+    at = ':'.join(match.groups()[:3])
+    return f'改 {at} 起的单元' if match[4] else f'写 {at} 起的单元'
+  return '改查出的问题'
+
+
 def usage_text(used):
   return (
     f'{used["calls"]} 次调用；读入（未命中缓存）{used["input"]:,}；缓存命中 {used["cache_read"]:,}；'
@@ -402,7 +422,7 @@ class Run:
   # ---- one turn ------------------------------------------------------------------------------------------------------
 
   def turn(self, key, prompt, conversation=None):
-    self.say(f'开始 {key}' + ('（接着原对话）' if conversation else ''))
+    self.say(f'开始 {key}：{step_name(key)}' + ('（接着原对话）' if conversation else '') + '，等模型回答')
     model = self.record['fix_model'] if re.match(r'W-.*-(fix|dup)', key) else self.record['model']
     try:
       found = self.channel.turn(

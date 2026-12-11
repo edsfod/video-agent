@@ -2,7 +2,7 @@
 
 import { collectionCommand, COMPRESSION, currentCollection, loadCollections, openCollection, pageCollection } from './collections.js';
 import { $, baseName, current, element, pageVideo, state } from './state.js';
-import { summaryWay } from './summary.js';
+import { autoRoute, bindFields, renderFields, STAGED_ROUTES, summaryWay } from './summary.js';
 import { ACTIVE, addTask, sameVideo } from './task-panel.js';
 import { addLocalVideos, addVideos, refresh } from './video-list.js';
 import { downloaded, renderVideo } from './video-view.js';
@@ -106,10 +106,87 @@ $('collection-process-all').onclick = async () => {
     });
   }
 };
-$('collection-summarize-all').onclick = async () => {
-  const route = $('collection-route').value;
-  for (const member of pageCollection().videos.filter((entry) => !entry.skipped && entry.processed && !entry.summary)) {
-    const { one, name } = summaryWay(route, { info: { duration_s: member.duration_s } });
+// 总结…: which of the collection's videos, who writes them and how, all said before anything starts.
+let batchRoute = 'api';
+/** @type {Set<string>} */
+let picked = new Set();
+const live = () => pageCollection().videos.filter((member) => !member.skipped);
+const queued = (member) => state.tasks.some((task) => ACTIVE.has(task.status) && task.kind === 'summary' && sameVideo(task.video, member.video));
+const able = (member) => member.processed && !queued(member);
+const chosen = () => live().filter((member) => able(member) && picked.has(member.video));
+const lengthOf = (member) => ({ info: { duration_s: member.duration_s } });
+/** @type {import('./summary.js').Fields} */
+const BATCH = {
+  prefix: 'batch',
+  route: () => batchRoute,
+  choose: (route) => {
+    batchRoute = state.autoRoute = route;
+    renderBatch();
+  },
+  seconds: () => undefined,
+  changed: () => renderPlan(),
+};
+bindFields(BATCH);
+
+function renderPlan() {
+  const videos = chosen();
+  $('batch-start').disabled = !videos.length;
+  if (!videos.length) return ($('batch-plan').textContent = '勾选要总结的视频。');
+  const redone = videos.filter((member) => member.summary).length;
+  const one = STAGED_ROUTES.includes(batchRoute) ? videos.filter((member) => summaryWay(batchRoute, lengthOf(member)).one) : [];
+  const long = one.filter((member) => (member.duration_s || 0) > 20 * 60).length;
+  const limit = state.settings.limits?.summary ?? 2;
+  $('batch-plan').textContent = [
+    `总结 ${videos.length} 集：${videos.length - one.length} 集分单元写，${one.length} 集一个对话写完。同时写 ${Math.min(limit, videos.length)} 集，其余排队。`,
+    redone ? `其中 ${redone} 集已经有总结，新写的另存为一个版本，原来的不动。` : '',
+    long ? `${long} 集超过 20 分钟却要一个对话写完，细处会少很多；写法改成「分单元写」或「按时长」可以避免。` : '',
+  ].join('');
+}
+
+function renderBatch() {
+  renderFields(BATCH);
+  $('batch-videos').replaceChildren(
+    ...live().map((member) => {
+      const box = element('input', { type: 'checkbox', checked: able(member) && picked.has(member.video), disabled: !able(member) });
+      box.onchange = () => {
+        if (box.checked) picked.add(member.video);
+        else picked.delete(member.video);
+        renderPlan();
+      };
+      const mark = !member.processed ? '未处理' : queued(member) ? '在队列里' : member.summary ? '已总结' : '没总结';
+      return element('label', {}, [
+        box,
+        element('span', { className: 'name', textContent: member.name, title: member.video }),
+        element('span', { className: 'muted small-text', textContent: member.duration_s ? `${Math.round(member.duration_s / 60)} 分钟` : '' }),
+        element('span', { className: `badge ${member.summary ? 'done' : ''}`, textContent: mark }),
+      ]);
+    }),
+  );
+  renderPlan();
+}
+
+const pick = (/** @type {string} */ which) => {
+  picked = new Set(which === 'none' ? [] : live().filter((member) => able(member) && (which === 'all' || !member.summary)).map((member) => member.video));
+};
+for (const button of $('batch-dialog').querySelectorAll('[data-pick]')) {
+  button.onclick = () => {
+    pick(/** @type {HTMLElement} */ (button).dataset.pick || 'none');
+    renderBatch();
+  };
+}
+$('collection-summarize-all').onclick = () => {
+  batchRoute = autoRoute();
+  if (batchRoute === 'deepseek') batchRoute = 'api';
+  pick('missing');
+  $('batch-dialog').returnValue = '';
+  renderBatch();
+  $('batch-dialog').showModal();
+};
+$('batch-dialog').addEventListener('close', async () => {
+  if ($('batch-dialog').returnValue !== 'start') return;
+  const route = batchRoute;
+  for (const member of chosen()) {
+    const { one, name } = summaryWay(route, lengthOf(member));
     await addTask({
       kind: 'summary',
       title: `总结（${name}）：${baseName(member.video)}`,
@@ -120,7 +197,7 @@ $('collection-summarize-all').onclick = async () => {
       overwrite: false,
     });
   }
-};
+});
 
 
 $('collection-terms-form').onsubmit = async (event) => {

@@ -255,9 +255,9 @@ def build_parser():
   summarize.add_argument('--base-url', help='API base URL, such as http://127.0.0.1:11434/v1 for Ollama')
   summarize.add_argument(
     '--effort',
-    choices=EFFORTS,
-    help="how hard the model thinks: reasoning_effort for OpenAI-compatible APIs, a thinking budget for Anthropic's; "
-    'not sent when not given',
+    metavar='LEVEL',
+    help='how hard the model thinks. api: low, medium or high (reasoning_effort for OpenAI-compatible APIs, a thinking '
+    "budget for Anthropic's); claude, codex, pi, grok, hermes: that program's own levels; not sent when not given",
   )
   summarize.add_argument(
     '--make-current',
@@ -992,10 +992,12 @@ def _summarize(args):
 def _staged(args):
   channel = staged_agy
   if args.channel == 'api':
+    if args.effort and args.effort not in EFFORTS:
+      raise ValueError(f'--effort for the model API is one of {", ".join(EFFORTS)}')
     chosen = settings.resolve(args.provider, args.model, args.base_url) | {'effort': args.effort}
     channel = staged_api.Channel(chosen, settings.get_key(chosen['provider']))
   elif args.channel in staged_cli.CHANNELS:
-    channel = staged_cli.CHANNELS[args.channel](args.model)
+    channel = staged_cli.CHANNELS[args.channel](args.model, args.effort)
   path = staged.summarize(
     args.video,
     args.output,

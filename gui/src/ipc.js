@@ -38,6 +38,7 @@ function registerIpc() {
     const [command, ...prefix] = cliCommand();
     return models.list(route, {
       agy: which('agy') || 'agy',
+      codex: which('codex') || 'codex',
       run: (file, args) => runToEnd(file, args),
       cli: (args) => runToEnd(command, [...prefix, ...args]),
     });

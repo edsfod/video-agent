@@ -2,7 +2,6 @@
 
 import { askSkip, renderSource } from './lists.js';
 import { $, $$, baseName, CLI_JSON_VERSION, current, element, joinPath, markdown, state } from './state.js';
-import { COMMAND_LINES, routeMissing } from './summary.js';
 import { sameVideo, videoTask } from './task-panel.js';
 import { addVideos, cover, isVideo, renderList, select, showHome } from './video-list.js';
 import { renderVideo } from './video-view.js';
@@ -174,14 +173,7 @@ export async function renderCollection() {
   $('collection-add').disabled = true;
   const live = item.videos.filter((member) => !member.skipped);
   $('collection-process-all').disabled = !live.some((member) => !member.processed);
-  $('collection-summarize-all').disabled = !live.some((member) => member.processed && !member.summary);
-  for (const [route, name] of Object.entries(COMMAND_LINES)) {
-    if (!routeMissing(route) && !$('collection-route').querySelector(`option[value=${route}]`)) {
-      $('collection-route').append(element('option', { value: route, textContent: name }));
-    }
-  }
-  for (const option of $('collection-route').options) option.disabled = routeMissing(option.value);
-  if ($('collection-route').selectedOptions[0]?.disabled) $('collection-route').value = 'api';
+  $('collection-summarize-all').disabled = !live.some((member) => member.processed);
   $('collection-terms-count').textContent = item.terms.length ? `（${item.terms.length} 条）` : '';
   $('collection-terms').replaceChildren(
     ...item.terms.map(([wrong, right]) => {
