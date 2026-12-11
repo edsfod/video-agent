@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import files, page_rules
@@ -526,13 +527,16 @@ def label_bitmap(text, scale):
   return width, height, bytes(pixels)
 
 
-def label_picture(source, target, text):
-  """Copies a picture with `text` (digits, '#', ':', '-', spaces) printed in its lower left corner."""
-  width = frame_size(probe(source)[1])[0] or 1280
+def label_picture(source, target, text, times=1):
+  """Copies a picture at `times` its size with `text` (digits, '#', ':', '-', spaces) printed in its lower left
+  corner."""
+  width, height = (side * times // 2 * 2 for side in frame_size(probe(source)[1]))
   label_w, label_h, pixels = label_bitmap(text, max(3, width // 240))
+  Path(target).parent.mkdir(parents=True, exist_ok=True)
   command = [tool('ffmpeg'), '-y', '-v', 'error', '-i', str(source)]
   command += ['-f', 'rawvideo', '-pix_fmt', 'gray', '-s', f'{label_w}x{label_h}', '-i', 'pipe:0']
-  command += ['-filter_complex', '[0:v][1:v]overlay=0:main_h-overlay_h', '-frames:v', '1', '-q:v', '3', str(target)]
+  graph = f'[0:v]scale={width}:{height}:flags=lanczos[page];[page][1:v]overlay=0:main_h-overlay_h'
+  command += ['-filter_complex', graph, '-frames:v', '1', '-q:v', '3', str(target)]
   result = subprocess.run(command, input=pixels, capture_output=True, check=False)
   if result.returncode or not Path(target).is_file():
     raise MediaError(f'Could not label {Path(source).name}: {result.stderr.decode(errors="replace").strip()}')
@@ -555,11 +559,10 @@ def sheets(paths, side, output_dir, width=SHEET_WIDTH):
   fit = (
     f'scale={tile}:{height}:force_original_aspect_ratio=decrease,pad={tile}:{height}:(ow-iw)/2:(oh-ih)/2:white,setsar=1'
   )
-  found = []
+
   # One run for each sheet, with its pictures as separate inputs: read as one stream, a picture of another size would
   # make FFmpeg set its filters up again and lose the cells filled so far.
-  for number, start in enumerate(range(0, len(paths), side * side), 1):
-    cells = paths[start : start + side * side]
+  def sheet(number, cells):
     graph = ''.join(f'[{i}:v]{fit}[c{i}];' for i in range(len(cells)))
     graph += ''.join(f'[c{i}]' for i in range(len(cells)))
     graph += f'concat=n={len(cells)}:v=1:a=0,tile={side}x{side}:padding=6:margin=6:color=white'
@@ -576,8 +579,11 @@ def sheets(paths, side, output_dir, width=SHEET_WIDTH):
     )
     if result.returncode or not target.is_file():
       raise MediaError(f'FFmpeg could not make contact sheets: {result.stderr.strip() or result.returncode}')
-    found.append(target)
-  return found
+    return target
+
+  groups = [paths[start : start + side * side] for start in range(0, len(paths), side * side)]
+  with ThreadPoolExecutor() as pool:
+    return list(pool.map(sheet, range(1, len(groups) + 1), groups))
 
 
 def layout_picture(video, second, layout, output):

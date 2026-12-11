@@ -608,6 +608,11 @@ devTest('a chat AI is carried the message, and its reply brings the next one unt
   const step = (number) => page.waitForSelector(`#web-take:has-text("拿第 ${number} 条消息")`);
   await chooseWay('web');
   await step(1);
+  // What was done outside the window shows when it comes to the front again.
+  assert.equal(await page.isVisible('#web-restart'), false);
+  cli(['pack', VIDEO, '-o', WORKSPACE]);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.waitForSelector('#web-restart:not([hidden])');
   const copied = await copy();
   assert.match(copied, /^你在做视频总结，一个对话写完整篇/);
   assert.match(copied, /我们看看这张图表/);
@@ -665,7 +670,9 @@ devTest('a folder for a chat AI holds the prompt and pictures within the file li
     shell.showItemInFolder = () => {}; // no Explorer window
   }, parent);
   await page.click('#export-folder');
+  await page.waitForSelector('#export-folder[disabled]'); // a second export would write the same files
   await page.waitForFunction(() => document.querySelector('#summary-state').textContent.includes('已导出到'));
+  assert.equal(await page.isEnabled('#export-folder'), true);
   await app.evaluate(() => globalThis.vaRestoreDialogs());
   const [folder] = fs.readdirSync(parent);
   assert.equal(fs.readdirSync(path.join(parent, folder)).length, 3);

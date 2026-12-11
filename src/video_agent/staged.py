@@ -541,21 +541,6 @@ class Run:
         last = grays[index]
     return chosen
 
-  def label_picture(self, source, target, text):
-    """The single picture a writer opens: the original at SCALE times its size, labelled."""
-    width, height = media.frame_size(media.probe(source)[1])
-    bigger = Path(target).with_suffix('.x2.png')
-    bigger.parent.mkdir(parents=True, exist_ok=True)
-    graph = f'scale={width * SCALE // 2 * 2}:{height * SCALE // 2 * 2}:flags=lanczos'
-    subprocess.run(
-      [media.tool('ffmpeg'), '-y', '-v', 'error', '-i', str(source), '-vf', graph, str(bigger)],
-      check=True,
-      capture_output=True,
-      creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
-    )
-    media.label_picture(bigger, target, text)
-    bigger.unlink()
-
   def prepare(self, unit, lines, folder=None):
     """A unit's folder: its transcript with a margin, its picture list, the labelled pictures and the sheets of four."""
     folder = folder or self.dir / 'units' / unit['id']
@@ -578,12 +563,14 @@ class Run:
       excerpt.append(line)
     write(folder / 'excerpt.md', '\n'.join(excerpt) + '\n')
     shown = self.pictures_in(start, end)
-    listing, labelled = [], []
-    for number, (second, kind, path) in enumerate(shown, 1):
-      target = folder / 'labelled' / f'{number:03d}.jpg'
-      self.label_picture(path, target, f'#{number} {clock(second)}')
-      labelled.append(target)
-      listing.append(f'- #{number} `{clock(second)}` {kind} {posix(path.relative_to(self.asset))}')
+    labelled = [folder / 'labelled' / f'{number:03d}.jpg' for number in range(1, len(shown) + 1)]
+    texts = [f'#{number} {clock(second)}' for number, (second, _, _) in enumerate(shown, 1)]
+    with ThreadPoolExecutor() as pool:  # an FFmpeg run for each picture
+      list(pool.map(media.label_picture, [path for _, _, path in shown], labelled, texts, [SCALE] * len(shown)))
+    listing = [
+      f'- #{number} `{clock(second)}` {kind} {posix(path.relative_to(self.asset))}'
+      for number, (second, kind, path) in enumerate(shown, 1)
+    ]
     sheets = media.sheets(labelled, 2, folder / 'sheets') if labelled else []
     write(folder / 'sheets.txt', '\n'.join(posix(sheet) for sheet in sheets) + '\n')
     write(folder / 'frames.md', '\n'.join(listing or ['（这个单元没有画面）']) + '\n')
@@ -935,7 +922,7 @@ class Run:
       raw = folder / 'captured' / f'c-{clock(second).replace(":", "-")}.jpg'
       media.frame_at(self.video, second, raw, video_filter=f'crop={w}:{h}:{x}:{y}')
       target = folder / 'labelled' / f'{number:03d}.jpg'
-      self.label_picture(raw, target, f'#{number} {clock(second)}')
+      media.label_picture(raw, target, f'#{number} {clock(second)}', SCALE)
       labelled.append(target)
       lines.append(f'- #{number} `{clock(second)}` 补截 {posix(raw.relative_to(self.asset))}')
       told.append(f'- #{number} `{clock(second)}` 补截 单张图：{posix(target)}（要看：{what}）')

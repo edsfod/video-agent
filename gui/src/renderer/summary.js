@@ -240,7 +240,8 @@ function renderWeb(video) {
     : number > 1
       ? '发到刚才的同一个对话。'
       : '新开一个对话，发过去。';
-  for (const id of ['copy-message', 'export-folder', 'import-summary']) $(id).disabled = !info?.processed;
+  for (const id of ['copy-message', 'export-folder', 'import-summary']) $(id).disabled = packing || !info?.processed;
+  $('web-restart').disabled = packing;
   $('web-new-chat').hidden = number < 2;
   $('web-new-chat').textContent = fresh ? '还用原来的对话' : '原来的对话找不到了';
   $('web-restart').hidden = !waiting;
@@ -506,10 +507,28 @@ const packArgs = (video) => [
 ];
 
 let summaryTimer;
-function summaryState(text) {
+function summaryState(text, stays = false) {
   $('summary-state').textContent = text;
   clearTimeout(summaryTimer);
-  summaryTimer = setTimeout(() => ($('summary-state').textContent = ''), 10000);
+  if (!stays) summaryTimer = setTimeout(() => ($('summary-state').textContent = ''), 10000);
+}
+
+// The first message of a video prepares its pictures, which takes minutes for a long one. Meanwhile `doing` stays up and
+// the buttons of the chat way are off: a second `pack` would write the same files.
+let packing = false;
+async function pack(video, doing, ...extra) {
+  const allow = (/** @type {boolean} */ busy) => {
+    packing = busy;
+    const shown = current();
+    if (shown) renderWeb(shown);
+  };
+  summaryState(doing, true);
+  allow(true);
+  try {
+    return await window.va.cliText([...packArgs(video), ...extra]);
+  } finally {
+    allow(false);
+  }
 }
 
 // A message went out, so a run waits for its reply.
@@ -521,8 +540,7 @@ function taken(video) {
 
 $('copy-message').onclick = async () => {
   const video = pageVideo();
-  summaryState('正在准备…');
-  const result = await window.va.cliText(packArgs(video));
+  const result = await pack(video, '正在准备…第一次要先备图，长视频要几分钟。');
   if (result.code !== 0) return summaryState(`没有复制：${(result.err || result.out).trim()}`);
   await window.va.copy(result.out);
   summaryState(`已复制 ${result.out.length} 个字符。画面没有一起复制。`);
@@ -536,8 +554,8 @@ $('export-folder').onclick = async () => {
   if (limit !== state.settings.webFiles) state.settings = await window.va.saveSettings({ webFiles: limit });
   const parent = await window.va.pickFolder('导出到哪个文件夹（会在里面新建一个文件夹）');
   if (!parent) return;
-  summaryState('正在导出…');
-  const result = await window.va.cliText([...packArgs(video), '--folder', parent, '--max-files', String(limit)]);
+  const doing = '正在导出…第一次要先备图，长视频要几分钟。';
+  const result = await pack(video, doing, '--folder', parent, '--max-files', String(limit));
   if (result.code !== 0) return summaryState(`没有导出：${(result.err || result.out).trim()}`);
   const folder = result.out.trim().replace(/ \(\d+ pictures\)$/, '');
   summaryState(`已导出到 ${baseName(folder)}：把里面的文件全部交给网页 AI，提示词.md 也是其中一个。`);
@@ -554,8 +572,7 @@ $('web-new-chat').onclick = () => {
 $('web-restart').onclick = async () => {
   const video = pageVideo();
   if (!confirm('从头再写？这次网页对话的进度不要了，已经存下的总结不受影响。')) return;
-  summaryState('正在准备…');
-  const result = await window.va.cliText([...packArgs(video), '--restart']);
+  const result = await pack(video, '正在准备…要重新备图，长视频要几分钟。', '--restart');
   if (result.code !== 0) return summaryState(`没有成功：${(result.err || result.out).trim()}`);
   state.web.newChat = null;
   await refresh(video);

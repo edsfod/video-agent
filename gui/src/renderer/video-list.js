@@ -1,7 +1,7 @@
 // The 视频 list on the library page: adding videos, reading each one's state, choosing one.
 
 import { loadCollections, renderCollectionList } from './collections.js';
-import { $, baseName, element, failed, fileUrl, joinPath, state } from './state.js';
+import { $, baseName, current, element, failed, fileUrl, joinPath, state } from './state.js';
 import { addTask, sameVideo, videoTask } from './task-panel.js';
 import { renderVideo } from './video-view.js';
 
@@ -157,8 +157,21 @@ export function renderList() {
   search();
 }
 
+const read = (video) => window.va.cliJson(['show', video.path, '-o', state.settings.workspace]);
+
 export async function refresh(video) {
-  const info = await window.va.cliJson(['show', video.path, '-o', state.settings.workspace]);
+  await show(video, await read(video));
+}
+
+// What something outside this window changed since the video was read (a summary written from the command line) shows
+// when the video is opened or the window comes to the front. The page is drawn again only then: drawing scrolls to the top.
+export async function catchUp(video) {
+  if (!video?.info) return; // not read yet, or it could not be read
+  const info = await read(video);
+  if (!info.error && JSON.stringify(info) !== JSON.stringify(video.info)) await show(video, info);
+}
+
+async function show(video, info) {
   if (info.error) {
     video.error = info.error;
     video.info = null;
@@ -177,7 +190,10 @@ export async function select(path) {
   state.current = path;
   renderList();
   renderVideo();
+  catchUp(state.videos.find((video) => video.path === path));
 }
+
+window.addEventListener('focus', () => state.view === 'video' && catchUp(current()));
 
 // The start page, with nothing open: the library page; ← 视频库, or clicking the open video or collection again, leads here (user
 // request, 2026-10-29: once something was open, there was no way back).
