@@ -21,9 +21,8 @@ const ROUTE_NOTES = {
 };
 const PROVIDERS = { anthropic: 'Anthropic', openai: 'OpenAI 兼容接口', deepseek: 'DeepSeek' };
 
-// The route's name in task titles.
-export const routeName = (route) =>
-  route in COMMAND_LINES ? `分阶段 ${route}` : { api: '模型 API', deepseek: 'DeepSeek 网页', staged: '分阶段 agy' }[route];
+// Who writes, as a task's title names it: the names 谁来写 lists (agy without its brackets, which the title has).
+const writerName = (route) => ({ staged: 'agy', api: '模型 API', deepseek: 'DeepSeek 网页', ...COMMAND_LINES })[route];
 export const routeMissing = (route) =>
   (route === 'staged' && !state.env.agy) || (route in COMMAND_LINES && !state.tools?.writers?.[route]);
 // DeepSeek's web chat is a route only when turned on in the settings.
@@ -63,7 +62,8 @@ export const stagedWay = (video) =>
 /** Whether a summary by `route` is written in one conversation, and its name in the task's title. @param {string} route @param {any} video */
 export const summaryWay = (route, video) => {
   const one = STAGED_ROUTES.includes(route) && stagedWay(video) === 'one';
-  return { one, name: one ? `一个对话 ${{ staged: 'agy', api: '模型 API' }[route] || route}` : routeName(route) };
+  const way = !STAGED_ROUTES.includes(route) ? '' : one ? '一个对话 ' : '分单元写 ';
+  return { one, name: way + writerName(route) };
 };
 
 // Who writes and how: on the summary page and in a collection's 总结 dialog (lists.js), the same saved choices in

@@ -1144,7 +1144,7 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   const script = [
     'import json, sys', 'from pathlib import Path', 'from video_agent import importer, summary_data',
     "data = json.loads(Path(sys.argv[3]).read_text(encoding='utf-8'))",
-    "target, _ = importer.import_summary(sys.argv[1], sys.argv[2], summary_data.markdown(data), source='测试 分阶段', data=data)",
+    "target, _ = importer.import_summary(sys.argv[1], sys.argv[2], summary_data.markdown(data), source='测试 分单元写', data=data)",
     'print(json.dumps(Path(target).name))',
   ].join('\n');
   const version = JSON.parse(execFileSync(cliPython(), ['-c', script, VIDEO, WORKSPACE, file], { env: ENV, encoding: 'utf8', windowsHide: true }));

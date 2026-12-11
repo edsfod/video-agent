@@ -448,7 +448,7 @@ def test_a_whole_run_writes_short_neighbours_in_one_conversation_and_saves_the_t
   assert channel.prompts[2][0].startswith('接着写下一个单元：图表') and '===== 规则' not in channel.prompts[2][0]
   assert '- U000000 没有归属' in channel.prompts[4][0]
   current = versions.listing(target)['current']
-  assert current['source'] == 'fake 分阶段'
+  assert current['source'] == 'fake 分单元写'
   assert current['data'] and versions.data_of(target)['units'][0]['id'] == 'U000000'  # the data is kept with it
   # the app draws the outlines from `outlines --json`, checked against its type (conftest)
   capsys.readouterr()
@@ -613,7 +613,7 @@ def test_the_length_suggests_a_way_and_the_command_only_says_so(processed, monke
   assert any('可以加 --one-conversation' in line for line in said)
   said.clear()
   assert staged.summarize(video, workspace, one=True, restart=True, status=said.append) == 'one'
-  assert not any('建议分阶段' in line for line in said)
+  assert not any('建议分单元写' in line for line in said)
 
 
 def test_the_api_channel_takes_the_model_api_settings_and_its_runs_are_its_own(processed, monkeypatch):

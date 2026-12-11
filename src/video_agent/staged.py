@@ -1338,7 +1338,7 @@ class Run:
       self.workspace,
       text,
       overwrite=overwrite,
-      source=f'{self.channel.NAME} {"一个对话" if self.record["mode"] == "one" else "分阶段"}',
+      source=f'{self.channel.NAME} {"一个对话" if self.record["mode"] == "one" else "分单元写"}',
       note=note,
       usage=total,
       data=data,
@@ -1370,7 +1370,7 @@ def summarize(
   )
   minutes = round(run.length / 60)
   if not one and suggested(run.length) == 'one':
-    status(f'这个视频 {minutes} 分钟，算短：可以加 --one-conversation 一个对话写完，用量约为分阶段的四分之一')
+    status(f'这个视频 {minutes} 分钟，算短：可以加 --one-conversation 一个对话写完，用量约为分单元写的四分之一')
   elif one and suggested(run.length) == 'staged':
-    status(f'这个视频 {minutes} 分钟，算长：一个对话写完时细节容易压成一句，建议分阶段')
+    status(f'这个视频 {minutes} 分钟，算长：一个对话写完时细节容易压成一句，建议分单元写')
   return run.go(overwrite=overwrite)
