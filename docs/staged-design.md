@@ -129,7 +129,7 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 | hermes | `vision_analyze` | 只开 `vision` 工具组，`--ignore-rules` | 不收系统提示，说明放在第一条消息开头；用量从它的会话记录里读 |
 | dsh | `read_image`、`read` | 在 headless 配置上叠一层，去掉 shell、搜索、网页、子代理、技能等工具；只读模式挡住写文件，也不给文件夹打低完整性标记 | 命令行用 headless 配置的密钥或登录，和桌面版的账号登录分开 |
 
-验证到哪一步：claude、codex、hermes 用自己的登录在一个 2 分钟的合成视频上写出过总结；pi、grok、dsh 只对着本机的假模型服务器验证过发出的工具和读回的事件，没用真账号写过。质量和用量都没量过。
+验证到哪一步：claude、codex、hermes 用自己的登录在一个 2 分钟的合成视频上写出过总结；pi、grok、dsh 只对着本机的假模型服务器验证过发出的工具和读回的事件，没用真账号写过。codex 另写过几节两小时以上的课。各命令行写出的质量都没评过。
 
 桌面版应用不接，见 [ADR-0010](adr/0010-staged-channels.md)。
 
