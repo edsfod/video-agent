@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from video_agent import cli, layout, media, page_rules
+from video_agent import cli, layout, media, page_rules, processor
 from video_agent.processor import asset_folder
 
 PAGE_S, PAGES = 6, 6
@@ -63,17 +63,42 @@ def test_split_layout_finds_the_screen_and_its_pages(tmp_path):
   assert '## Screen pages' in context and 'beside a camera picture' in context
 
 
+def _samples(asset):
+  """How many screen samples are complete in a video's folder."""
+  gray = asset / processor.SAMPLES / 'gray.raw'
+  count = gray.stat().st_size // (media.SAMPLE_GRAY[0] * media.SAMPLE_GRAY[1])
+  assert len(list(gray.parent.glob('s-*.jpg'))) == count
+  return count
+
+
+@pytest.mark.parametrize('keys_every_s', [1, 20])
+def test_samples_in_a_pass_of_their_own_come_from_the_key_frames_where_they_are_close_enough(tmp_path, keys_every_s):
+  video = tmp_path / 'long.mp4'
+  command = [media.tool('ffmpeg'), '-y', '-v', 'error', '-filter_complex', f'{_slides("out")}', '-map', '[out]']
+  subprocess.run(
+    [*command, '-c:v', 'mpeg4', '-g', str(5 * keys_every_s), '-sc_threshold', '1000000000', video], check=True
+  )
+  gap = media.keyframe_gap(video)
+  assert gap is None or (gap <= media.SAMPLE_STEP_S) == (keys_every_s == 1)
+  folder = tmp_path / 'work' / processor.SAMPLES
+  media.screen_samples(video, folder, [0, 0, 320, 180])
+  assert abs(_samples(tmp_path / 'work') - LENGTH / media.SAMPLE_STEP_S) <= 1
+
+
 def test_full_screen_and_camera_only(tmp_path):
   screen = _video(tmp_path, 'screen', _slides('out', '640x360'))
   manifest = _process(screen, tmp_path / 'work')
   assert manifest['layout']['kind'] == 'screen'
   assert manifest['layout']['screen'] == [0, 0, 640, 360]
   assert len(manifest['screen_pages']) == PAGES
+  # The pass that looked for the pages took the screen samples a summary is written from.
+  assert _samples(asset_folder(tmp_path / 'work', screen.resolve())) == LENGTH // media.SAMPLE_STEP_S
 
   camera = _video(tmp_path, 'camera', _camera('out', '640x360', '60x120'))
   manifest = _process(camera, tmp_path / 'work')
   assert manifest['layout']['kind'] == 'camera'
   assert manifest['screen_pages'] == []
+  assert _samples(asset_folder(tmp_path / 'work', camera.resolve())), 'samples are taken where no page is found too'
 
 
 def test_camera_inset_is_blacked_out(tmp_path):

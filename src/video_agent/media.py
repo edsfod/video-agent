@@ -1,5 +1,6 @@
 """FFmpeg and ffprobe operations for local video files."""
 
+import itertools
 import json
 import math
 import re
@@ -310,12 +311,82 @@ STILL = 0.0025
 FREEZE_EVENT = re.compile(r'lavfi\.freezedetect\.freeze_(start|end)=([0-9.]+)')
 
 
-def screen_pages(video, output_dir, region_filter, stable=PAGE_STABLE_S, duration_s=None):
+# The screen samples a summary is written from: one picture of the screen region every SAMPLE_STEP_S seconds in
+# original pixels (s-00001.jpg ...), and each shrunk to gray, in gray.raw, for telling whether the screen changed.
+SAMPLE_STEP_S = 5
+SAMPLE_GRAY = (64, 36)
+
+
+def _sample_graph(source, crop):
+  x, y, w, h = crop
+  width, height = SAMPLE_GRAY
+  return (
+    f'[{source}]fps=1/{SAMPLE_STEP_S},crop={w}:{h}:{x}:{y},split=2[sample][small];'
+    f'[small]scale={width}:{height},format=gray[gray]'
+  )
+
+
+def _sample_outputs(folder):
+  return [
+    *('-map', '[sample]', '-q:v', '3', str(folder / 's-%05d.jpg')),
+    *('-map', '[gray]', '-f', 'rawvideo', str(folder / 'gray.part')),
+  ]
+
+
+def _sample_folder(folder):
+  folder = Path(folder).resolve()
+  folder.mkdir(parents=True, exist_ok=True)
+  (folder / 'gray.raw').unlink(missing_ok=True)  # there once a set is complete
+  return folder
+
+
+def keyframe_gap(video):
+  """The longest stretch of the video without a key frame, in seconds; None when that cannot be told."""
+  ffprobe = tool('ffprobe')
+  if ffprobe is None:
+    return None
+  command = [ffprobe, '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time,flags']
+  command += ['-of', 'csv=p=0', str(video)]
+  result = subprocess.run(command, capture_output=True, encoding='utf-8', errors='replace', check=False)
+  keys, end = [], 0.0
+  for line in result.stdout.splitlines():
+    time_s, _, flags = line.partition(',')
+    try:
+      second = float(time_s)
+    except ValueError:
+      continue
+    end = max(end, second)
+    if 'K' in flags:
+      keys.append(second)
+  if result.returncode or not keys:
+    return None
+  marks = [0.0, *sorted(keys), end]
+  return max(after - before for before, after in itertools.pairwise(marks))
+
+
+def screen_samples(video, folder, crop):
+  """The screen samples in a pass of their own, from the key frames alone where one falls in every sample's stretch:
+  many times faster, each picture then up to a key frame interval earlier."""
+  folder = _sample_folder(folder)
+  gap = keyframe_gap(video)
+  decode = ['-discard', 'nokey', '-skip_frame', 'nokey'] if gap is not None and gap <= SAMPLE_STEP_S else []
+  command = [tool('ffmpeg'), '-y', '-hide_banner', '-loglevel', 'error', *decode, '-i', str(video)]
+  command += ['-filter_complex', _sample_graph('0:v:0', crop), *_sample_outputs(folder)]
+  code, errors = _run_ffmpeg(command, folder)
+  (folder / 'ffmpeg.log').unlink(missing_ok=True)
+  if code:
+    raise MediaError(f'FFmpeg could not sample the screen of {Path(video).name}: {errors or code}')
+  (folder / 'gray.part').replace(folder / 'gray.raw')
+
+
+def screen_pages(video, output_dir, region_filter, stable=PAGE_STABLE_S, duration_s=None, samples=None):
   """Pages of the screen region at the source resolution, from one frame per second. FFmpeg's freezedetect compares
   each frame with the first frame of the current page and marks the frame at which the region has stayed within STILL
   of it for `stable` seconds; only marked frames are kept, with the time the page first appeared, and then thinned by
   merge_similar. Returns the pages and the LONG_S that thinning used. (mpdecimate, which
-  did this before, is GPL-only and not in the LGPL FFmpeg the installer ships.)"""
+  did this before, is GPL-only and not in the LGPL FFmpeg the installer ships.)
+
+  `samples`, a folder and the screen region [x, y, w, h], takes the screen samples in the same decoding pass."""
   output_dir = Path(output_dir)
   output_dir.mkdir(parents=True, exist_ok=True)
   # The first print logs every start and end (only those frames carry metadata), for how long each page stayed.
@@ -323,8 +394,14 @@ def screen_pages(video, output_dir, region_filter, stable=PAGE_STABLE_S, duratio
     f'{region_filter},fps=1,freezedetect=n={STILL}:d={stable:g},metadata=mode=print:file=events.txt,'
     'metadata=mode=select:key=lavfi.freezedetect.freeze_start,metadata=mode=print:file=pages.txt'
   )
-  command = [tool('ffmpeg'), '-y', '-hide_banner', '-loglevel', 'error', '-i', str(video), '-map', '0:v:0']
-  command += ['-vf', graph, '-fps_mode', 'vfr', '-q:v', '2', 'page-%05d.jpg']
+  command = [tool('ffmpeg'), '-y', '-hide_banner', '-loglevel', 'error', '-i', str(video)]
+  pages_output = ['-map', '[pages]', '-fps_mode', 'vfr', '-q:v', '2', 'page-%05d.jpg']
+  if samples:
+    folder, crop = _sample_folder(samples[0]), samples[1]
+    chains = f'[0:v:0]split=2[p][q];[p]{graph}[pages];' + _sample_graph('q', crop)
+    command += ['-filter_complex', chains, *pages_output, *_sample_outputs(folder)]
+  else:
+    command += ['-filter_complex', f'[0:v:0]{graph}[pages]', *pages_output]
   code, errors = _run_ffmpeg(command, output_dir)
   paths = sorted(output_dir.glob('page-*.jpg'))
   log = output_dir / 'events.txt'
@@ -340,6 +417,8 @@ def screen_pages(video, output_dir, region_filter, stable=PAGE_STABLE_S, duratio
     code = 0
   if code or len(paths) != len(starts):
     raise MediaError(f'FFmpeg could not find screen pages in {Path(video).name}: {errors or code}')
+  if samples:
+    (folder / 'gray.part').replace(folder / 'gray.raw')
   # A page lasts until the next end event; the last one may run to the end of the video.
   ends = iter([value for kind, value in events if kind == 'end'] + [math.inf] * len(starts))
   pages = [{'time_s': start, 'path': path, 'stayed_s': next(ends) - start} for start, path in zip(starts, paths)]

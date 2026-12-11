@@ -20,8 +20,8 @@ from . import staged_prompts as prompts
 from .summary_data import blocks, clock, seconds
 
 FOLDER = 'staged'
-STEP_S = 5  # one sample of the screen region every STEP_S seconds
-GRAY = (64, 36)  # samples shrunk to this, in gray, for telling whether the screen changed
+STEP_S = media.SAMPLE_STEP_S
+GRAY = media.SAMPLE_GRAY
 CHANGED = 0.03  # share of gray pixels that differ by more than 16 above which a sample is a new picture
 MARGIN_S = 60  # transcript shown around a unit, and how far outside it a proposition's time may be
 GAP_S = 30  # a stretch of transcript this long with no proposition time near it is reported
@@ -379,7 +379,7 @@ class Run:
         number += 1
         self.dir = root / f'{stamp}-{number}'
     self.dir.mkdir(parents=True, exist_ok=True)
-    self.samples = root / 'samples'  # shared by the video's runs
+    self.samples = self.asset / processor.SAMPLES  # shared by the video's runs
     self.record = json.loads(read(self.dir / 'run.json') or '{}')
     self.record.setdefault('turns', {})
     self.record.setdefault('mode', mode)
@@ -476,19 +476,11 @@ class Run:
     return [0, 0, width, height]
 
   def take_samples(self):
-    """The screen region every STEP_S seconds in original pixels, and each sample shrunk to gray for telling whether
-    the screen changed."""
+    """The screen samples (media.screen_samples), unless processing took them while looking for the screen pages."""
     if (self.samples / 'gray.raw').is_file():
       return
-    x, y, w, h = self.screen()
-    self.samples.mkdir(parents=True, exist_ok=True)
     self.say(f'取样：每 {STEP_S} 秒一帧屏幕区域')
-    graph = f'[0:v]fps=1/{STEP_S},crop={w}:{h}:{x}:{y},split=2[a][b];[b]scale={GRAY[0]}:{GRAY[1]},format=gray[g]'
-    command = [media.tool('ffmpeg'), '-v', 'error', '-y', '-i', str(self.video), '-filter_complex', graph]
-    command += ['-map', '[a]', '-q:v', '3', str(self.samples / 's-%05d.jpg')]
-    command += ['-map', '[g]', '-f', 'rawvideo', str(self.samples / 'gray.part')]
-    subprocess.run(command, check=True, capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-    (self.samples / 'gray.part').replace(self.samples / 'gray.raw')
+    media.screen_samples(self.video, self.samples, self.screen())
 
   def grays(self):
     data = (self.samples / 'gray.raw').read_bytes()

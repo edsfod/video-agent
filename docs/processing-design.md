@@ -56,6 +56,8 @@
 - 屏幕页写进 `frames/<run>/screen/page-NNN-HH-MM-SS.jpg`、清单和 `summary-context.md`。
 - 不做：在屏幕区域里再裁到幻灯片画布（黑边、窗口框），这种画面少见；要做时自己实现轮廓法，不复制没有许可证的代码。不用 bit-admin 的幻灯片分类器和检测器（[ADR-0004](adr/0004-autoslides-finds-screen-pages.md)）。
 
+找屏幕页的同一遍解码里也取好写总结用的屏幕样本（[staged-design.md](staged-design.md)「三、状态文件」），写总结时不再解码一遍。
+
 ## 五、课件
 
 - `process --slides FOLDER`（桌面程序：画面 → 导入课件…）导入任何一个放着课件图片的文件夹；图片复制进视频的文件夹，有 AutoSlides 的 `timeline.json` 就按它的时间，没有就按和哪张屏幕页像来对时间。

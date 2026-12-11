@@ -13,6 +13,9 @@ from urllib.parse import quote
 
 from . import corrections, files, layout, media, page_rules, pictures, slide_extractor, transcript
 
+# The screen samples in a video's folder (media.screen_samples), which summaries are written from.
+SAMPLES = Path('staged') / 'samples'
+
 
 @dataclass(frozen=True)
 class Prepared:
@@ -468,6 +471,9 @@ def _process_locked(
   # through, for its layout or for frames.
   as_prepared = bool(prepared and prepared.whole_screen and taken and not untimed and not screen_region)
   frames_dir.mkdir(parents=True, exist_ok=True)
+  # Samples of an earlier processing may show another region: taken again below, or when a summary needs them.
+  samples = asset / SAMPLES
+  (samples / 'gray.raw').unlink(missing_ok=True)
   with tempfile.TemporaryDirectory(prefix='video-agent-') as temporary:
     temporary = Path(temporary)
     # The layout is read during the sampling pass; a region given by hand, or a video too short to tell, skips that.
@@ -549,12 +555,16 @@ def _process_locked(
     # Slides taken without times are placed by the screen pages they look like.
     if (region and (not slide_result or untimed)) or found.kind == 'camera':
       status(f'{video.name}: looking for screen pages' if region else f'{video.name}: looking for still pictures')
-      page_candidates, shown_s = media.screen_pages(video, temporary / 'pages', region or 'null', duration_s=length)
+      page_candidates, shown_s = media.screen_pages(
+        video, temporary / 'pages', region or 'null', duration_s=length, samples=(samples, found.screen)
+      )
       if found.kind == 'projected' and len(page_candidates) < 2 and not screen_region:
         # The bright block was no screen after all: the pictures held still on the whole frame, as for a camera.
         status(f'{video.name}: no pages in the filmed screen; looking for still pictures on the whole frame')
         found = layout.Layout('camera', width, height, [0, 0, width, height], None, found.activity)
-        page_candidates, shown_s = media.screen_pages(video, temporary / 'pages2', 'null', duration_s=length)
+        page_candidates, shown_s = media.screen_pages(
+          video, temporary / 'pages2', 'null', duration_s=length, samples=(samples, found.screen)
+        )
       pages_found = len(page_candidates)
       if pages_found > MAX_PAGES:
         status(f'{video.name}: {pages_found} screen pages; keeping {MAX_PAGES} spread over the video')
