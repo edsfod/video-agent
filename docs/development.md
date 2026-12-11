@@ -55,7 +55,7 @@ npm run screenshots -- <工作区> <视频>   # 重新生成 README 的截图
 
 ## 截图
 
-README 的截图在 `docs/images/`，由 `gui/` 下的 `npm run screenshots -- <工作区> <视频>`（`gui/scripts/screenshots.js`）生成，每张左右拼合浅色和深色主题。窗口 1440×900，放在屏幕外：够宽才显示总结的目录；终端页截图前先打开一个终端。当前素材是南京大学《生成式软件工程》第 1 讲「欢迎来到未来」（蒋炎岩，B 站公开课）和它的导入总结，复制在不含本机个人路径的中性文件夹里生成，README 末尾附讲者署名和 AI 输出免责说明。
+README 的截图在 `docs/images/`，由 `gui/` 下的 `npm run screenshots -- <工作区> <视频>`（`gui/scripts/screenshots.js`）生成，每张左右拼合浅色和深色主题。窗口 1440×900，放在屏幕外：够宽才显示总结的目录；终端页截图前先打开一个终端。当前素材是南京大学《生成式软件工程》第 1 讲「欢迎来到未来」（蒋炎岩，B 站公开课）和它的分单元总结（在 `D:\tmp\video-agent-demo`），复制在不含本机个人路径的中性文件夹里生成，README 末尾附讲者署名和 AI 输出免责说明。
 
 ## 已知问题
 

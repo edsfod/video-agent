@@ -41,14 +41,29 @@ async function init() {
 window.vaPage = { loadCollections };
 
 // Used by `electron . --screenshot=<file> --select=<n> --tab=<name>`.
+// The element once it is there: a summary is read and drawn after its tab is shown.
+const drawn = async (/** @type {() => Element | null | undefined} */ find) => {
+  for (let i = 0; i < 100 && !find(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  return /** @type {HTMLElement | undefined} */ (find() || undefined);
+};
+
+// What `--screenshot` shows (window.js): a tab of a video; 'summary' at its outline, 'unit' with the first unit open and
+// one of its pictures beside the items.
 window.__screenshot = async ({ select: index, tab }) => {
   await ready;
   if (index !== undefined && state.videos[Number(index)]) await select(state.videos[Number(index)].path);
   if (tab === 'logs' || tab === 'settings') return $(`open-${tab}`).click();
   if (tab) {
-    state.tab = tab;
+    state.tab = tab === 'unit' ? 'summary' : tab;
     renderTab();
     if (tab === 'terminal') $('new-terminal').click();
+    const outline = () => document.querySelector('#summary ul.outline .unit-link');
+    if (tab === 'unit') {
+      (await drawn(outline))?.click();
+      (await drawn(() => document.querySelectorAll('#unit-dialog .thumb-image')[1]))?.click();
+    }
+    // the outline's switch, just above it
+    if (tab === 'summary' && (await drawn(outline))) document.querySelector('#summary [data-toc$="提纲"]')?.previousElementSibling?.scrollIntoView();
   }
 };
 

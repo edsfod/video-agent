@@ -17,7 +17,7 @@ if (!workspace || !video) {
 }
 const GUI = path.resolve(__dirname, '..');
 const OUT = path.resolve(GUI, '..', 'docs', 'images');
-const VIEWS = ['summary', 'process', 'frames', 'terminal'];
+const VIEWS = ['summary', 'unit', 'process', 'frames', 'terminal'];
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'va-shots-'));
 fs.mkdirSync(OUT, { recursive: true });
 
