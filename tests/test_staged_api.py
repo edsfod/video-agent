@@ -123,9 +123,47 @@ def test_the_output_limit_is_the_models_maximum(folder, fake_model, no_proxy):
   staged_api.Channel(config('anthropic', claude.url), 'k').turn('写', asset, log)
   assert [r['path'] for r in claude.requests] == ['/v1/models/test-model', '/v1/messages']
   assert claude.requests[1]['body']['max_tokens'] == 128000
-  deepseek = fake_model([{'choices': [{'message': {'content': '好'}, 'finish_reason': 'stop'}], 'usage': {}}])
-  staged_api.Channel(config('deepseek', deepseek.url), 'k').turn('写', asset, log)
-  assert deepseek.requests[0]['body']['max_tokens'] == 393216
+
+
+def test_deepseek_gets_the_maximum_and_its_streamed_reply_is_put_together(folder, fake_model, no_proxy):
+  asset, log = folder
+  sheet = str(asset / 'sheet.jpg')
+
+  def chunk(delta, finish=None, **usage):
+    return {'choices': [{'index': 0, 'delta': delta, 'finish_reason': finish}], 'usage': usage or None}
+
+  arguments = json.dumps({'AbsolutePath': sheet})
+  call = {'index': 0, 'id': 'c1', 'type': 'function', 'function': {'name': 'view_file', 'arguments': arguments[:9]}}
+  deepseek = fake_model(
+    [
+      {
+        '_stream': [
+          chunk({'reasoning_content': '先看'}),
+          chunk({'reasoning_content': '总图', 'tool_calls': [call]}),
+          chunk({'tool_calls': [{'index': 0, 'function': {'arguments': arguments[9:]}}]}),
+          chunk({}, 'tool_calls', prompt_tokens=10, completion_tokens=3),
+        ]
+      },
+      {
+        '_stream': [
+          chunk({'content': '正'}),
+          chunk({'content': '文'}),
+          chunk({'content': ''}, 'stop', prompt_tokens=30, completion_tokens=5, prompt_cache_hit_tokens=10),
+        ]
+      },
+      {'_stream': [chunk({'content': '写到一半'})]},
+    ]
+  )
+  channel = staged_api.Channel(config('deepseek', deepseek.url), 'k')
+  found = channel.turn('写', asset, log)
+  assert found['response'] == '正文' and found['tools'] == 1 and not found['denied']
+  assert found['usage'] == {'input': 30, 'cache_read': 10, 'output': 8, 'thinking': 0}
+  first, second = (request['body'] for request in deepseek.requests)
+  assert first['max_tokens'] == 393216 and first['stream'] is True
+  assert second['messages'][2]['reasoning_content'] == '先看总图'
+  assert second['messages'][2]['tool_calls'][0]['function']['arguments'] == arguments
+  with pytest.raises(staged_agy.ChannelError, match='ended before'):
+    channel.turn('写', asset, log)
 
 
 def test_a_model_the_provider_does_not_have_stops_the_run_and_a_cut_reply_fails_the_turn(folder, fake_model, no_proxy):

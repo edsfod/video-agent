@@ -105,7 +105,7 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 - 对话历史存在运行文件夹的 `conversations/<id>.json`，一轮做完才存：失败的一轮不留在对话里，接着原对话时从这里读。
 - Anthropic 的提示缓存要请求时标出：每次请求在最新一块上打一个缓存标记，前面的都从缓存读；存下的历史不带标记。OpenAI 兼容接口由服务商自己缓存。
 - 用量取每次请求的 `usage` 相加：Anthropic 的写入缓存算未命中，思考含在输出里；OpenAI 兼容接口的缓存命中取 `prompt_tokens_details.cached_tokens`（DeepSeek 是 `prompt_cache_hit_tokens`），思考取 `reasoning_tokens`。DeepSeek 在思考模式下带工具时，要把每次回答的 `reasoning_content` 原样发回，否则回 400，所以回答里有它就存进历史。
-- 第一轮服务商回 400、404 且说到模型时（没有这个模型、这个模型不收图片之类），整次运行停下（`ModelError`），和 agy 一样不逐个单元重试；回答到了输出上限算这一轮失败。输出上限开到模型的最大值：DeepSeek 传 `max_tokens` 393,216（不传时开思考的回答在 64K 截断，思考算在内）；Anthropic 取模型列表里该模型的 `max_tokens`，服务器不给时用 32,000 加思考预算；其它 OpenAI 兼容服务器不传，用它自己的上限。限流和 5xx 由 `model_api` 的重试处理。
+- 第一轮服务商回 400、404 且说到模型时（没有这个模型、这个模型不收图片之类），整次运行停下（`ModelError`），和 agy 一样不逐个单元重试；回答到了输出上限算这一轮失败。输出上限开到模型的最大值：DeepSeek 传 `max_tokens` 393,216（不传时开思考的回答在 64K 截断，思考算在内）；Anthropic 取模型列表里该模型的 `max_tokens`，服务器不给时用 32,000 加思考预算；其它 OpenAI 兼容服务器不传，用它自己的上限。DeepSeek 的回答按流式接收（`stream`）：要写几分钟的回答整份等着收时，连接会中途断掉。限流和 5xx 由 `model_api` 的重试处理。
 - 还没在真实服务商上跑过整课；同时开几十个对话会不会被限流，看服务商。
 
 ### 网页 AI

@@ -102,9 +102,13 @@ class FakeModel:
         model.requests.append({'path': self.path, 'headers': dict(self.headers), 'body': json.loads(body)})
         reply = model.replies.pop(0)
         status = reply.pop('_status', 200)  # a scripted error
-        reply = json.dumps(reply).encode()
+        if chunks := reply.pop('_stream', None):  # server-sent events, as asked for with `stream`
+          sent = ''.join(f'data: {json.dumps(chunk, ensure_ascii=False)}\n\n' for chunk in chunks)
+          reply, kind = f': keep-alive\n\n{sent}data: [DONE]\n\n'.encode(), 'text/event-stream'
+        else:
+          reply, kind = json.dumps(reply).encode(), 'application/json'
         self.send_response(status)
-        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Type', kind)
         self.send_header('Content-Length', str(len(reply)))
         self.end_headers()
         self.wfile.write(reply)

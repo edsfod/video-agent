@@ -48,6 +48,47 @@ def _post(http, url, headers, body):
     raise SummaryError(f'{url}: response was not valid JSON') from error
 
 
+def _stream(http, url, headers, body):
+  """A streamed chat completion put back together in the shape of a whole one. A reply that takes minutes then arrives
+  as it is written; asked for whole, the connection can drop before it is done."""
+  body = body | {'stream': True, 'stream_options': {'include_usage': True}}
+  content, reasoning, calls, finish, usage = [], [], {}, None, None
+  try:
+    with http.post(url, headers=headers, json=body, timeout=600, stream=True) as reply:
+      if reply.status_code >= 400:
+        raise SummaryError(f'{url}: HTTP {reply.status_code}: {reply.text[:500]}')
+      for line in reply.iter_lines():
+        if not line.startswith(b'data:') or line[5:].strip() == b'[DONE]':
+          continue  # blank lines and keep-alive comments
+        chunk = json.loads(line[5:])
+        usage = chunk.get('usage') or usage
+        for choice in chunk.get('choices') or []:
+          delta = choice.get('delta') or {}
+          content.append(delta.get('content') or '')
+          reasoning.append(delta.get('reasoning_content') or '')
+          for part in delta.get('tool_calls') or []:
+            call = calls.setdefault(part.get('index', 0), {'type': 'function', 'function': {'arguments': ''}})
+            if part.get('id'):
+              call['id'] = part['id']
+            function = part.get('function') or {}
+            if function.get('name'):
+              call['function']['name'] = function['name']
+            call['function']['arguments'] += function.get('arguments') or ''
+          finish = choice.get('finish_reason') or finish
+  except requests.RequestException as error:
+    raise SummaryError(f'{url}: request failed ({type(error).__name__})') from error
+  except (ValueError, AttributeError) as error:
+    raise SummaryError(f'{url}: response was not a stream of JSON chunks') from error
+  if finish is None:
+    raise SummaryError(f'{url}: the stream ended before the reply did')
+  message = {
+    'content': ''.join(content),
+    'reasoning_content': ''.join(reasoning),
+    'tool_calls': [calls[index] for index in sorted(calls)],
+  }
+  return {'choices': [{'message': message, 'finish_reason': finish}], 'usage': usage}
+
+
 def _encode(path):
   return base64.b64encode(Path(path).read_bytes()).decode('ascii')
 
@@ -174,6 +215,7 @@ class Anthropic(Provider):
 class OpenAICompatible(Provider):
   name = 'openai'
   max_output: int | None = None  # max_tokens is not sent: the server's own limit applies
+  streamed = False
 
   def models_request(self, config, key):
     return f'{config["base_url"]}/models', {'Authorization': f'Bearer {key}'} if key else {}
@@ -216,7 +258,7 @@ class OpenAICompatible(Provider):
         }
         for tool in tools
       ]
-    answer = _post(http, url, headers, body)
+    answer = (_stream if self.streamed else _post)(http, url, headers, body)
     try:
       choice = answer['choices'][0]
       message = choice['message']
@@ -260,6 +302,7 @@ class DeepSeek(OpenAICompatible):
   name = 'deepseek'
   needs_key = True
   max_output = 393216  # the model's maximum; unset, a thinking reply stops at 64K tokens, thinking included
+  streamed = True
 
 
 PROVIDERS = {provider.name: provider for provider in (Anthropic(), OpenAICompatible(), DeepSeek())}
