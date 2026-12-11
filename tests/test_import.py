@@ -183,8 +183,15 @@ def test_ffmpeg_lists_take_pictures_given_relative_to_the_working_folder(tmp_pat
     + [str(tmp_path / 'in' / 'p-%03d.jpg')],
     check=True,
   )
+  # one slide of another size among the rest, as AutoSlides sometimes keeps
+  subprocess.run(
+    [media.tool('ffmpeg'), '-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc=s=100x76', '-frames:v', '1']
+    + [str(tmp_path / 'in' / 'p-003.jpg')],
+    check=True,
+  )
   monkeypatch.chdir(tmp_path)  # a workspace given as a relative path (`-o some/folder`)
   found = media.sheets([Path('in') / f'p-{n:03d}.jpg' for n in range(1, 6)], 2, Path('out') / 'sheets')
   assert len(found) == 2
+  assert media.frame_size(media.probe(found[0])[1]) == media.frame_size(media.probe(found[1])[1])
   # and the grey thumbnails that tell which screen pages to merge, which give nothing when they fail
   assert len(media.thumbnails([{'path': Path('in') / 'p-001.jpg'}, {'path': Path('in') / 'p-002.jpg'}], 'out')) == 2

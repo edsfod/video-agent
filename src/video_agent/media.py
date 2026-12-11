@@ -545,26 +545,38 @@ SHEET_WIDTH = 1568
 
 
 def sheets(paths, side, output_dir, width=SHEET_WIDTH):
-  """Pictures with `side` x `side` pages each, left to right then top to bottom; the last may have blank cells."""
+  """Pictures with `side` x `side` pages each, left to right then top to bottom; the last may have blank cells. Every
+  cell has the shape of the first picture; one of another shape is fitted into it."""
   output_dir = Path(output_dir)
   output_dir.mkdir(parents=True, exist_ok=True)
-  listing = output_dir / 'sheets.txt'
-  # concat reads a relative path against the listing's folder, not the working folder
-  listing.write_text(''.join(f"file '{Path(path).resolve().as_posix()}'\n" for path in paths), encoding='utf-8')
   tile = (width - 6 * (side + 1)) // side // 2 * 2
-  graph = f'scale={tile}:-2,tile={side}x{side}:padding=6:margin=6:color=white'
-  command = [tool('ffmpeg'), '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', str(listing)]
-  result = subprocess.run(
-    [*command, '-vf', graph, '-q:v', '3', str(output_dir / 'sheet-%03d.jpg')],
-    capture_output=True,
-    text=True,
-    encoding='utf-8',
-    errors='replace',
-    check=False,
+  first_width, first_height = frame_size(probe(paths[0])[1])
+  height = round(tile * first_height / first_width / 2) * 2
+  fit = (
+    f'scale={tile}:{height}:force_original_aspect_ratio=decrease,pad={tile}:{height}:(ow-iw)/2:(oh-ih)/2:white,setsar=1'
   )
-  found = sorted(output_dir.glob('sheet-*.jpg'))
-  if result.returncode or len(found) != -(-len(paths) // (side * side)):
-    raise MediaError(f'FFmpeg could not make contact sheets: {result.stderr.strip() or result.returncode}')
+  found = []
+  # One run for each sheet, with its pictures as separate inputs: read as one stream, a picture of another size would
+  # make FFmpeg set its filters up again and lose the cells filled so far.
+  for number, start in enumerate(range(0, len(paths), side * side), 1):
+    cells = paths[start : start + side * side]
+    graph = ''.join(f'[{i}:v]{fit}[c{i}];' for i in range(len(cells)))
+    graph += ''.join(f'[c{i}]' for i in range(len(cells)))
+    graph += f'concat=n={len(cells)}:v=1:a=0,tile={side}x{side}:padding=6:margin=6:color=white'
+    command = [tool('ffmpeg'), '-y', '-v', 'error']
+    command += [part for path in cells for part in ('-i', str(Path(path).resolve()))]
+    target = output_dir / f'sheet-{number:03d}.jpg'
+    result = subprocess.run(
+      [*command, '-filter_complex', graph, '-frames:v', '1', '-q:v', '3', str(target)],
+      capture_output=True,
+      text=True,
+      encoding='utf-8',
+      errors='replace',
+      check=False,
+    )
+    if result.returncode or not target.is_file():
+      raise MediaError(f'FFmpeg could not make contact sheets: {result.stderr.strip() or result.returncode}')
+    found.append(target)
   return found
 
 
