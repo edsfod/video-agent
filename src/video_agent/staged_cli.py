@@ -5,9 +5,11 @@ able to run commands or write files. What each takes and prints was read from th
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
+import tomllib
 import uuid
 from pathlib import Path
 
@@ -176,7 +178,8 @@ class Claude(_Messages):
   INSTALL = '安装 Claude Code 并登录'
 
   def env(self):
-    return {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1'}
+    # on a subscription login it adds its advisor tool by itself, which calls a second model
+    return {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1', 'CLAUDE_CODE_DISABLE_ADVISOR_TOOL': '1'}
 
   def command(self, prompt, workspace, folder, conversation, model):
     args = ['-p', '--output-format', 'stream-json', '--verbose', '--system-prompt', _system(self.TOOL)]
@@ -212,9 +215,10 @@ class Grok(_Messages):
 
 
 class Codex(Channel):
-  """Codex 0.163.0. Neither its shell nor its sub-agents are on, and its sandbox is read-only, so the tool it has for
+  """Codex 0.177.0. Neither its shell nor its sub-agents are on, and its sandbox is read-only, so the tool it has for
   writing files writes nothing. The script runner that carries view_image stays: without it no picture opens. The
-  user's config is not read, the login is."""
+  user's config is not read, apart from the address of its backend; the login is. Nor does a turn carry this computer's
+  skills, permissions or environment."""
 
   NAME = PROGRAM = 'codex'
   TOOL = 'view_image'
@@ -234,6 +238,29 @@ class Codex(Channel):
     'hooks',
     'goals',
   )
+  # Settings that keep text out of every turn. A version that does not know one stops before it asks the model, so the
+  # turn is run again without it.
+  QUIET = (
+    'include_permissions_instructions',
+    'include_apps_instructions',
+    'include_collaboration_mode_instructions',
+    'include_environment_context',
+    'skills.include_instructions',
+  )
+
+  def __init__(self, model=None, effort=None):
+    super().__init__(model, effort)
+    self.unknown = set()
+
+  def turn(self, prompt, workspace, log, **how):
+    while True:
+      try:
+        return super().turn(prompt, workspace, log, **how)
+      except ChannelError as error:
+        refused = re.search(r'unknown configuration field `([^`]+)`', str(error))
+        if not refused or refused[1] not in self.QUIET:
+          raise
+        self.unknown.add(refused[1])
 
   def command(self, prompt, workspace, folder, conversation, model):
     system = folder / 'codex-system.md'
@@ -247,8 +274,11 @@ class Codex(Channel):
       'web_search="disabled"',
       'features.multi_agent_v2=false',
       'agents.enabled=false',
+      *(f'{name}=false' for name in self.QUIET if name not in self.unknown),
     ):
       args += ['-c', setting]
+    if address := _codex_address():
+      args += ['-c', f'chatgpt_base_url={json.dumps(address)}']
     for feature in self.OFF:
       args += ['--disable', feature]
     args += ['-m', model] if model else []
@@ -290,6 +320,16 @@ class Codex(Channel):
       'tool_names': names,
       'usage': _usage(added('input_tokens') - cached, cached, added('output_tokens') - thinking, thinking),
     }
+
+
+def _codex_address():
+  """The backend address the user's config names, or None. Without it a run that ignores the config would go around
+  the address the user chose."""
+  home = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex')
+  try:
+    return tomllib.loads((home / 'config.toml').read_text(encoding='utf-8-sig')).get('chatgpt_base_url')
+  except (OSError, ValueError):
+    return None
 
 
 class Pi(Channel):

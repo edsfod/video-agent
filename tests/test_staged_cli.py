@@ -8,6 +8,12 @@ import pytest
 from video_agent import staged_agy, staged_cli
 
 
+@pytest.fixture(autouse=True)
+def codex_home(tmp_path, monkeypatch):
+  monkeypatch.setenv('CODEX_HOME', str(tmp_path / 'codex-home'))
+  return tmp_path / 'codex-home'
+
+
 def lines(*events):
   return '\n'.join(json.dumps(event, ensure_ascii=False) for event in events)
 
@@ -56,6 +62,35 @@ def test_codex_s_usage_is_the_conversation_s_so_a_turn_counts_what_was_added(tmp
   second = staged_cli.Codex().parse(turn(250, 140, 25), '', 0, tmp_path, 't1')
   assert first['usage'] == {'input': 60, 'cache_read': 40, 'output': 10, 'thinking': 0}
   assert second['usage'] == {'input': 50, 'cache_read': 100, 'output': 15, 'thinking': 0}
+
+
+def test_codex_goes_to_the_address_the_user_s_config_names(tmp_path, codex_home):
+  said = lambda: ' '.join(staged_cli.Codex().command('写', tmp_path, tmp_path, None, None)[0])
+  assert 'chatgpt_base_url' not in said() and 'include_environment_context=false' in said()
+  codex_home.mkdir()
+  (codex_home / 'config.toml').write_text('chatgpt_base_url = "https://example.test/api/"\n', encoding='utf-8')
+  assert '-c chatgpt_base_url="https://example.test/api/"' in said()
+
+
+def test_a_codex_that_does_not_know_a_setting_is_run_again_without_it(tmp_path):
+  script = (
+    'import sys\n'
+    "if 'include_apps_instructions=false' in sys.argv:\n"
+    "  sys.exit('Error: unknown configuration field `include_apps_instructions` for -c/--config.')\n"
+    'print(\'{"type": "item.completed", "item": {"type": "agent_message", "text": "好"}}\')\n'
+    'print(\'{"type": "turn.completed", "usage": {}}\')\n'
+  )
+
+  class Fake(staged_cli.Codex):
+    def program(self):
+      return sys.executable
+
+    def command(self, *given):
+      return ['-X', 'utf8', '-c', script, *super().command(*given)[0]], given[0]
+
+  channel = Fake()
+  assert channel.turn('写', tmp_path, tmp_path / 'run' / 'log' / 'ONE.log')['response'] == '好'
+  assert channel.unknown == {'include_apps_instructions'}
 
 
 def test_pi_ends_well_even_when_the_model_could_not_be_reached(tmp_path):

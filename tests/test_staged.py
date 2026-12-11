@@ -356,6 +356,7 @@ def test_the_hook_lets_agy_read_only_inside_the_workspace(tmp_path, monkeypatch)
   staged_agy.prepare(Path('video'))
   hooks = (folder / '.agents' / 'hooks.json').read_text(encoding='utf-8')
   assert json.dumps(str(folder))[1:-1] in hooks
+  assert folder.as_posix() in (folder / '.agents' / 'agents' / 'reader.md').read_text(encoding='utf-8')
 
 
 SAYS = {

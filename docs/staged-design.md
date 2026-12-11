@@ -93,7 +93,7 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 
 - 模型 `gemini-4-hydrogen-high`，Gemini 4 里快的一档（`gemini-3.8-flash` 只给 Enterprise 账号）；单元的修改轮用同一个模型的 medium（只处理列出的问题，medium 做得和 high 一样，用量少三分之一，这是在 3.8 Flash 上量的）。都可以在命令行和总结页改。agy 不认识的模型，第一轮就停下并写明（`staged_agy.ModelError`），不逐个单元重试。
 - 每轮是一次 `agy --model <模型> --agent reader --input-format stream-json --output-format stream-json --print-timeout 1800s [--conversation <id>]`，提示从标准输入送。在视频文件夹里运行，自定义 agent 和钩子写在它的 `.agents/` 里：
-  - agent `reader` 只声明 `view_file`，系统提示一句话，外壳约 2,900 token（默认 agent 约 1 万）；
+  - agent `reader` 只声明 `view_file`（模型看到的名字是 `read_file`，系统提示里写明两者是一个），带 `excludeDefaultComponents: true`：系统提示只有自己的正文，默认内容（技能清单、工作区信息等）都不带。工作区路径也跟着没了，而画面清单给的是相对视频文件夹的路径，所以正文写明相对哪个文件夹；不写，模型逐个目录试，几次失败就到了被拒上限；
   - agy 照样执行模型发出的未声明工具，无头模式读工作区外的文件会卡在权限上、整轮没有回答，所以挂一个 PreToolUse 钩子 `video-agent _staged-gate <视频文件夹>`：视频文件夹里的读文件放行，其余一律拒绝并给出理由，模型收到理由后接着作答。
 - 用量取这一轮每次调用的 `usage` 相加：接着原对话时，结果里的用量是整个对话的累计。以 ERROR 结束的调用（agy 自己重来）也计入，另记次数。
 - 后端回「empty conversation id」，或 agy 在读入提示前就退出（同时启动几十个进程时出现过），隔 15 秒重试，最多 3 次。
@@ -101,7 +101,7 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 ### 模型 API
 
 - `summarize --channel api`，服务商、模型、地址和思考强度用 `config` 设的，或 `--provider`、`--model`、`--base-url`、`--effort`；修改轮默认用同一个模型（`--fix-model` 可另给）。服务商缺 key 时运行开始前就停下。
-- 程序自己发请求（`staged_api.py`，请求格式在 `model_api.py` 各服务商的 `send`、`user`、`results`）：系统提示一句话（和 agy 的 `reader` 一样），工具只有 `view_file`，打开视频文件夹里的图片或文字文件，文件夹以外的一律拒绝并给出和 agy 钩子一样的理由。一轮是用户的消息加模型调工具的来回，直到模型不再调工具。
+- 程序自己发请求（`staged_api.py`，请求格式在 `model_api.py` 各服务商的 `send`、`user`、`results`）：系统提示一句话，工具只有 `view_file`，打开视频文件夹里的图片或文字文件，文件夹以外的一律拒绝并给出和 agy 钩子一样的理由。一轮是用户的消息加模型调工具的来回，直到模型不再调工具。
 - 对话历史存在运行文件夹的 `conversations/<id>.json`，一轮做完才存：失败的一轮不留在对话里，接着原对话时从这里读。
 - Anthropic 的提示缓存要请求时标出：每次请求在最新一块上打一个缓存标记，前面的都从缓存读；存下的历史不带标记。OpenAI 兼容接口由服务商自己缓存。
 - 用量取每次请求的 `usage` 相加：Anthropic 的写入缓存算未命中，思考含在输出里；OpenAI 兼容接口的缓存命中取 `prompt_tokens_details.cached_tokens`（DeepSeek 是 `prompt_cache_hit_tokens`），思考取 `reasoning_tokens`。DeepSeek 在思考模式下带工具时，要把每次回答的 `reasoning_content` 原样发回，否则回 400，所以回答里有它就存进历史。
@@ -118,12 +118,12 @@ $M_1 \cdot (\Vert\, W_u) \cdot M_2 \cdot (\Vert\, F_u) \cdot M_3 \cdot M_3' \cdo
 
 ### 其他命令行
 
-`summarize --channel claude|codex|pi|grok|hermes|dsh`（`staged_cli.py`）。每轮在视频文件夹里启动一次，提示从标准输入或文件送；修改轮默认用同一个模型。各家的参数和输出格式按这些版本写：claude 2.1.310、codex 0.163.0、pi 0.99.1、grok 1.0.46、hermes 1.0.0、dsh 0.2.2-rc.5，升级后可能要改。
+`summarize --channel claude|codex|pi|grok|hermes|dsh`（`staged_cli.py`）。每轮在视频文件夹里启动一次，提示从标准输入或文件送；修改轮默认用同一个模型。各家的参数和输出格式按这些版本写：claude 2.1.310、codex 0.177.0、pi 0.99.1、grok 1.0.46、hermes 1.0.0、dsh 0.2.2-rc.5，升级后可能要改。
 
 | 命令行 | 给模型留的工具 | 怎么限制 | 注意 |
 |---|---|---|---|
-| claude | `Read` | `--tools Read`；不读用户的设置（没有钩子、MCP、技能、`CLAUDE.md`），登录照用 | |
-| codex | `view_image`（经它的脚本环境） | 关掉 shell、子代理等功能；沙箱只读，它留着的写文件工具写不进去 | 脚本环境不能关，关了图也打不开。续接时报的用量是整个对话的累计，减去上一次的 |
+| claude | `Read` | `--tools Read`；不读用户的设置（没有钩子、MCP、技能、`CLAUDE.md`），登录照用；关掉订阅登录时它自己带上的顾问工具（`CLAUDE_CODE_DISABLE_ADVISOR_TOOL`，会另调一个模型） | |
+| codex | `view_image`（经它的脚本环境） | 关掉 shell、子代理等功能；沙箱只读，它留着的写文件工具写不进去；本机的技能清单、权限说明、环境信息不带进对话 | 脚本环境不能关，关了图也打不开。续接时报的用量是整个对话的累计，减去上一次的。不读用户的配置，只从 `CODEX_HOME` 的 `config.toml` 取 `chatgpt_base_url` 带上，否则请求绕过用户指定的地址。旧版不认得不带进对话的某个设置时，发请求前就报错退出，去掉那一项重跑 |
 | pi | `read` | `--tools read`，不加载扩展、技能、提示模板和 `AGENTS.md` | 连不上模型时退出码仍是 0，看事件里的 `stopReason` |
 | grok | `read_file` | `--tools read_file`，去掉通往 MCP 工具的两个工具，关掉从 Claude Code、Cursor 带来的规则、技能和 MCP | |
 | hermes | `vision_analyze` | 只开 `vision` 工具组，`--ignore-rules` | 不收系统提示，说明放在第一条消息开头；用量从它的会话记录里读 |

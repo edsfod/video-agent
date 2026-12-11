@@ -25,10 +25,15 @@ tools:
   - view_file
 mainAgent: true
 subagent: false
+excludeDefaultComponents: true
 ---
 # 系统提示
-你按用户的指令读材料和图片，然后用中文回答。只用 view_file 打开文件；互不依赖的文件在同一步里一起打开。回答就是最终结果，不写文件，不运行命令。
+你按用户的指令读材料和图片，然后用中文回答。消息里说的 view_file 就是你的 read_file；互不依赖的文件在同一步里一起打开。回答就是最终结果，不写文件，不运行命令。
 """
+
+# The lists of pictures name them relative to the video folder, and a system prompt of our own carries no folder: without
+# being told, a model guesses where they are.
+FOLDER = '消息里的相对路径相对于 {}。'
 
 REFUSAL = '这一步只能用 view_file 打开消息里列出的文件；不运行命令，不读别的文件。直接按消息的要求写回答。'
 
@@ -72,7 +77,7 @@ def prepare(workspace):
     }
   }
   for path, text in (
-    (workspace / '.agents' / 'agents' / 'reader.md', AGENT),
+    (workspace / '.agents' / 'agents' / 'reader.md', AGENT + FOLDER.format(workspace.as_posix()) + '\n'),
     (workspace / '.agents' / 'hooks.json', json.dumps(hooks, ensure_ascii=False, indent=1) + '\n'),
   ):
     if not path.is_file() or path.read_text(encoding='utf-8') != text:
