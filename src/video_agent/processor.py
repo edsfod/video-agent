@@ -449,35 +449,33 @@ def _process_locked(
       status(f'{video.name}: slides not taken: {slide_error}')
   taken = slide_result is not None
   untimed = taken and any(slide['time_s'] is None for slide in slide_result['slides'])
-  # Such a recording with AutoSlides' times needs no reading: its frame is the screen and its pages are there, so a few
-  # frames from the key frames alone are all that is taken, in seconds instead of minutes.
+  # Such a recording with AutoSlides' times is not read through at all: its frame is the screen, and its pages are
+  # there to look at, so no frames are sampled either.
   recording = taken and not untimed and not slides_folder and not screen_region
-  # The layout is read during the sampling pass; a region given by hand, or a video too short to tell, skips that.
-  measure = None
-  if not recording and screen_region is None and width and height and length >= 10:
-    measure = layout.Measure(*layout.grid_size(width, height))
-  if recording:
-    status(f'{video.name}: sampling frames every {interval:g}s')
-  else:
-    status(f'{video.name}: sampling frames every {interval:g}s and at scene changes, and reading the layout')
+  frames_dir.mkdir(parents=True, exist_ok=True)
   with tempfile.TemporaryDirectory(prefix='video-agent-') as temporary:
     temporary = Path(temporary)
-    periodic, scenes = media.sample_frames(
-      video,
-      temporary / 'samples',
-      interval,
-      scene_threshold,
-      measure,
-      sample_gap=max(10.0, length / 120),
-      key_frames_only=recording,
-    )
-    frame_candidates = _unique(periodic + scenes)
+    # The layout is read during the sampling pass; a region given by hand, or a video too short to tell, skips that.
+    frames, frame_candidates, measure = [], [], None
     frame_limit = max_frames or MAX_FRAMES
-    if len(frame_candidates) > frame_limit:
-      status(
-        f'{video.name}: {len(frame_candidates)} representative frames; keeping {frame_limit} spread over the video'
+    if not recording:
+      if screen_region is None and width and height and length >= 10:
+        measure = layout.Measure(*layout.grid_size(width, height))
+      status(f'{video.name}: sampling frames every {interval:g}s and at scene changes, and reading the layout')
+      periodic, scenes = media.sample_frames(
+        video,
+        temporary / 'samples',
+        interval,
+        scene_threshold,
+        measure,
+        sample_gap=max(10.0, length / 120),
       )
-    frames = _copy_candidates(_bounded(frame_candidates, frame_limit), frames_dir, 'frame')
+      frame_candidates = _unique(periodic + scenes)
+      if len(frame_candidates) > frame_limit:
+        status(
+          f'{video.name}: {len(frame_candidates)} representative frames; keeping {frame_limit} spread over the video'
+        )
+      frames = _copy_candidates(_bounded(frame_candidates, frame_limit), frames_dir, 'frame')
 
     if screen_region:
       found = layout.from_region(screen_region, width, height)

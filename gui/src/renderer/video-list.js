@@ -70,9 +70,10 @@ function badge(video) {
 }
 
 // A video's card on the library page: a picture from the video once it is processed (one of its representative frames,
-// a little way in, past a title page), its length, and what processing found.
+// or of its slides when none were sampled, a little way in, past a title page), its length, and what processing found.
 export function cover(video) {
-  const frames = video.info?.manifest?.representative_frames || [];
+  const sampled = video.info?.manifest?.representative_frames || [];
+  const frames = sampled.length ? sampled : video.info?.manifest?.slide_extraction?.slides || [];
   const frame = frames[Math.min(frames.length - 1, Math.floor(frames.length / 10) + 1)];
   const length = video.info?.duration_s ? element('span', { className: 'cover-length', textContent: length_(video.info.duration_s) }) : '';
   if (!frame || !video.info) return element('span', { className: 'cover empty-cover' }, [element('span', { textContent: '处理后显示画面' }), length]);
@@ -90,7 +91,8 @@ function facts(video) {
   if (!manifest) return [];
   const pages = manifest.screen_pages?.length || 0;
   const frames = manifest.representative_frames?.length || 0;
-  const words = [pages ? `屏幕页 ${pages}` : '', frames ? `画面 ${frames}` : ''].filter(Boolean);
+  const slides = manifest.slide_extraction?.imported ? manifest.slide_extraction.slides.length : 0;
+  const words = [slides ? `课件 ${slides}` : '', pages ? `屏幕页 ${pages}` : '', frames ? `画面 ${frames}` : ''].filter(Boolean);
   return words.map((word) => element('span', { className: 'fact-word', textContent: word }));
 }
 

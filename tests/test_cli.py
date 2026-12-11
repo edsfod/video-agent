@@ -114,8 +114,10 @@ def _slide_image(video, second, path):
 def test_slides_autoslides_keeps_beside_a_screen_recording_are_taken_with_their_times(
   sample_video, tmp_path, monkeypatch
 ):
-  # Even with AutoSlides Extractor installed, the slides there are used and nothing looks for them again.
+  # Even with AutoSlides Extractor installed, the slides there are used and nothing looks for them again; the video is
+  # not read through for frames either.
   monkeypatch.setattr(processor, '_extractor_found', lambda executable: True)
+  monkeypatch.setattr(processor.media, 'sample_frames', lambda *a, **k: pytest.fail('sampled frames'))
   monkeypatch.setattr(processor.slide_extractor, 'extract', lambda *a, **k: pytest.fail('extracted again'))
   monkeypatch.setattr(processor.media, 'screen_pages', lambda *a, **k: pytest.fail('looked for pages'))
   video = tmp_path / 'screen_第1周.mp4'

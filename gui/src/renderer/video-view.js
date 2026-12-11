@@ -96,7 +96,9 @@ function renderProcess(video) {
       if (slides.imported) facts.push(['课件', `${slides.slides.length} 张`, '', slides.imported]);
       else if (slides.enabled && slides.slides.length) facts.push(['屏幕页', `${slides.slides.length} 页`, '', '由 AutoSlides Extractor 找出']);
       else if (manifest.screen_pages) facts.push(['屏幕页', `${manifest.screen_pages.length} 页`]);
-      facts.push(['整幅画面', `${manifest.representative_frames.length} 张` + (info.extra_frames.length ? `，补截 ${info.extra_frames.length} 张` : '')]);
+      // None are sampled when slides stand for them (an AutoSlides screen recording).
+      const whole = [manifest.representative_frames.length ? `${manifest.representative_frames.length} 张` : '', info.extra_frames.length ? `补截 ${info.extra_frames.length} 张` : ''].filter(Boolean);
+      if (whole.length) facts.push(['整幅画面', whole.join('，')]);
       facts.push(['总结', info.summary ? '已生成' : '还没有']);
     }
     $('process-state').textContent = info.processed ? '已处理过；再次处理会重新抽取画面，已有字幕保留。' : '';
@@ -419,7 +421,7 @@ async function renderFrames(video) {
     if (match) items.push([+match[1] * 3600 + +match[2] * 60 + +match[3], path, true]);
   }
   const shown = items.filter(([, path]) => wanted(path)).sort((a, b) => a[0] - b[0]);
-  $('frames-title').replaceChildren(`整幅画面（${shown.length}）`, element('span', { className: 'frames-hint', textContent: '按间隔和场景变化抽取，需要时在右上角按时间补截' }));
+  $('frames-title').replaceChildren(`整幅画面（${shown.length}）`, element('span', { className: 'frames-hint', textContent: manifest.representative_frames.length ? '按间隔和场景变化抽取，需要时在右上角按时间补截' : '有课件，没有另外抽取；需要时在右上角按时间补截' }));
   box.replaceChildren(...shown.map(([time, path, extra]) => card(time, path, extra)));
 }
 

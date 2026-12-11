@@ -234,11 +234,10 @@ def _run_ffmpeg(command, cwd, stdout_reader=None):
   return code, log.read_text(encoding='utf-8', errors='replace').strip()
 
 
-def sample_frames(video, output_dir, interval, scene_threshold, measure=None, sample_gap=30.0, key_frames_only=False):
+def sample_frames(video, output_dir, interval, scene_threshold, measure=None, sample_gap=30.0):
   """One decoding pass for the representative frames: one every `interval` seconds and the scene-change candidates,
   at 960 pixels wide. With `measure` (a layout.Measure), the same pass streams the grey copy the layout is read from:
-  per second the changed share of each cell, and a plain frame every `sample_gap` seconds. `key_frames_only` decodes
-  the key frames alone, many times faster; the frames then fall on those."""
+  per second the changed share of each cell, and a plain frame every `sample_gap` seconds."""
   if interval <= 0:
     raise ValueError('Frame interval must be greater than zero')
   if not 0 < scene_threshold <= 1:
@@ -276,8 +275,7 @@ def sample_frames(video, output_dir, interval, scene_threshold, measure=None, sa
       *('-map', '[samples]', '-f', 'rawvideo', 'samples.raw'),
     ]
   graph = f'[0:v:0]split={len(branches)}' + ''.join(f'[{branch[1]}]' for branch in branches) + ';' + ';'.join(branches)
-  decode = ['-skip_frame', 'nokey'] if key_frames_only else []
-  command = [tool('ffmpeg'), '-y', '-hide_banner', '-loglevel', 'error', *decode, '-i', str(video)]
+  command = [tool('ffmpeg'), '-y', '-hide_banner', '-loglevel', 'error', '-i', str(video)]
   command += ['-filter_complex', graph]
 
   def read(stream):
