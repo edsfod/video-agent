@@ -628,7 +628,5 @@ button.outline-time:hover:not(:disabled) { background: var(--bg-hover); color: v
   .set-row { grid-template-columns: minmax(0, 1fr); }
 }
 .library .video-item .origin { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The list of every task belongs to the library page; a video's page shows only its own task, under its name. */
-.app[data-screen='tool'] #open-tasks { display: none; }
 .video-task { margin-top: 6px; padding: 2px 10px; border: 1px solid var(--border-input); border-radius: 999px; background: var(--bg-hover); font-size: 12.5px; color: var(--warn); }
 .video-task:hover:not(:disabled) { border-color: var(--warn); }

@@ -98,6 +98,12 @@ window.va.onJobOutput(({ id, stream, text }) => {
 window.va.onTasks((tasks) => {
   const before = new Map(state.tasks.map((task) => [task.id, task.status]));
   state.tasks = tasks;
+  // The task whose output was shown has been cleared away: its output goes with it.
+  const gone = state.shown?.id;
+  if (gone && before.has(gone) && !tasks.some((task) => task.id === gone)) {
+    state.shown = null;
+    $('log-text').textContent = '';
+  }
   for (const task of tasks) {
     if (!ACTIVE.has(before.get(task.id)) || ACTIVE.has(task.status)) continue;
     if (state.shown && state.shown.id === task.id && !state.shown.loading) taskEnd(task);
@@ -125,8 +131,8 @@ export function videoTask(video) {
   return tasks.find((task) => task.status === 'running') || tasks[0];
 }
 
-// On a video's page, only that video's task: what it is doing, and a click shows its output. The list of every task is
-// on the library page.
+// Under a video's name, that video's task: what it is doing, and a click shows its output. Every task is behind 任务 in
+// the top bar.
 export function renderVideoTask() {
   const video = state.view === 'video' && state.current ? { path: state.current } : null;
   const task = video && videoTask(video);

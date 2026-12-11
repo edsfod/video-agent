@@ -367,6 +367,7 @@ test('process the video from the window', async () => {
 });
 
 devTest('the same processing is queued once, and the queue empties when it ends', async () => {
+  assert.equal(await page.isVisible('#open-tasks'), true, 'every task is reachable from a video page too');
   await Promise.all([page.click('#run-process'), page.click('#run-process')]);
   await page.waitForFunction(() => document.querySelector('#task-note').textContent.includes('已经在队列里'));
   assert.equal(await page.locator('.task-item', { hasText: '处理：' }).count(), 2); // the first run and this one
@@ -1320,6 +1321,12 @@ devTest('ticked tasks stop together, and 全部停止 stops the rest', async () 
     await stopped('丙');
     assert.equal(await page.isDisabled('#stop-all'), true);
     assert.equal(await page.$$eval('#task-list .pick', (all) => all.length), 0);
+    // Clearing the ended tasks takes the shown one's output with it.
+    await page.click(`${item('甲')} .name`);
+    await page.waitForFunction(() => document.querySelector('#log-text').textContent.includes('已停止'));
+    await page.click('#clear-tasks');
+    await page.waitForFunction(() => !document.querySelector('#task-list .task-item'));
+    assert.equal(await page.textContent('#log-text'), '');
   } finally {
     for (const socket of sockets) socket.destroy();
     server.close();
