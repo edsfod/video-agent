@@ -839,12 +839,12 @@ test('settings dialog saves the model through the CLI', async () => {
   await page.waitForFunction(() => document.querySelector('#set-model').value === 'fake-model');
   if (process.env.VA_E2E_EXE) assert.match(await page.textContent('#env-info'), /安装程序自带的 video-agent/);
   await page.fill('#set-model', 'fake-model-2');
-  assert.equal(await page.isChecked('#set-yanhekt'), false, 'optional features are off until turned on');
-  await page.check('#set-yanhekt');
+  assert.equal(await page.isChecked('#set-yanhekt'), true, 'Yanhekt slides are used unless turned off');
+  await page.uncheck('#set-yanhekt');
   if (!keyBefore) await page.fill('#set-key', 'e2e-test-key');
   await page.click('#save-settings');
   await page.waitForFunction(() => !document.querySelector('#settings').open);
-  await page.waitForFunction(async () => (await window.va.settings()).yanhekt === true);
+  await page.waitForFunction(async () => (await window.va.settings()).yanhekt === false);
   let shown;
   for (let i = 0; i < 40 && shown?.model !== 'fake-model-2'; i++) {
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -1252,6 +1252,33 @@ devTest('added local videos are processed at once, and those without subtitles a
   await page.click('#nosubs-dialog button[value=later]');
   await page.waitForSelector('#video-list .video-item:has-text("with subs") .badge:text("已处理")', { state: 'attached', timeout: 60_000 });
   assert.match(await page.textContent('#video-list .video-item:has-text("bare")'), /未处理/);
+
+  // Yanhekt recordings with their slides beside them are only imported, so they run together.
+  await page.evaluate(() => window.va.saveSettings({ yanhekt: true })); // turned off by the settings test
+  const recordings = ['第1周', '第2周'].map((week) => {
+    const video = path.join(folder, `screen_${week}.mp4`);
+    fs.copyFileSync(VIDEO, video);
+    fs.copyFileSync(VIDEO.replace(/\.mp4$/, '.srt'), video.replace(/\.mp4$/, '.srt'));
+    const slides = path.join(folder, `slides_${week}`);
+    fs.mkdirSync(slides);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', VIDEO, '-frames:v', '1', path.join(slides, 'Slide_001.png')]);
+    const events = [{ id: 'a', changeAt: 0, initialFile: 'Slide_001.png' }];
+    fs.writeFileSync(path.join(slides, 'timeline.json'), JSON.stringify({ events, resolutions: { a: { file: 'Slide_001.png', state: 'canonical' } } }));
+    return video;
+  });
+  await app.evaluate(({ dialog }, chosen) => {
+    const open = dialog.showOpenDialog;
+    globalThis.vaRestoreDialogs = () => Object.assign(dialog, { showOpenDialog: open });
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: chosen });
+  }, recordings);
+  await library();
+  await page.click('#add-videos');
+  for (const week of ['第1周', '第2周']) {
+    await page.waitForSelector(`#video-list .video-item:has-text("screen_${week}") .badge:text("已处理")`, { state: 'attached', timeout: 60_000 });
+  }
+  await app.evaluate(() => globalThis.vaRestoreDialogs());
+  const imported = await page.evaluate(async () => (await window.va.tasks()).filter((task) => /screen_/.test(task.title)));
+  assert.deepEqual(imported.map((task) => [task.direct, task.status]), [[true, 'done'], [true, 'done']]);
 });
 
 devTest('chosen videos are deleted together: a downloaded one with its file, a local one keeps its file', async () => {

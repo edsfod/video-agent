@@ -119,6 +119,7 @@ export interface Show {
   corrections: string[][];
   extra_frames: string[];
   subtitles: string | null;
+  direct_import: boolean;
   compression: CompressionState;
   downloaded: boolean;
   chat_message: number | null;

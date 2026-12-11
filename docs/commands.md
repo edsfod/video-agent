@@ -98,7 +98,7 @@ video-agent process VIDEO... [选项]
 | `--overwrite-transcript` | 关 | 已有 `transcript.srt` 也重新取字幕；取失败时保留原来的，这次标为不完整 |
 | `--subtitles FILE` | 无 | 用这个任意名字的 SRT 或 WebVTT 文件当字幕，替换已有的；只能一个视频 |
 | `--slides FOLDER` | 无 | 使用这个文件夹里的课件图片（PNG、JPEG）：有 AutoSlides 的 `timeline.json` 就按它的时间，否则按和哪张屏幕页像来对时间。只能一个视频 |
-| `--yanhekt` | 关 | Yanhekt 录像（可选特性）：AutoSlides 下载的 `screen_<名字>` 视频旁边有 `slides_<名字>` 文件夹时，用里面的课件；课件带时间时不通读视频，几秒处理完。别的视频不受影响 |
+| `--yanhekt`、`--no-yanhekt` | 开 | Yanhekt 录像（可选特性）：AutoSlides 下载的 `screen_<名字>` 视频旁边有 `slides_<名字>` 文件夹时，用里面的课件；课件带时间时不通读视频，几秒处理完。别的视频不受影响 |
 
 #### 布局检查和静止画面
 

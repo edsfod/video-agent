@@ -24,6 +24,12 @@ class Prepared:
   slides: Path  # a folder of slide images, as --slides takes
   whole_screen: bool  # the video is the screen alone and the slides are what it showed
 
+  @property
+  def direct(self):
+    """Whether this is all processing needs, so the video is only imported, not read through: the slides, with their
+    times, of a video that is the screen alone."""
+    return self.whole_screen and (Path(self.slides) / 'timeline.json').is_file()
+
 
 def slug(value):
   """The video's name as a folder name: letters of any script, digits and `._-()` kept, the rest one `-`."""

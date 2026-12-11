@@ -23,6 +23,12 @@ export function logAppend(text) {
 
 // Adds a task, or shows the same one already in the queue. Resolves to true when a new task was added.
 export async function addTask(spec) {
+  // A video whose material is ready is only imported, which takes seconds: these do not wait for one another. Without
+  // subtitles beside it, BCut would have the audio to upload.
+  if (spec.kind === 'process' && state.settings.yanhekt && !spec.slidesFolder && !spec.screenRegion) {
+    const info = state.videos.find((video) => sameVideo(video.path, spec.video))?.info;
+    if (info?.direct_import && (info.subtitles || !spec.bcut)) spec = { ...spec, direct: true };
+  }
   // A summary runs with the model chosen on the summary page for its route, if any.
   if (spec.kind === 'summary' && spec.route) {
     const model = modelTakes(spec.route) ? modelFor(spec.route) : '';

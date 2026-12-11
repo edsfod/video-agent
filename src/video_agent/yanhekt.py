@@ -1,4 +1,4 @@
-"""Yanhekt recordings downloaded by AutoSlides: an optional feature (`process --yanhekt` turns it on), kept
+"""Yanhekt recordings downloaded by AutoSlides: an optional feature (`process --no-yanhekt` turns it off), kept
 apart from processing, which knows nothing of the platform. AutoSlides saves a screen recording as `screen_<name>.mp4`
 with the slides it made, and their times, in `slides_<name>/` beside it; its subtitles, `screen_<name>.srt`, are found
 as any video's are."""

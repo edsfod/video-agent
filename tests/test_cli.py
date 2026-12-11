@@ -112,7 +112,7 @@ def _slide_image(video, second, path):
 
 
 def test_slides_autoslides_keeps_beside_a_screen_recording_are_taken_with_their_times(
-  sample_video, tmp_path, monkeypatch
+  sample_video, tmp_path, monkeypatch, capsys
 ):
   # Even with AutoSlides Extractor installed, the slides there are used and nothing looks for them again; the video is
   # not read through for frames either.
@@ -132,9 +132,10 @@ def test_slides_autoslides_keeps_beside_a_screen_recording_are_taken_with_their_
   }
   (folder / 'timeline.json').write_text(json.dumps({'events': events, 'resolutions': resolutions}), encoding='utf-8')
   workspace = tmp_path / 'work'
-  assert (
-    cli.main(['process', str(video), '-o', str(workspace), '--yanhekt']) == 1
-  )  # no subtitles: the slides are still taken
+  capsys.readouterr()
+  assert cli.main(['show', str(video), '-o', str(workspace)]) == 0
+  assert json.loads(capsys.readouterr().out)['direct_import']  # the window runs these together
+  assert cli.main(['process', str(video), '-o', str(workspace)]) == 1  # no subtitles: the slides are still taken
   asset = asset_folder(workspace, video.resolve())
   taken = json.loads((asset / 'manifest.json').read_text(encoding='utf-8'))['slide_extraction']
   assert taken['imported'] == str(folder.resolve()) and not taken['enabled']
@@ -150,7 +151,7 @@ def test_without_yanhekt_such_a_recording_is_processed_like_any_video(sample_vid
   video.write_bytes(sample_video.read_bytes())
   _slide_image(sample_video, 1, tmp_path / 'slides_第1周' / 'Slide_001.png')
   workspace = tmp_path / 'work'
-  cli.main(['process', str(video), '-o', str(workspace)])
+  cli.main(['process', str(video), '-o', str(workspace), '--no-yanhekt'])
   manifest = json.loads((asset_folder(workspace, video.resolve()) / 'manifest.json').read_text(encoding='utf-8'))
   assert not manifest['slide_extraction']['slides'] and manifest['representative_frames']
 

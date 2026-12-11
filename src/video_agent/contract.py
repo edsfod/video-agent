@@ -138,6 +138,7 @@ class Show(TypedDict):
   corrections: list[Pair]
   extra_frames: list[str]
   subtitles: str | None  # where processing would take subtitles from: a file's label, 'embedded', or None
+  direct_import: bool  # material made for it is all processing needs, so it takes seconds (yanhekt.py)
   compression: CompressionState
   downloaded: bool  # this program downloaded it, so deleting it removes the file too (removal.py)
   chat_message: int | None  # which message a chat AI's run waits to have answered (1 is the first), or None

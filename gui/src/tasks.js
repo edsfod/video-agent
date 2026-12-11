@@ -4,7 +4,8 @@
 // Which jobs may run at the same time (docs/app-design.md), modelled on AutoSlides' download queue:
 // - Nothing is refused for being busy: a task waits in the queue until it may start.
 // - Each kind has its own pool (`limits`): downloads, processing (FFmpeg uses the whole CPU) and summaries; frame
-//   captures take seconds and have no limit.
+//   captures take seconds and have no limit, and neither has processing that only imports what was made for a video
+//   already (`direct`).
 // - Processing and summarizing change the same files in a video's folder, so at most one of them runs per video. The
 //   CLI enforces the same rule with a lock; the queue keeps the window from running into it, and also covers the Agent
 //   routes, which write 总结.md without the CLI.
@@ -35,15 +36,16 @@ function workKey(spec) {
 function startable(tasks, limits = DEFAULT_LIMITS) {
   const counts = {};
   const busy = new Set();
+  const pool = (task) => (task.direct ? 'direct' : task.kind); // no limit is set for 'direct'
   const take = (task) => {
-    counts[task.kind] = (counts[task.kind] || 0) + 1;
+    counts[pool(task)] = (counts[pool(task)] || 0) + 1;
     if (EXCLUSIVE.has(task.kind)) busy.add(videoKey(task.video));
   };
   tasks.filter((task) => task.status === 'running').forEach(take);
   const chosen = [];
   for (const task of tasks) {
     if (task.status !== 'queued') continue;
-    if ((counts[task.kind] || 0) >= (limits[task.kind] ?? Infinity)) continue;
+    if ((counts[pool(task)] || 0) >= (limits[pool(task)] ?? Infinity)) continue;
     if (EXCLUSIVE.has(task.kind) && busy.has(videoKey(task.video))) continue;
     take(task);
     chosen.push(task);

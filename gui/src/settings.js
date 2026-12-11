@@ -34,7 +34,7 @@ function defaults() {
     // AutoSlides Extractor finds the screen pages where it is installed.
     extractor: true,
     // Optional: Yanhekt recordings AutoSlides downloaded take the slides it made (yanhekt.py).
-    yanhekt: false,
+    yanhekt: true,
     webFiles: 50, // files a chat AI takes at once, for 导出带图文件夹 (DeepSeek's web chat: 50)
     webRounds: 6, // rounds of the DeepSeek route at most, set on the summary page
   };

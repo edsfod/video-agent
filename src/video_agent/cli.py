@@ -178,9 +178,10 @@ def build_parser():
   )
   process.add_argument(
     '--yanhekt',
-    action='store_true',
+    action=argparse.BooleanOptionalAction,
+    default=True,
     help='a Yanhekt screen recording AutoSlides downloaded (screen_<name> beside slides_<name>/) takes those slides '
-    'and is not read through (an optional feature, off unless given)',
+    'and is not read through (an optional feature, on unless turned off)',
   )
   process.add_argument(
     '--subtitles',
@@ -597,6 +598,7 @@ def _show(args) -> int:
     'extra_frames': sorted(str(path) for path in (asset / 'frames' / 'extra').glob('frame-*.jpg')),
     # Where processing would take subtitles from without asking, so the window can ask about BCut first.
     'subtitles': _subtitles_here(video, info),
+    'direct_import': bool((ready := yanhekt.prepared(video)) and ready.direct),
     'compression': _compression(video, info),
     'downloaded': removal.downloaded(args.output, video),
     'chat_message': _chat_message(asset),

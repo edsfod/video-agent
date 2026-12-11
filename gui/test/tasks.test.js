@@ -173,6 +173,18 @@ test('startable is a pure function of the list and the limits', () => {
   assert.deepEqual(startable(list, { process: 1, summary: 2 }).map((task) => task.kind), ['summary']);
 });
 
+test('videos that are only imported start together, past the processing limit and without holding it', () => {
+  const list = [
+    { kind: 'process', video: 'a', status: 'running' },
+    { kind: 'process', video: 'b', status: 'queued', direct: true },
+    { kind: 'process', video: 'c', status: 'queued', direct: true },
+    { kind: 'process', video: 'd', status: 'queued' },
+  ];
+  assert.deepEqual(startable(list, { process: 1 }).map((task) => task.video), ['b', 'c']);
+  list[0].status = 'done';
+  assert.deepEqual(startable(list, { process: 1 }).map((task) => task.video), ['b', 'c', 'd']);
+});
+
 test('a download that only found a list ends done, holding the list for the window to ask about', () => {
   const { tasks, add } = queue();
   const download = add({ kind: 'download', url: 'https://space.example/lists/1' });

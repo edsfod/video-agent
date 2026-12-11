@@ -83,8 +83,8 @@ function cliArgs(task) {
       // AutoSlides Extractor finds the screen pages where the CLI finds it, unless turned off in the window.
       if (loadSettings().extractor === false) args.push('--no-extract-slides');
       if (task.screenRegion) args.push('--screen-region', task.screenRegion);
-      // Yanhekt recordings AutoSlides downloaded use what it made (yanhekt.py), when turned on in the settings.
-      if (loadSettings().yanhekt) args.push('--yanhekt');
+      // Yanhekt recordings AutoSlides downloaded use what it made (yanhekt.py), unless turned off in the settings.
+      if (!loadSettings().yanhekt) args.push('--no-yanhekt');
       if (task.subtitles) args.push('--subtitles', task.subtitles);
       if (task.slidesFolder) args.push('--slides', task.slidesFolder);
       return args;
