@@ -97,7 +97,8 @@ video-agent process VIDEO... [选项]
 | `--force` | 关 | 重新处理处理过的视频。不加时，用同样的抽帧设置处理过的视频直接用上次的结果（每次抽帧的结果不同），除非这次要求更多：缺的字幕（`--asr`）、课件、屏幕区域、字幕文件或 `--overwrite-transcript`。桌面程序总是加它 |
 | `--overwrite-transcript` | 关 | 已有 `transcript.srt` 也重新取字幕；取失败时保留原来的，这次标为不完整 |
 | `--subtitles FILE` | 无 | 用这个任意名字的 SRT 或 WebVTT 文件当字幕，替换已有的；只能一个视频 |
-| `--slides FOLDER` | 无 | 使用这个文件夹里的课件图片（PNG、JPEG）：有 AutoSlides 的 `timeline.json` 就按它的时间，否则按和哪张屏幕页像来对时间。`screen_<名字>` 视频不加这个选项也会用 AutoSlides 放在旁边的 `slides_<名字>` 文件夹。只能一个视频 |
+| `--slides FOLDER` | 无 | 使用这个文件夹里的课件图片（PNG、JPEG）：有 AutoSlides 的 `timeline.json` 就按它的时间，否则按和哪张屏幕页像来对时间。只能一个视频 |
+| `--yhkt` | 关 | 雁课堂录像（可选特性）：AutoSlides 下载的 `screen_<名字>` 视频旁边有 `slides_<名字>` 文件夹时，用里面的课件；课件带时间时不通读视频，几秒处理完。别的视频不受影响 |
 
 #### 布局检查和静止画面
 

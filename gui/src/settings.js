@@ -33,6 +33,8 @@ function defaults() {
     bcut: true,
     // AutoSlides Extractor finds the screen pages where it is installed.
     extractor: true,
+    // Optional: 雁课堂 recordings AutoSlides downloaded take the slides it made (yhkt.py).
+    yhkt: false,
     webFiles: 50, // files a chat AI takes at once, for 导出带图文件夹 (DeepSeek's web chat: 50)
     webRounds: 6, // rounds of the DeepSeek route at most, set on the summary page
   };

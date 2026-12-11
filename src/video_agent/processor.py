@@ -6,11 +6,20 @@ import re
 import shutil
 import tempfile
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
 
 from . import corrections, files, layout, media, page_rules, pictures, slide_extractor, transcript
+
+
+@dataclass(frozen=True)
+class Prepared:
+  """Material made for a video before processing, found by an optional feature (yhkt.py) and handed in."""
+
+  slides: Path  # a folder of slide images, as --slides takes
+  whole_screen: bool  # the video is the screen alone and the slides are what it showed
 
 
 def slug(value):
@@ -367,13 +376,15 @@ def process_video(
   overwrite=False,
   subtitles=None,
   slides_folder=None,
+  prepared=None,
   status=print,
   force=False,
 ):
   """Prepares the evidence. A video processed before with the same frame settings is used as it is (each run samples
   a new set of frames, so a summary's links would change), unless `force`, or this run asks for more: a transcript it
   lacks, slides, a screen region, a subtitle file. `extract_slides`: None uses AutoSlides Extractor for the screen
-  pages when it is installed and the video has a screen region, True always, False never."""
+  pages when it is installed and the video has a screen region, True always, False never. `prepared`: what was made
+  for this video already (Prepared)."""
   video, info = media.probe(video)
   asset = asset_folder(workspace, video)
   with files.video_lock(asset, 'process'):
@@ -408,6 +419,7 @@ def process_video(
       overwrite=overwrite or bool(subtitles),
       subtitles=subtitles,
       slides_folder=slides_folder,
+      prepared=prepared,
       status=status,
     )
 
@@ -428,6 +440,7 @@ def _process_locked(
   overwrite,
   subtitles,
   slides_folder,
+  prepared,
   status,
 ):
   status(f'{video.name}: {media.duration(info):.1f}s, {len(info.get("streams") or [])} streams')
@@ -436,10 +449,12 @@ def _process_locked(
   frames_dir = asset / 'frames' / frame_run
   width, height = media.frame_size(info)
   length = media.duration(info)
-  # Slides made already, taken before anything else looks for them: a folder the user chose, or the one AutoSlides
-  # keeps beside a screen recording it downloaded (unless extracting them anew is asked for).
+  # Slides made already, taken before anything else looks for them: a folder the user chose, or the prepared one
+  # (unless extracting them anew is asked for).
   slide_result, slide_error = None, ''
-  ready = slides_folder or (None if extract_slides else slide_extractor.autoslides_folder(video))
+  if extract_slides or slides_folder:
+    prepared = None
+  ready = slides_folder or (prepared and prepared.slides)
   if ready:
     try:
       slide_result = slide_extractor.import_folder(ready, asset / 'slides')
@@ -449,16 +464,16 @@ def _process_locked(
       status(f'{video.name}: slides not taken: {slide_error}')
   taken = slide_result is not None
   untimed = taken and any(slide['time_s'] is None for slide in slide_result['slides'])
-  # Such a recording with AutoSlides' times is not read through at all: its frame is the screen, and its pages are
-  # there to look at, so no frames are sampled either.
-  recording = taken and not untimed and not slides_folder and not screen_region
+  # Prepared slides with times, of a video that is the screen alone, are all there is to see: the video is not read
+  # through, for its layout or for frames.
+  as_prepared = bool(prepared and prepared.whole_screen and taken and not untimed and not screen_region)
   frames_dir.mkdir(parents=True, exist_ok=True)
   with tempfile.TemporaryDirectory(prefix='video-agent-') as temporary:
     temporary = Path(temporary)
     # The layout is read during the sampling pass; a region given by hand, or a video too short to tell, skips that.
     frames, frame_candidates, measure = [], [], None
     frame_limit = max_frames or MAX_FRAMES
-    if not recording:
+    if not as_prepared:
       if screen_region is None and width and height and length >= 10:
         measure = layout.Measure(*layout.grid_size(width, height))
       status(f'{video.name}: sampling frames every {interval:g}s and at scene changes, and reading the layout')
@@ -532,7 +547,7 @@ def _process_locked(
     # In a video without a screen region, such as stock footage with a chart or a screenshot now and then, the
     # pictures held still are what is shown; moving footage never stays still long enough.
     # Slides taken without times are placed by the screen pages they look like.
-    if (region and (not slide_result or untimed)) or (found.kind == 'camera' and not recording):
+    if (region and (not slide_result or untimed)) or found.kind == 'camera':
       status(f'{video.name}: looking for screen pages' if region else f'{video.name}: looking for still pictures')
       page_candidates, shown_s = media.screen_pages(video, temporary / 'pages', region or 'null', duration_s=length)
       if found.kind == 'projected' and len(page_candidates) < 2 and not screen_region:

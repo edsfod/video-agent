@@ -132,7 +132,9 @@ def test_slides_autoslides_keeps_beside_a_screen_recording_are_taken_with_their_
   }
   (folder / 'timeline.json').write_text(json.dumps({'events': events, 'resolutions': resolutions}), encoding='utf-8')
   workspace = tmp_path / 'work'
-  assert cli.main(['process', str(video), '-o', str(workspace)]) == 1  # no subtitles: the slides are still taken
+  assert (
+    cli.main(['process', str(video), '-o', str(workspace), '--yhkt']) == 1
+  )  # no subtitles: the slides are still taken
   asset = asset_folder(workspace, video.resolve())
   taken = json.loads((asset / 'manifest.json').read_text(encoding='utf-8'))['slide_extraction']
   assert taken['imported'] == str(folder.resolve()) and not taken['enabled']
@@ -141,6 +143,16 @@ def test_slides_autoslides_keeps_beside_a_screen_recording_are_taken_with_their_
     (4.5, 'slide-002.png'),
   ]
   assert all((asset / item['path']).is_file() for item in taken['slides'])
+
+
+def test_without_yhkt_such_a_recording_is_processed_like_any_video(sample_video, tmp_path):
+  video = tmp_path / 'screen_第1周.mp4'
+  video.write_bytes(sample_video.read_bytes())
+  _slide_image(sample_video, 1, tmp_path / 'slides_第1周' / 'Slide_001.png')
+  workspace = tmp_path / 'work'
+  cli.main(['process', str(video), '-o', str(workspace)])
+  manifest = json.loads((asset_folder(workspace, video.resolve()) / 'manifest.json').read_text(encoding='utf-8'))
+  assert not manifest['slide_extraction']['slides'] and manifest['representative_frames']
 
 
 def test_a_chosen_slide_folder_without_times_is_placed_by_the_screen_pages(sample_video, tmp_path):

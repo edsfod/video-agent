@@ -44,17 +44,6 @@ def find_extractor(explicit=None):
 IMAGES = ('*.png', '*.jpg', '*.jpeg')
 
 
-def autoslides_folder(video):
-  """The slides AutoSlides made for a video it downloaded, by AutoSlides' own naming: `screen_<name>.mp4` beside
-  `slides_<name>/` (a named convention of that tool, beside a manual import for any folder). None when there is no such
-  folder with images."""
-  video = Path(video)
-  if not video.stem.startswith('screen_'):
-    return None
-  folder = video.with_name('slides_' + video.stem.removeprefix('screen_'))
-  return folder if folder.is_dir() and any(any(folder.glob(pattern)) for pattern in IMAGES) else None
-
-
 def import_folder(folder, target):
   """Copies a folder of slide images into `target` as slide-001.png and so on (AutoSlides' names, with the course
   and lecture in each, would pass Windows' path limit inside a video's folder), keeping AutoSlides' timeline.json

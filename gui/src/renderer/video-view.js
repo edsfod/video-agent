@@ -96,7 +96,7 @@ function renderProcess(video) {
       if (slides.imported) facts.push(['课件', `${slides.slides.length} 张`, '', slides.imported]);
       else if (slides.enabled && slides.slides.length) facts.push(['屏幕页', `${slides.slides.length} 页`, '', '由 AutoSlides Extractor 找出']);
       else if (manifest.screen_pages) facts.push(['屏幕页', `${manifest.screen_pages.length} 页`]);
-      // None are sampled when slides stand for them (an AutoSlides screen recording).
+      // None are sampled when slides made beforehand stand for them.
       const whole = [manifest.representative_frames.length ? `${manifest.representative_frames.length} 张` : '', info.extra_frames.length ? `补截 ${info.extra_frames.length} 张` : ''].filter(Boolean);
       if (whole.length) facts.push(['整幅画面', whole.join('，')]);
       facts.push(['总结', info.summary ? '已生成' : '还没有']);

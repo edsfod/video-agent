@@ -15,7 +15,7 @@
 - **许可**：AGPL-3.0-or-later；安装包里的 FFmpeg 按 LGPL，每次发布附上源码。
 - **不做**：
   - 常驻的 MCP 服务；
-  - 某个平台专用的逻辑（例如雁课堂的归 AutoSlides）；别的工具的文件夹布局只作为有名字的约定加手动导入支持，不内置；
+  - 主线里写某个平台专用的逻辑：这类逻辑做成单独的可选特性（雁课堂录像，`yhkt.py`），不装不开时主线照常；找课、下载这些平台一侧的事归 AutoSlides；
   - 替用户安装别的工具：缺什么就说缺什么、怎么指定。唯一的例外是用户在设置里点了，才从作者的发布页下载 AutoSlides Extractor 的免安装版。
 
 ## 场景
@@ -112,7 +112,7 @@
 
 - **服务于**：G1
 - **验收**：
-  - `test_slides_autoslides_keeps_beside_a_screen_recording_are_taken_with_their_times` 通过；
+  - `test_slides_autoslides_keeps_beside_a_screen_recording_are_taken_with_their_times` 和 `test_without_yhkt_such_a_recording_is_processed_like_any_video` 通过；
   - `test_a_chosen_slide_folder_without_times_is_placed_by_the_screen_pages` 通过；
   - 端到端测试「a folder of slide images is taken and placed by the screen pages」通过。
 

@@ -26,6 +26,7 @@ from . import (
   summary_data,
   transcript,
   versions,
+  yhkt,
 )
 from . import compress as compression
 from .download import DownloadError, clean_url, download_urls
@@ -173,8 +174,13 @@ def build_parser():
     '--slides',
     type=Path,
     metavar='FOLDER',
-    help="take the slide images in FOLDER (with AutoSlides' timeline.json, or placed by matching the screen pages); "
-    'a screen_<name> video takes the slides_<name> folder AutoSlides keeps beside it without this',
+    help="take the slide images in FOLDER (with AutoSlides' timeline.json, or placed by matching the screen pages)",
+  )
+  process.add_argument(
+    '--yhkt',
+    action='store_true',
+    help='a Yanhekt screen recording AutoSlides downloaded (screen_<name> beside slides_<name>/) takes those slides '
+    'and is not read through (an optional feature, off unless given)',
   )
   process.add_argument(
     '--subtitles',
@@ -1096,6 +1102,7 @@ def _process(args):
         overwrite=args.overwrite_transcript,
         subtitles=args.subtitles,
         slides_folder=args.slides,
+        prepared=yhkt.prepared(video) if args.yhkt else None,
         status=say,
         force=args.force,
       )
