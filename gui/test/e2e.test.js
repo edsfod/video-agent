@@ -1173,7 +1173,7 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   // The id the model put in backticks in 概要 is a link to its unit, not code.
   assert.equal(await page.locator('#summary p a[href="#U000000"]').count(), 1);
   assert.equal(await page.locator('#summary p code', { hasText: 'U000000' }).count(), 0);
-  // The sections and the lines of the outline are listed beside it, and the video's header gives its room to the summary.
+  // The sections and the lines of the outline are listed beside it.
   await page.waitForSelector('#summary-side:not([hidden])');
   assert.ok((await page.textContent('#summary-toc')).includes('概要'));
   assert.ok((await page.textContent('#summary-toc')).includes('要点提纲'));
@@ -1194,18 +1194,38 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   assert.ok((await widths())[1] > text);
   await page.click('#toc-fold');
   assert.deepEqual(await widths(), [wider, narrower]);
-  assert.equal(await page.isVisible('#video .video-head'), false);
-  await page.click('.tabs button[data-tab=frames]');
+  // The video's header slides away as the page is read down and comes back as it is scrolled up; the tabs stay.
+  const tucked = () => page.$eval('#video .video-head', (head) => head.classList.contains('tucked'));
+  const scroll = (top) => page.evaluate((at) => document.querySelector('#video .panel[data-panel=summary]').scrollTo(0, at), top);
   assert.equal(await page.isVisible('#video .video-head'), true);
+  await page.evaluate(() => (document.querySelector('#summary').style.minHeight = '5000px'));
+  await scroll(3000);
+  await page.waitForFunction(() => document.querySelector('#video .video-head').classList.contains('tucked'));
+  assert.equal(await page.isVisible('#video .tabs'), true);
+  // The outline's switch stays at the very top of the page, with no strip above it for the text to show through.
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('#video .panel[data-panel=summary]').getBoundingClientRect();
+    return Math.abs(document.querySelector('#summary .outline-bar').getBoundingClientRect().top - panel.top) < 1;
+  });
+  await page.waitForTimeout(400); // the slide's own change of the page's height is not taken for scrolling
+  await scroll(2800);
+  await page.waitForFunction(() => !document.querySelector('#video .video-head').classList.contains('tucked'));
+  await page.waitForTimeout(400);
+  await scroll(3000);
+  await page.waitForFunction(() => document.querySelector('#video .video-head').classList.contains('tucked'));
+  // Another tab starts at its top, with the header.
+  await page.click('.tabs button[data-tab=frames]');
+  assert.equal(await tucked(), false);
   await page.click('.tabs button[data-tab=summary]');
   await page.waitForSelector('#summary .unit-link:has-text("测试图案")');
   // Back to the top, once the first screen is scrolled past.
   await page.evaluate(() => (document.querySelector('#summary').style.minHeight = '5000px'));
-  await page.evaluate(() => document.querySelector('#video .panel[data-panel=summary]').scrollTo(0, 3000));
+  await scroll(3000);
   await page.waitForSelector('#summary-top:not([hidden])');
   await page.click('#summary-top');
   await page.waitForFunction(() => document.querySelector('#video .panel[data-panel=summary]').scrollTop === 0);
   await page.waitForSelector('#summary-top[hidden]', { state: 'attached' });
+  assert.equal(await tucked(), false);
   await page.evaluate(() => (document.querySelector('#summary').style.minHeight = ''));
   await page.click('#summary .unit-link:has-text("测试图案")');
   await page.waitForSelector('#unit-dialog[open]');

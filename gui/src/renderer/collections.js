@@ -1,5 +1,6 @@
 // Collections: the list on the library page and a collection's page (docs/collections-design.md).
 
+import { showHead } from './head.js';
 import { askSkip, renderSource } from './lists.js';
 import { $, $$, baseName, CLI_JSON_VERSION, current, element, joinPath, markdown, state } from './state.js';
 import { sameVideo, videoTask } from './task-panel.js';
@@ -105,6 +106,7 @@ function openMember(path) {
 export function openCollection(name) {
   state.view = 'collection';
   state.collection = name;
+  showHead($('collection'));
   renderList();
   renderCollectionList();
   renderVideo();

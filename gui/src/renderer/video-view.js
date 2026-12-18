@@ -1,6 +1,7 @@
 // A video's page: its header and tabs, and the 处理, 字幕 and 画面 tabs.
 
 import { COMPRESSION, openCollection, renderCollection } from './collections.js';
+import { showHead } from './head.js';
 import { $, $$, baseName, clock, current, element, failed, fileUrl, joinPath, pageVideo, state } from './state.js';
 import { renderSummary } from './summary.js';
 import { addTask, renderVideoTask } from './task-panel.js';
@@ -44,8 +45,7 @@ export function renderTab() {
     panel.hidden = panel.dataset.panel !== state.tab;
     if (!panel.hidden) panel.scrollTop = 0;
   }
-  // A summary is read with the room the video's header would take (its name is the summary's title).
-  $('video').classList.toggle('reading', state.tab === 'summary');
+  showHead($('video')); // the tab starts at its top
   const video = current();
   if (!video) return;
   ({ process: renderProcess, transcript: renderTranscript, frames: renderFrames, summary: renderSummary, terminal: renderTerminal })[
