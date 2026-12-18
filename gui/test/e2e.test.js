@@ -1213,6 +1213,15 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   // Pictures under their item; two in a row with one caption are one, which counts them.
   assert.equal(await page.locator('#unit-dialog .thumb').count(), 2);
   assert.match(await page.textContent('#unit-dialog .thumb >> nth=0'), /2 张/);
+  // Beside the text in a column of their own, each level with its item; the text has none between its lines.
+  assert.equal(await page.getAttribute('#unit-dialog .unit-body', 'data-margin'), 'true');
+  assert.equal(await page.locator('#unit-dialog .unit-items .thumb').count(), 0);
+  const level = await page.evaluate(() => {
+    const line = document.querySelector('#unit-dialog .unit-item-line').getBoundingClientRect();
+    const box = document.querySelector('#unit-dialog .unit-margin .thumbs').getBoundingClientRect();
+    return [Math.round(box.top - line.top), box.left > line.right];
+  });
+  assert.deepEqual(level, [0, true]);
   await page.click('#unit-dialog .thumb-image >> nth=1');
   await page.waitForSelector('#unit-dialog[data-folded=false] .stage-image:not([hidden])');
   assert.ok((await page.getAttribute('#unit-dialog .stage-image', 'src')).includes(path.basename(pictures[2])));

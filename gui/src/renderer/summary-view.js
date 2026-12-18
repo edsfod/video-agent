@@ -19,6 +19,8 @@ const OUTLINES = /** @type {const} */ ([
 ]);
 const SIDES = { unit: '旁支', between: '旁支，插在两个单元之间', line: '旁支，给整条主线做背景' };
 const TIME = /\b(\d{1,2}:\d{2}:\d{2})\b/g;
+// A unit's text this wide or wider has its pictures in a column beside it (the text's least width, the column, the gap).
+const MARGIN_FROM = 760;
 
 /** @type {Outline} */
 let chosen = 'points';
@@ -242,6 +244,8 @@ export function renderOutlines(article, found, open, media) {
     media.drawn?.();
   };
 
+  /** @type {ResizeObserver | undefined} */
+  let arranging;
   /**
    * Opens a unit whole; a unit opened from inside another can be gone back from. `at` plays the video from that
    * second; without it the footage shows the unit's start, paused.
@@ -270,6 +274,10 @@ export function renderOutlines(article, found, open, media) {
     const pictures = [];
     /** @type {Map<string, HTMLElement>} */
     const thumbs = new Map();
+    /** @type {{ item: HTMLElement, box: HTMLElement }[]} each item's pictures, placed by `arrange` */
+    const placed = [];
+    /** @type {Set<string>} */
+    let above = new Set(); // the pictures of the item above, not shown again under this one
     const rows = (view.units[id]?.[from] || []).map(({ item: key, depth }) => {
       const item = /** @type {import('../cli-types').Item} */ (items.get(key));
       const line = element('div', { className: 'unit-item-line' }, [
@@ -288,12 +296,14 @@ export function renderOutlines(article, found, open, media) {
       // Pictures in a row of small ones; several in a row with the same caption (frames of one motion) show as one.
       const shown = [];
       const own = item.pictures;
+      const mine = new Set(own.map((picture) => picture.path));
       for (let i = 0; i < own.length; ) {
         let j = i + 1;
         while (j < own.length && own[j].caption === own[i].caption) j++;
         const group = own.slice(i, j);
         i = j;
         for (const picture of group) if (!pictures.some((known) => known.path === picture.path)) pictures.push(picture);
+        if (group.every((picture) => above.has(picture.path))) continue;
         const first = group[0];
         const figure = element('figure', { className: 'thumb' }, [
           element('button', { type: 'button', className: 'thumb-image', title: first.caption, onclick: () => stage.picture(first.path) }, [
@@ -310,10 +320,34 @@ export function renderOutlines(article, found, open, media) {
         for (const picture of group) if (!thumbs.has(picture.path)) thumbs.set(picture.path, figure);
         shown.push(figure);
       }
-      if (shown.length) parts.push(element('div', { className: 'thumbs' }, shown));
-      return element('li', { className: `unit-item${depth ? ' nested' : ''}`, style: `margin-left: ${depth * 1.4}em` }, parts);
+      above = mine;
+      const row = element('li', { className: `unit-item${depth ? ' nested' : ''}`, style: `margin-left: ${depth * 1.4}em` }, parts);
+      if (shown.length) placed.push({ item: row, box: element('div', { className: 'thumbs' }, shown) });
+      return row;
     });
-    /** @type {HTMLElement} */ (dialog.querySelector('.unit-body')).replaceChildren(element('ul', { className: 'unit-items' }, rows));
+    const body = /** @type {HTMLElement} */ (dialog.querySelector('.unit-body'));
+    const list = element('ul', { className: 'unit-items' }, rows);
+    const margin = element('div', { className: 'unit-margin' });
+    body.replaceChildren(element('div', { className: 'unit-flow' }, [list, margin]));
+    // The pictures in a column of their own beside the text, so the text reads on without them: each item's level with
+    // its first line, or below the pictures before it. A window too narrow for the column keeps them under their items.
+    const arrange = () => {
+      const wide = body.clientWidth >= MARGIN_FROM;
+      body.dataset.margin = String(wide);
+      for (const { item, box } of placed) (wide ? margin : item).append(box);
+      let bottom = 0;
+      for (const { item, box } of placed) {
+        const top = wide ? Math.max(/** @type {HTMLElement} */ (item.firstElementChild).offsetTop, bottom) : 0;
+        box.style.top = wide ? `${top}px` : '';
+        bottom = top + box.offsetHeight + 14;
+      }
+      margin.style.height = wide ? `${bottom}px` : '';
+    };
+    arranging?.disconnect();
+    arranging = new ResizeObserver(arrange);
+    arranging.observe(body);
+    arranging.observe(list);
+    arrange();
     stage.unit(unit, pictures, thumbs);
     if (!dialog.open) dialog.showModal();
     dialog.querySelector('.unit-body')?.scrollTo(0, 0);
