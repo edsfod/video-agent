@@ -488,7 +488,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 #lightbox { max-width: 92vw; background: #000; border: none; }
 /* A click opens and closes the picture; it must not select it (a blue layer over the picture). */
 #lightbox { user-select: none; }
-#lightbox img { max-width: 92vw; max-height: 84vh; display: block; -webkit-user-drag: none; }
+/* As large as the window holds, whatever its own size (a screen page or a crop is small); its shape kept. */
+#lightbox img { height: 84vh; width: auto; max-width: 92vw; object-fit: contain; display: block; -webkit-user-drag: none; }
 #lightbox-caption { color: #ccc; padding: 6px 10px; font-family: var(--mono); font-size: 12px; }
 #lightbox-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 8px; }
 #lightbox-tools[hidden] { display: none; }

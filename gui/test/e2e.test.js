@@ -1233,6 +1233,12 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   assert.ok((await page.getAttribute('#lightbox-image', 'src')).includes(path.basename(pictures[1])));
   await page.click('#lightbox-tools button:has-text("下一张")');
   assert.equal(await page.isVisible('#lightbox[open]'), true);
+  // As large as the window holds, however small the picture itself.
+  const fill = await page.evaluate(() => {
+    const box = document.querySelector('#lightbox-image').getBoundingClientRect();
+    return Math.max(box.width / innerWidth, box.height / innerHeight);
+  });
+  assert.ok(fill > 0.8, String(fill));
   await page.click('#lightbox-image');
   await page.waitForSelector('#lightbox', { state: 'hidden' });
   assert.equal(await page.getAttribute('#unit-dialog', 'data-folded'), 'true');
