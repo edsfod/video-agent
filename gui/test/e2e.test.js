@@ -1222,6 +1222,24 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   assert.equal(await page.isVisible('#video .video-head'), true);
   await page.waitForTimeout(400); // a scroll while the header slides back is not the reader's (head.js SETTLE_MS)
   await page.evaluate(() => (document.querySelector('#summary').style.minHeight = '5000px'));
+  // A few pixels at a time, as a trackpad scrolls, still count: what matters is how far the page has gone one way.
+  const creep = (by, frames) =>
+    page.evaluate(
+      async ([step, count]) => {
+        const panel = document.querySelector('#video .panel[data-panel=summary]');
+        for (let i = 0; i < count; i++) {
+          panel.scrollBy(0, step);
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+      },
+      [by, frames],
+    );
+  await creep(4, 60);
+  assert.equal(await tucked(), true);
+  await page.waitForTimeout(400);
+  await creep(-4, 12);
+  assert.equal(await tucked(), false);
+  await page.waitForTimeout(400);
   await scroll(3000);
   await page.waitForFunction(() => document.querySelector('#video .video-head').classList.contains('tucked'));
   assert.equal(await page.isVisible('#video .tabs'), true);

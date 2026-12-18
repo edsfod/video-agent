@@ -3,7 +3,8 @@
 
 import { $$ } from './state.js';
 
-const STEP = 6; // pixels scrolled at once that count as a direction, not a tremor of the wheel or the trackpad
+// Pixels scrolled one way, however slowly (a trackpad moves a few at a time), that turn the header: fewer are a tremor.
+const RUN = 20;
 // While the header slides, the page under it changes height and may clamp its scroll, which is not the reader's.
 const SETTLE_MS = 260;
 
@@ -13,8 +14,8 @@ const showers = new WeakMap();
 for (const page of $$('.video')) {
   const head = page.querySelector('.video-head');
   if (!(head instanceof HTMLElement)) continue;
-  /** @type {WeakMap<Element, number>} */
-  const last = new WeakMap();
+  /** @type {WeakMap<Element, { last: number, from: number, way: number }>} where each panel was, and where it began going its way */
+  const runs = new WeakMap();
   let settling = 0;
   const show = (/** @type {boolean} */ shown) => {
     if (head.classList.contains('tucked') !== shown) return;
@@ -29,12 +30,15 @@ for (const page of $$('.video')) {
       const panel = event.target;
       if (!(panel instanceof HTMLElement) || !panel.classList.contains('panel')) return;
       const top = panel.scrollTop;
-      const before = last.get(panel) ?? 0;
-      last.set(panel, top);
+      const run = runs.get(panel) ?? { last: 0, from: 0, way: 0 };
+      runs.set(panel, run);
+      const way = Math.sign(top - run.last);
+      if (way !== run.way || performance.now() < settling) Object.assign(run, { from: run.last, way });
+      run.last = top;
       if (top <= 0) show(true);
       else if (performance.now() < settling) return;
-      else if (top - before > STEP) show(false);
-      else if (before - top > STEP) show(true);
+      else if (top - run.from > RUN) show(false);
+      else if (run.from - top > RUN) show(true);
     },
     true,
   );
