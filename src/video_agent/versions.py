@@ -21,7 +21,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from . import contract, files
+from . import contract, files, summary_data
 
 
 class VersionError(RuntimeError):
@@ -65,11 +65,21 @@ def _carry(source, target, *, move=False):
 
 
 def data_of(path):
-  """The data of the text at `path`, None when it has none or the text was changed since it was written."""
+  """The data of the text at `path`, None when it has none or the text was changed since it was written: the text is
+  still the data's when its digest matches, or when the data writes it word for word, as after the video's path was
+  written anew in both (relocation.py), which leaves the digest of the text before."""
   if not data_path(path).is_file() or not Path(path).is_file():
     return None
   data = json.loads(data_path(path).read_text(encoding='utf-8'))
-  return data if data.get('digest') == digest(Path(path).read_text(encoding='utf-8')) else None
+  text = Path(path).read_text(encoding='utf-8')
+  return data if data.get('digest') == digest(text) or _writes(data, text) else None
+
+
+def _writes(data, text):
+  try:
+    return summary_data.markdown(data) == text
+  except (KeyError, TypeError, AttributeError):  # not a summary's data
+    return False
 
 
 def _load(target):

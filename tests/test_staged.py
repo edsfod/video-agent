@@ -699,3 +699,14 @@ def test_notices_are_grouped_by_kind():
     '点名、签到、小测：无',
     '课程要求：读第 3 章',
   ]  # written before the kinds were asked for
+
+
+def test_a_summarys_data_still_counts_when_a_path_is_written_anew_in_both(tmp_path):
+  data = _data()
+  target = tmp_path / '总结.md'
+  versions.save(target, summary_data.markdown(data), data=data)
+  for path in (target, versions.data_path(target)):  # as relocation.py writes a moved video's path, digest untouched
+    path.write_text(path.read_text(encoding='utf-8').replace('视频：x', '视频：y'), encoding='utf-8')
+  assert versions.data_of(target)['video'] == '视频：y'
+  target.write_text(target.read_text(encoding='utf-8') + '\n手改的一行\n', encoding='utf-8')
+  assert versions.data_of(target) is None
