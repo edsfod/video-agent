@@ -1220,6 +1220,7 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   await scroll(0); // hovering the list's edge above scrolls a short window down, which slides the header away
   await page.waitForFunction(() => !document.querySelector('#video .video-head').classList.contains('tucked'));
   assert.equal(await page.isVisible('#video .video-head'), true);
+  await page.waitForTimeout(400); // a scroll while the header slides back is not the reader's (head.js SETTLE_MS)
   await page.evaluate(() => (document.querySelector('#summary').style.minHeight = '5000px'));
   await scroll(3000);
   await page.waitForFunction(() => document.querySelector('#video .video-head').classList.contains('tucked'));
