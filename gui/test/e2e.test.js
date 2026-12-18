@@ -777,6 +777,23 @@ devTest('the library page finds by name, and shows collections or videos alone',
   await page.waitForSelector('#video:not([hidden])');
 });
 
+// AutoSlides may put each course in a folder of its own, and back: the video is found by its name, and its processing
+// folder, summaries and collection follow it each way. Before the terminal is opened in its folder: a folder a process
+// works in cannot be renamed on Windows, as at the program's start, when this is done, no terminal is open yet.
+devTest('a video moved into a course folder and back is followed, with its summaries', async () => {
+  const moved = path.join(ROOT, 'media', '测试课程__c1', path.basename(VIDEO));
+  for (const [from, to] of [[VIDEO, moved], [moved, VIDEO]]) {
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.renameSync(from, to);
+    await page.reload();
+    await saved((settings) => settings.videos.includes(to));
+    const shown = JSON.parse(cli(['show', to, '-o', WORKSPACE]));
+    assert.ok(shown.processed && shown.summary, JSON.stringify(shown).slice(0, 300));
+  }
+  await page.evaluate((video) => window.vaPage.select(video), VIDEO); // open, as the tests after it expect
+  await page.waitForSelector('.tabs button[data-tab=process]');
+});
+
 devTest('the settings download AutoSlides Extractor\'s portable build into the data folder', async () => {
   // A release as GitHub's API gives it, with a zip holding the program in a folder, served from here.
   const files = path.join(ROOT, 'extractor-release');

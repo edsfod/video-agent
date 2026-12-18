@@ -63,7 +63,7 @@ def load(workspace, name):
   return data
 
 
-def _save(workspace, data):
+def save(workspace, data):
   data = {'schema_version': contract.COLLECTION_VERSION, **data}
   files.write_text(folder(workspace, data['name']) / DATA, json.dumps(data, ensure_ascii=False, indent=2) + '\n')
 
@@ -88,7 +88,7 @@ def create(workspace, name, videos=()):
   if (folder(workspace, name) / DATA).is_file():
     raise CollectionError(f'collection {name!r} already exists')
   data = {'name': name, 'videos': [], 'terms': [], 'skipped': {}}
-  _save(workspace, data)
+  save(workspace, data)
   return add(workspace, name, videos) if videos else data
 
 
@@ -105,7 +105,7 @@ def add(workspace, name, videos, at=None):
       new.append(str(path))
   position = len(data['videos']) if at is None else max(0, min(at, len(data['videos'])))
   data['videos'][position:position] = new
-  _save(workspace, data)
+  save(workspace, data)
   _apply_terms(workspace, data['name'], new, data['terms'])
   return data
 
@@ -117,7 +117,7 @@ def remove(workspace, name, videos):
   removed = [video for video in data['videos'] if _key(video) in gone]
   data['videos'] = kept
   data['skipped'] = {video: why for video, why in data['skipped'].items() if _key(video) not in gone}
-  _save(workspace, data)
+  save(workspace, data)
   _apply_terms(workspace, data['name'], removed, None)
   return data
 
@@ -139,7 +139,7 @@ def skip(workspace, name, video, reason):
     data['skipped'][match] = reason
   else:
     data['skipped'].pop(match, None)
-  _save(workspace, data)
+  save(workspace, data)
   return data
 
 
@@ -151,7 +151,7 @@ def set_terms(workspace, name, replace=(), remove=()):
   for wrong, right in replace:
     terms = [pair for pair in terms if pair[0] != wrong] + [[wrong, right]]
   data['terms'] = terms
-  _save(workspace, data)
+  save(workspace, data)
   _apply_terms(workspace, data['name'], data['videos'], terms)
   return data
 
@@ -209,14 +209,14 @@ def follow(workspace, name, url, download_folder, auto=False):
     'checked': old.get('checked') if old.get('url') == url else None,
     'new': old.get('new', 0) if old.get('url') == url else 0,
   }
-  _save(workspace, data)
+  save(workspace, data)
   return data
 
 
 def unfollow(workspace, name):
   data = load(workspace, name)
   data.pop('source', None)
-  _save(workspace, data)
+  save(workspace, data)
   archive(workspace, name).unlink(missing_ok=True)
   return data
 
@@ -226,7 +226,7 @@ def set_auto(workspace, name, auto):
   if not data.get('source'):
     raise CollectionError(f'collection {name!r} follows no source; set one with: video-agent collection follow')
   data['source']['auto'] = bool(auto)
-  _save(workspace, data)
+  save(workspace, data)
   return data
 
 
@@ -238,7 +238,7 @@ def checked(workspace, name, saved):
   if data.get('source'):
     data['source']['checked'] = datetime.now(UTC).isoformat(timespec='seconds')
     data['source']['new'] = len(data['videos']) - before
-    _save(workspace, data)
+    save(workspace, data)
   return data
 
 

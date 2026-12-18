@@ -16,6 +16,7 @@ from . import (
   files,
   pictures,
   processor,
+  relocation,
   removal,
   settings,
   staged,
@@ -479,6 +480,24 @@ def build_parser():
   )
   removing.add_argument('--json', action='store_true', help='print what went and what stayed as JSON')
 
+  moving = commands.add_parser(
+    'relocate',
+    help='follow a video moved to another folder: find it by name in the folders under its old one (or take --to), '
+    'rename its processing folder for the new path and write the new path in its files and collections',
+  )
+  moving.add_argument('video', type=Path, metavar='VIDEO', help='where the video was')
+  moving.add_argument(
+    '--to', type=Path, help='where it is now (default: the one file of its name under its old folder)'
+  )
+  moving.add_argument(
+    '-o',
+    '--output',
+    type=Path,
+    default=Path.cwd() / 'video-agent-output',
+    help='the workspace passed to process (default: video-agent-output)',
+  )
+  moving.add_argument('--json', action='store_true', help='print where it is now as JSON')
+
   # What runs each command.
   handlers = {
     download: _download,
@@ -498,6 +517,7 @@ def build_parser():
     show: _show,
     outlining: _outlines,
     removing: _delete,
+    moving: _relocate,
   }
   for command, handler in handlers.items():
     command.set_defaults(handler=handler)
@@ -566,6 +586,15 @@ def _delete(args) -> int:
   for entry in done:
     kept = '，视频文件留着（不是本程序下载的）' if entry['video_kept'] else f'，删了 {len(entry["files"])} 个文件'
     print(f'{entry["video"]}：删了 {len(entry["folders"])} 个处理文件夹{kept}')
+  return 0
+
+
+def _relocate(args) -> int:
+  done = relocation.relocate(args.output, args.video, args.to)
+  if args.json:
+    _emit(done, contract.Relocated)
+  else:
+    print(f'{args.video} -> {done["video"]}' + (f'（处理文件夹：{done["folder"]}）' if done['folder'] else ''))
   return 0
 
 

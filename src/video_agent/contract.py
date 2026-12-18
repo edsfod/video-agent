@@ -326,6 +326,14 @@ class Deleted(TypedDict):
   video_kept: bool
 
 
+class Relocated(TypedDict):
+  """`relocate`: where a moved video is now, its processing folder there, and the collections that now name it."""
+
+  video: str
+  folder: str | None  # None: it had no processing folder
+  collections: list[str]
+
+
 class Inspected(TypedDict):
   """`inspect`: ffprobe's streams as they come."""
 
@@ -497,6 +505,7 @@ OUTPUTS: dict[str, Any] = {
   'collection': Collection | list[Collection] | Saved,
   'models': list[str],
   'delete': list[Deleted],
+  'relocate': Relocated,
   'outlines': Outlines,
 }
 

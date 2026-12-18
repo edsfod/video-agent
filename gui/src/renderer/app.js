@@ -37,8 +37,9 @@ async function init() {
   await Promise.all(state.videos.map(refresh));
 }
 
-// For the end-to-end tests, which read the collection list again after breaking it.
-window.vaPage = { loadCollections };
+// For the end-to-end tests, which read the collection list again after breaking it, and open a video again after
+// reloading the window.
+window.vaPage = { loadCollections, select };
 
 // Used by `electron . --screenshot=<file> --select=<n> --tab=<name>`.
 // The element once it is there: a summary is read and drawn after its tab is shown.

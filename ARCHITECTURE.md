@@ -40,7 +40,7 @@ Video Agent 把一段视频变成可以读的总结：先整理出字幕和当�
 - **处理**：`processor.py` 实现 `process`，建视频文件夹、`manifest.json` 和 `summary-context.md`；`evidence.py` 读处理过的文件夹和清单。
 - **写总结**：`staged.py` 是步骤和检查；通道 `staged_agy.py`、`staged_cli.py`（其他命令行）、`staged_api.py`（经 `model_api.py`）、`staged_chat.py`（网页 AI）；各步的提示 `staged_prompts.py`，规则 `prompts/staged.md`；`summary_data.py` 是成稿的数据。见 [staged-design.md](docs/staged-design.md)。
 - **总结的保存**：`importer.py` 是唯一的保存入口；`versions.py` 管版本和谱系；`pictures.py` 管画面集。见 [summary-design.md](docs/summary-design.md)。
-- **合集和删除**：`collection.py`、`removal.py`。见 [collections-design.md](docs/collections-design.md)。
+- **合集、删除和挪了位置的视频**：`collection.py`、`removal.py`、`relocation.py`（`MGT-04`）。见 [collections-design.md](docs/collections-design.md)。
 
 ### `gui/`：桌面程序
 

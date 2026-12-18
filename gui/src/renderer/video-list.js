@@ -160,7 +160,29 @@ export function renderList() {
 const read = (video) => window.va.cliJson(['show', video.path, '-o', state.settings.workspace]);
 
 export async function refresh(video) {
-  await show(video, await read(video));
+  let info = await read(video);
+  if (failed(info) && /Video file does not exist/.test(info.error) && (await relocate(video))) info = await read(video);
+  await show(video, info);
+}
+
+// A video moved to another folder (AutoSlides putting each course in a folder of its own) is looked for by name under
+// the root of the folder it was in; found once, its processing folder, summaries and collections follow it (the CLI's
+// `relocate`), and the list names it where it is now. One at a time: several share a collection file.
+/** @type {Promise<boolean>} */
+let relocating = Promise.resolve(true);
+/** @param {{ path: string }} video */
+function relocate(video) {
+  const done = relocating.then(async () => {
+    const moved = await window.va.cliJson(['relocate', video.path, '-o', state.settings.workspace, '--json']);
+    if (failed(moved)) return false;
+    if (state.current === video.path) state.current = moved.video;
+    video.path = moved.video;
+    await persistList();
+    if (moved.collections.length) await loadCollections();
+    return true;
+  });
+  relocating = done.catch(() => false);
+  return done;
 }
 
 // What something outside this window changed since the video was read (a summary written from the command line) shows

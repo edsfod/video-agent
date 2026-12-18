@@ -289,6 +289,13 @@ export interface Deleted {
   video_kept: boolean;
 }
 
+/** `relocate`: where a moved video is now, its processing folder there, and the collections that now name it. */
+export interface Relocated {
+  video: string;
+  folder: string | null;
+  collections: string[];
+}
+
 /** `inspect`: ffprobe's streams as they come. */
 export interface Inspected {
   path: string;
@@ -450,5 +457,6 @@ export interface CliOutputs {
   collection: Collection | Collection[] | Saved;
   models: string[];
   delete: Deleted[];
+  relocate: Relocated;
   outlines: Outlines;
 }
