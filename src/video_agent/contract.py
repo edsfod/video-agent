@@ -406,12 +406,17 @@ Edge = TypedDict(
 )
 
 
+class NoticeGroup(TypedDict):
+  kind: str  # 点名、签到、小测; 作业和截止时间; ...
+  items: list[str]
+
+
 class SummaryData(TypedDict):
   format: int
   title: str
   video: str
   meta: list[str]
-  notices: list[str]
+  notices: list[NoticeGroup] | list[str]  # list[str]: data written before the notices were grouped by kind
   abstract: str
   unsure: list[str]
   model: NotRequired[str]  # the model that wrote it (data written before 2026-11-28 lacks it)

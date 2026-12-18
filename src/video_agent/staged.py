@@ -738,7 +738,7 @@ class Run:
       'title': evidence.video_name(self.video),
       'video': evidence.video_line(self.video, self.length),
       'meta': summary_data.bullets(section(whole, '元信息')),
-      'notices': summary_data.bullets(section(whole, '须知') or section(whole, '需留意')),  # 需留意: runs begun before
+      'notices': summary_data.notices(section(whole, '须知') or section(whole, '需留意')),  # 需留意: runs begun before
       'abstract': section(whole, '概要') or '',
       'unsure': summary_data.bullets(section(whole, '需确认')),
       'model': self.record['model']
@@ -831,7 +831,7 @@ class Run:
       if run and run[-1][0] - run[0][0] >= GAP_S:
         first = run[0][1].split(']', 1)[1].strip()[:40]
         problems.append(
-          f'`{clock(run[0][0])}`–`{clock(run[-1][0])}` 这段字幕附近没有命题（开头是「{first}」），看是否漏写'
+          f'`{clock(run[0][0])}`–`{clock(run[-1][0])}` 这段字幕附近没有命题（开头是「{first}」），看是否漏写；只是过渡、复述、闲聊的不补'
         )
 
     for line in self.raw_lines():

@@ -47,6 +47,17 @@ def bullets(body):
   return [line for line in lines if line.strip('。 ') not in ('无', '没有')]
 
 
+def notices(body):
+  """The notices by kind, each 「### <kind>」 with its bullet lines; a section without kinds (written before they
+  were asked for) is one list."""
+  parts = re.split(r'^###\s*', body or '', flags=re.MULTILINE)[1:]
+  groups = []
+  for part in parts:
+    kind, _, rest = part.partition('\n')
+    groups.append({'kind': kind.strip().strip('*：: '), 'items': bullets(rest)})
+  return groups or bullets(body)
+
+
 # ---- one unit --------------------------------------------------------------------------------------------------------
 
 
@@ -432,8 +443,12 @@ def markdown(data):
     return [f'- {refs(line)}' for line in lines if not re.fullmatch(r'[^：:]{1,12}[：:]\s*', line)] or ['无']
 
   out = [f'# {data["title"]}', '', data['video'], '', '## 元信息', '', *listed(data['meta'])]
-  if data['notices']:
-    out += ['', '### 须知', '', *listed(data['notices'])]
+  if (found := data['notices']) and isinstance(found[0], str):
+    out += ['', '### 须知', '', *listed(found)]
+  elif found:
+    out += ['', '### 须知']
+    for group in found:
+      out += ['', f'#### {group["kind"]}', '', *listed(group['items'])]
   out += [
     '',
     '## 概要',

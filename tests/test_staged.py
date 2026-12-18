@@ -391,7 +391,8 @@ class Channel:
     elif prompt.startswith('最后一轮'):  # one unit left without an attachment, for the check to find
       reply = (
         f'{WHOLE}\n## 归属\n- U000004 L1\n\n## 概要\n讲者用 U000004 演示了测试图。\n\n## 元信息\n- 类型：测试\n\n'
-        '## 须知\n- 点名、签到、小测：无\n\n## 需确认\n无\n'
+        '## 须知\n### 点名、签到、小测\n无\n### 作业和截止时间\n- `00:00:03` 第 2 题下周交（又见 `00:00:05`）\n\n'
+        '## 需确认\n无\n'
       )
     elif prompt.startswith('程序检查了「## 主线」'):
       reply = f'{WHOLE}\n## 归属\n- U000000 L1\n- U000004 L1\n'
@@ -435,7 +436,7 @@ def test_a_whole_run_writes_short_neighbours_in_one_conversation_and_saves_the_t
   )
   assert '讲者用「图表」演示了测试图。' in text
   assert (
-    '### 须知\n\n- 点名、签到、小测：无' in text
+    '### 须知\n\n#### 点名、签到、小测\n\n无\n\n#### 作业和截止时间\n\n- `00:00:03` 第 2 题下周交' in text
     and '模型：model-high，修改轮 model-medium；需确认 0 处；AI 未核对 0 处。' in text
   )
   data = json.loads((run.dir / 'summary.json').read_text(encoding='utf-8'))
@@ -686,3 +687,15 @@ def test_a_run_left_for_a_new_one_does_not_come_back_once_the_new_one_is_saved(t
   assert staged.open_run(tmp_path, 'one', 'chat') == left
   run('2026-01-01 11-00-00', saved=True)
   assert staged.open_run(tmp_path, 'one', 'chat') is None
+
+
+def test_notices_are_grouped_by_kind():
+  grouped = '### 点名、签到、小测\n无\n\n### 课程要求\n- `00:01:00` 四次实验都要做\n- `00:02:00` 读第 3 章\n'
+  assert summary_data.notices(grouped) == [
+    {'kind': '点名、签到、小测', 'items': []},
+    {'kind': '课程要求', 'items': ['`00:01:00` 四次实验都要做', '`00:02:00` 读第 3 章']},
+  ]
+  assert summary_data.notices('- 点名、签到、小测：无\n- 课程要求：读第 3 章') == [
+    '点名、签到、小测：无',
+    '课程要求：读第 3 章',
+  ]  # written before the kinds were asked for

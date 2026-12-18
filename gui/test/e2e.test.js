@@ -1134,7 +1134,9 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   assert.ok(pictures.length >= 3, pictures.join(', '));
   const item = (id, parent, edge, time, text, shots = []) => ({ id, parent, edge, time, labels: ['事实'], text, details: '', pictures: shots });
   const data = {
-    format: 1, title: '测试视频', video: '视频：测试', meta: ['类型：测试'], notices: [], abstract: '讲者先放 `U000000`，再放彩条。',
+    format: 1, title: '测试视频', video: '视频：测试', meta: ['类型：测试'],
+    notices: [{ kind: '点名、签到、小测', items: [] }, { kind: '课程要求', items: ['`00:00:02` 看完彩条'] }],
+    abstract: '讲者先放 `U000000`，再放彩条。',
     unsure: ['`00:00:06` 彩条的颜色顺序没听清'],
     units: [
       { id: 'U000000', start: 0, end: 4, title: '测试图案', kind: '演示', attach: { line: 'L1' }, items: [
@@ -1161,6 +1163,9 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   await page.selectOption('#summary-version-pick', version);
   // the current summary is drawn from data too, so wait for this one's own unit
   await page.waitForSelector('#summary .unit-link:has-text("测试图案")');
+  // The notices are drawn by kind, an empty kind as 无.
+  assert.deepEqual(await page.locator('#summary h4').allTextContents(), ['点名、签到、小测', '课程要求']);
+  assert.equal(await page.locator('#summary h4 + p', { hasText: '无' }).count(), 1);
   // A formula written between dollar signs is set as one; two prices in a sentence are not.
   const said = page.locator('#summary .outline-row', { hasText: '然后放彩条' });
   assert.equal(await said.locator('.katex').count(), 1);

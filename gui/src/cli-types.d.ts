@@ -360,12 +360,17 @@ export interface Edge {
   contribution: string;
 }
 
+export interface NoticeGroup {
+  kind: string;
+  items: string[];
+}
+
 export interface SummaryData {
   format: number;
   title: string;
   video: string;
   meta: string[];
-  notices: string[];
+  notices: NoticeGroup[] | string[];
   abstract: string;
   unsure: string[];
   model?: string;

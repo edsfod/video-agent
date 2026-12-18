@@ -327,12 +327,20 @@ export function renderOutlines(article, found, open, media) {
     const kept = lines.filter((line) => !/^[^：:]{1,12}[：:]\s*$/.test(line)); // an item left empty
     return kept.length ? element('ul', {}, kept.map((line) => html('li', line))) : element('p', { textContent: '无' });
   };
+  // Grouped by kind; data written before the notices were grouped is one list.
+  const notices = (/** @type {import('../cli-types').SummaryData['notices']} */ found) =>
+    typeof found[0] === 'string'
+      ? [listed(/** @type {string[]} */ (found))]
+      : /** @type {import('../cli-types').NoticeGroup[]} */ (found).flatMap((group) => [
+          element('h4', { textContent: group.kind }),
+          listed(group.items),
+        ]);
   const front = [
     element('h1', { innerHTML: inline(data.title) }),
     html('p', data.video),
     element('h2', { textContent: '元信息' }),
     listed(data.meta),
-    ...(data.notices.length ? [element('h3', { textContent: '须知' }), listed(data.notices)] : []),
+    ...(data.notices.length ? [element('h3', { textContent: '须知' }), ...notices(data.notices)] : []),
     element('h2', { textContent: '概要' }),
     html('p', data.abstract),
     element('h2', { textContent: '关于这份总结' }),
