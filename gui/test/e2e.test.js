@@ -782,15 +782,18 @@ devTest('the library page finds by name, and shows collections or videos alone',
 // works in cannot be renamed on Windows, as at the program's start, when this is done, no terminal is open yet.
 devTest('a video moved into a course folder and back is followed, with its summaries', async () => {
   const moved = path.join(ROOT, 'media', '测试课程__c1', path.basename(VIDEO));
+  // The list names it as the command line resolves it: the temporary folder can be named short (RUNNER~1) here.
+  const same = (a, b) => fs.existsSync(a) && fs.realpathSync.native(a).toLowerCase() === fs.realpathSync.native(b).toLowerCase();
+  let listed = VIDEO;
   for (const [from, to] of [[VIDEO, moved], [moved, VIDEO]]) {
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.renameSync(from, to);
     await page.reload();
-    await saved((settings) => settings.videos.includes(to));
+    listed = (await saved((settings) => settings.videos.some((video) => same(video, to)))).videos.find((video) => same(video, to));
     const shown = JSON.parse(cli(['show', to, '-o', WORKSPACE]));
     assert.ok(shown.processed && shown.summary, JSON.stringify(shown).slice(0, 300));
   }
-  await page.evaluate((video) => window.vaPage.select(video), VIDEO); // open, as the tests after it expect
+  await page.evaluate((video) => window.vaPage.select(video), listed); // open, as the tests after it expect
   await page.waitForSelector('.tabs button[data-tab=process]');
 });
 
