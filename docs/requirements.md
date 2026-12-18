@@ -218,7 +218,7 @@
   - 成稿存成程序能按单元、条目、关系读的数据；`总结.md` 由程序从数据生成，给读文字的地方用（[ADR-0014](adr/0014-structured-summary-data.md)）。
 - **验收**：
   - 人工评审：`SUM-01` 的改动前后对比里的结构错一项；页面好不好用，实机看。
-  - 实机：打开一个单元，画面栏收起；点一个小图，画面栏展开并显示大图；点一个时间，从那一刻播放。
+  - 实机：打开一个单元，画面栏收起；点一个小图，弹窗显示大图，画面栏仍收起、文字不动；点一个时间，从那一刻播放。
   - `test_the_points_outline_lists_each_mainline_in_time_with_sides_where_they_hang` 通过；
   - `test_the_markdown_has_both_outlines_as_lists_of_links_and_every_unit_folded` 通过；
   - 程序检查：每个单元恰好有一个归属，每个条目都挂在单元树上；提纲由程序从数据生成，所以这两条成立时每个提纲都完备（[ADR-0014](adr/0014-structured-summary-data.md)）。
