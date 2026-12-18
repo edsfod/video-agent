@@ -1217,6 +1217,8 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
   // The video's header slides away as the page is read down and comes back as it is scrolled up; the tabs stay.
   const tucked = () => page.$eval('#video .video-head', (head) => head.classList.contains('tucked'));
   const scroll = (top) => page.evaluate((at) => document.querySelector('#video .panel[data-panel=summary]').scrollTo(0, at), top);
+  await scroll(0); // hovering the list's edge above scrolls a short window down, which slides the header away
+  await page.waitForFunction(() => !document.querySelector('#video .video-head').classList.contains('tucked'));
   assert.equal(await page.isVisible('#video .video-head'), true);
   await page.evaluate(() => (document.querySelector('#summary').style.minHeight = '5000px'));
   await scroll(3000);
