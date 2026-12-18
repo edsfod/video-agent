@@ -469,11 +469,61 @@ $('frame-form').onsubmit = (event) => {
 };
 
 export function showImage(file, caption) {
-  $('lightbox-image').src = fileUrl(file);
-  $('lightbox-caption').textContent = caption || file;
-  $('lightbox').showModal();
+  showPictures([{ file, caption }], 0);
 }
+
+/** @typedef {{ file: string, caption: string, time?: number | null }} Shown */
+/** @type {{ list: Shown[], at: number, play?: (second: number) => void }} */
+let browsing = { list: [], at: 0 };
+
+/**
+ * Pictures large over the page, which stays as it was beneath: stepped through with the buttons or ← →; one with a
+ * time plays the video from there, which closes them. A click anywhere but the buttons closes them.
+ * @param {Shown[]} list @param {number} at @param {(second: number) => void} [play]
+ */
+export function showPictures(list, at, play) {
+  browsing = { list, at, play };
+  drawPicture();
+  if (!$('lightbox').open) $('lightbox').showModal();
+}
+
+function drawPicture() {
+  const { list, at, play } = browsing;
+  const picture = list[at];
+  $('lightbox-image').src = fileUrl(picture.file);
+  $('lightbox-caption').textContent = `${list.length > 1 ? `图 ${at + 1}/${list.length} · ` : ''}${picture.caption || picture.file}`;
+  const button = (/** @type {string} */ text, /** @type {() => void} */ onclick, disabled = false) =>
+    element('button', { type: 'button', className: 'small', textContent: text, disabled, onclick });
+  const time = picture.time;
+  const tools = $('lightbox-tools');
+  tools.replaceChildren(
+    ...(list.length > 1 ? [button('‹ 上一张', () => step(-1), at === 0), button('下一张 ›', () => step(1), at === list.length - 1)] : []),
+    ...(play && typeof time === 'number'
+      ? [
+          button(`▶ 从 ${clock(time)} 播放`, () => {
+            $('lightbox').close();
+            play(time);
+          }),
+        ]
+      : []),
+  );
+  tools.hidden = !tools.childElementCount;
+}
+
+const step = (/** @type {number} */ by) => {
+  const next = browsing.at + by;
+  if (next < 0 || next >= browsing.list.length) return;
+  browsing.at = next;
+  drawPicture();
+};
 $('lightbox').onclick = () => $('lightbox').close();
+$('lightbox-tools').onclick = (event) => event.stopPropagation(); // a disabled button's click lands here too
+$('lightbox').addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowLeft') step(-1);
+  else if (event.key === 'ArrowRight') step(1);
+  else return;
+  event.preventDefault();
+});
 
 // The page's own video, in the 视频 list or in a collection.
 $('delete-video').onclick = () => deleteVideos([pageVideo().path]);

@@ -3,7 +3,8 @@
 // Each unit shows as one line; a switch shows one level more under each line; clicking a unit opens it whole in a
 // window of its own, ordered as the outline it came from orders it, and × goes back to where the reader was.
 // The unit's window fills the program's window: the items on the left, the footage on the right. A picture clicked
-// under an item shows there large; a time clicked anywhere plays the video there from that moment.
+// beside an item opens large over the window, which stays as it was; a time clicked anywhere plays the video in the
+// footage from that moment.
 
 import { element, fileUrl, inline, joinPath, markdown } from './state.js';
 
@@ -11,7 +12,7 @@ import { element, fileUrl, inline, joinPath, markdown } from './state.js';
 /** @typedef {import('../cli-types').Unit} Unit */
 /** @typedef {import('../cli-types').ItemPicture} ItemPicture */
 /** @typedef {'points' | 'argument'} Outline */
-/** @typedef {{ video: string, folder: string, zoom: (file: string, caption: string) => void, drawn?: () => void }} Media */
+/** @typedef {{ video: string, folder: string, browse: (list: { file: string, caption: string, time?: number | null }[], at: number, play?: (second: number) => void) => void, drawn?: () => void }} Media */
 
 const OUTLINES = /** @type {const} */ ([
   ['points', '要点提纲'],
@@ -272,12 +273,17 @@ export function renderOutlines(article, found, open, media) {
     const inUnit = (/** @type {HTMLElement} */ node) => timeButtons(node, play);
     /** @type {ItemPicture[]} every picture of the unit once, in the order shown, for stepping through */
     const pictures = [];
-    /** @type {Map<string, HTMLElement>} */
-    const thumbs = new Map();
     /** @type {{ item: HTMLElement, box: HTMLElement }[]} each item's pictures, placed by `arrange` */
     const placed = [];
     /** @type {Set<string>} */
     let above = new Set(); // the pictures of the item above, not shown again under this one
+    // Over the window, stepping through all of the unit's pictures from this one.
+    const browse = (/** @type {string} */ path) =>
+      media.browse(
+        pictures.map((picture) => ({ file: where_(picture.path), caption: picture.caption, time: picture.time })),
+        pictures.findIndex((picture) => picture.path === path),
+        play,
+      );
     const rows = (view.units[id]?.[from] || []).map(({ item: key, depth }) => {
       const item = /** @type {import('../cli-types').Item} */ (items.get(key));
       const line = element('div', { className: 'unit-item-line' }, [
@@ -306,7 +312,7 @@ export function renderOutlines(article, found, open, media) {
         if (group.every((picture) => above.has(picture.path))) continue;
         const first = group[0];
         const figure = element('figure', { className: 'thumb' }, [
-          element('button', { type: 'button', className: 'thumb-image', title: first.caption, onclick: () => stage.picture(first.path) }, [
+          element('button', { type: 'button', className: 'thumb-image', title: first.caption, onclick: () => browse(first.path) }, [
             element('img', { src: fileUrl(where_(first.path)), alt: first.caption, loading: 'lazy' }),
             ...(group.length > 1 ? [element('span', { className: 'thumb-count', textContent: `${group.length} 张` })] : []),
           ]),
@@ -317,7 +323,6 @@ export function renderOutlines(article, found, open, media) {
         if (group.length > 1 && typeof begin === 'number' && typeof end === 'number') {
           figure.append(element('button', { type: 'button', className: 'play-at', textContent: `▶ ${clock(begin).slice(3)}–${clock(end).slice(3)}`, title: '播放这一段', onclick: () => play(begin) }));
         }
-        for (const picture of group) if (!thumbs.has(picture.path)) thumbs.set(picture.path, figure);
         shown.push(figure);
       }
       above = mine;
@@ -348,7 +353,7 @@ export function renderOutlines(article, found, open, media) {
     arranging.observe(body);
     arranging.observe(list);
     arrange();
-    stage.unit(unit, pictures, thumbs);
+    stage.unit(unit);
     if (!dialog.open) dialog.showModal();
     dialog.querySelector('.unit-body')?.scrollTo(0, 0);
     if (at === undefined) stage.cue(unit.start);
@@ -400,25 +405,18 @@ export function renderOutlines(article, found, open, media) {
 }
 
 /**
- * The footage beside a unit: the video, or one of the unit's pictures large.
+ * The footage beside a unit: its video.
  * @param {HTMLDialogElement} dialog @param {Media} media @param {(href: string) => void} open
  */
 function makeStage(dialog, media, open) {
   const video = /** @type {HTMLVideoElement} */ (dialog.querySelector('.stage-video'));
-  const image = /** @type {HTMLImageElement} */ (dialog.querySelector('.stage-image'));
   const note = /** @type {HTMLElement} */ (dialog.querySelector('.stage-note'));
   const caption = /** @type {HTMLElement} */ (dialog.querySelector('.stage-caption'));
   const tools = /** @type {HTMLElement} */ (dialog.querySelector('.stage-tools'));
   const band = /** @type {HTMLElement} */ (dialog.querySelector('.stage-band'));
   const range = /** @type {HTMLElement} */ (dialog.querySelector('.stage-range'));
-  const where = (/** @type {string} */ path) => (/^[a-z]:/i.test(path) ? path : joinPath(media.folder, path));
   /** @type {Unit | null} */
   let unit = null;
-  /** @type {ItemPicture[]} */
-  let pictures = [];
-  /** @type {Map<string, HTMLElement>} */
-  let thumbs = new Map();
-  let shownPicture = -1;
   let failed = '';
 
   // Beside the items or above them, whichever shows the video larger: a wide, low picture (a camera and a screen side
@@ -445,10 +443,6 @@ function makeStage(dialog, media, open) {
   /** @type {HTMLButtonElement} */ (dialog.querySelector('.stage-fold')).onclick = () => fold(true);
   /** @type {HTMLButtonElement} */ (dialog.querySelector('.stage-open')).onclick = () => fold(false);
 
-  const mark = (/** @type {string | null} */ path) => {
-    for (const figure of new Set(thumbs.values())) figure.classList.remove('shown');
-    if (path) thumbs.get(path)?.classList.add('shown');
-  };
   const drawBand = () => {
     if (!unit || !video.duration) return void (range.hidden = true);
     range.hidden = false;
@@ -456,10 +450,7 @@ function makeStage(dialog, media, open) {
     band.style.width = `${((unit.end - unit.start) / video.duration) * 100}%`;
   };
   const showVideo = () => {
-    image.hidden = true;
     video.hidden = !!failed;
-    shownPicture = -1;
-    mark(null);
     note.hidden = !failed;
     caption.textContent = unit ? `视频 · 这个单元 ${clock(unit.start)}–${clock(unit.end)}` : '视频';
     tools.replaceChildren(
@@ -490,61 +481,21 @@ function makeStage(dialog, media, open) {
   video.addEventListener('error', () => {
     failed = '这个视频在窗口里放不了';
     note.textContent = `${failed}（${video.error?.message || `错误 ${video.error?.code}`}）。`;
-    if (image.hidden) showVideo();
+    showVideo();
   });
   video.addEventListener('loadedmetadata', drawBand);
 
-  const showPicture = (/** @type {number} */ index) => {
-    const picture = pictures[index];
-    if (!picture) return;
-    fold(false);
-    video.pause();
-    shownPicture = index;
-    video.hidden = true;
-    note.hidden = true;
-    range.hidden = true;
-    image.hidden = false;
-    image.src = fileUrl(where(picture.path));
-    image.alt = picture.caption;
-    image.onclick = () => media.zoom(where(picture.path), picture.caption);
-    caption.replaceChildren(
-      element('span', { className: 'stage-count', textContent: `图 ${index + 1}/${pictures.length}` }),
-      element('span', { innerHTML: inline(picture.caption || '画面') }),
-    );
-    const time = picture.time;
-    tools.replaceChildren(
-      element('button', { type: 'button', className: 'small', textContent: '‹ 上一张', disabled: index === 0, onclick: () => showPicture(index - 1) }),
-      element('button', { type: 'button', className: 'small', textContent: '下一张 ›', disabled: index === pictures.length - 1, onclick: () => showPicture(index + 1) }),
-      ...(typeof time === 'number'
-        ? [element('button', { type: 'button', className: 'small', textContent: `▶ 从 ${clock(time)} 播放`, onclick: () => seek(time, true) })]
-        : []),
-      element('button', { type: 'button', className: 'small ghost', textContent: '回到视频', onclick: () => showVideo() }),
-    );
-    mark(picture.path);
-  };
-  dialog.addEventListener('keydown', (event) => {
-    if (shownPicture < 0 || event.target instanceof HTMLInputElement) return;
-    if (event.key === 'ArrowLeft') showPicture(Math.max(0, shownPicture - 1));
-    else if (event.key === 'ArrowRight') showPicture(Math.min(pictures.length - 1, shownPicture + 1));
-    else return;
-    event.preventDefault();
-  });
-
   return {
-    /** @param {Unit} next @param {ItemPicture[]} list @param {Map<string, HTMLElement>} figures */
-    unit(next, list, figures) {
+    /** @param {Unit} next */
+    unit(next) {
       fold(stageFolded);
       place();
       unit = next;
-      pictures = list;
-      thumbs = figures;
     },
     /** Shows the unit's footage at `second`, paused. @param {number} second */
     cue: (/** @type {number} */ second) => seek(second, false),
     /** Plays the video from `second`. @param {number} second */
     play: (/** @type {number} */ second) => seek(second, true),
-    /** Shows one of the unit's pictures large. @param {string} path */
-    picture: (/** @type {string} */ path) => showPicture(pictures.findIndex((picture) => picture.path === path)),
     stop: () => video.pause(),
   };
 }
@@ -569,7 +520,6 @@ function unitDialog() {
         ]),
         element('div', { className: 'stage-view' }, [
           element('video', { className: 'stage-video', controls: true, preload: 'metadata' }),
-          element('img', { className: 'stage-image', hidden: true, title: '点一下看原图' }),
           element('p', { className: 'stage-note', hidden: true }),
         ]),
         element('div', { className: 'stage-range', hidden: true, title: '这个单元在整段视频里的位置' }, [element('div', { className: 'stage-band' })]),

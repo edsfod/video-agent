@@ -1222,9 +1222,27 @@ devTest('a unit opens beside its footage: pictures under its items, and every ti
     return [Math.round(box.top - line.top), box.left > line.right];
   });
   assert.deepEqual(level, [0, true]);
+  // A picture opens large over the window, which stays as it was: the footage folded, the text where it was.
   await page.click('#unit-dialog .thumb-image >> nth=1');
-  await page.waitForSelector('#unit-dialog[data-folded=false] .stage-image:not([hidden])');
-  assert.ok((await page.getAttribute('#unit-dialog .stage-image', 'src')).includes(path.basename(pictures[2])));
+  await page.waitForSelector('#lightbox[open]');
+  assert.ok((await page.getAttribute('#lightbox-image', 'src')).includes(path.basename(pictures[2])));
+  assert.equal(await page.getAttribute('#unit-dialog', 'data-folded'), 'true');
+  assert.match(await page.textContent('#lightbox-caption'), /^图 3\/3 · 换格以后/);
+  // It steps back through the unit's pictures, and plays the video from the one shown.
+  await page.keyboard.press('ArrowLeft');
+  assert.ok((await page.getAttribute('#lightbox-image', 'src')).includes(path.basename(pictures[1])));
+  await page.click('#lightbox-tools button:has-text("下一张")');
+  assert.equal(await page.isVisible('#lightbox[open]'), true);
+  await page.click('#lightbox-image');
+  await page.waitForSelector('#lightbox', { state: 'hidden' });
+  assert.equal(await page.getAttribute('#unit-dialog', 'data-folded'), 'true');
+  await page.click('#unit-dialog .thumb-image >> nth=1');
+  await page.click('#lightbox-tools button:has-text("▶ 从 00:00:03 播放")');
+  await page.waitForSelector('#lightbox', { state: 'hidden' });
+  await page.waitForFunction(() => {
+    const video = document.querySelector('#unit-dialog .stage-video');
+    return !video.hidden && video.readyState >= 1 && Math.abs(video.currentTime - 3) < 1;
+  });
   await page.click('#unit-dialog .stage-fold');
   await page.waitForSelector('#unit-dialog[data-folded=true]');
   // A time in the text unfolds the footage and plays the video from there.

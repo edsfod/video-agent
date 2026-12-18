@@ -7,7 +7,7 @@ import { when } from './updates.js';
 import { refresh } from './video-list.js';
 import { renderOutlines } from './summary-view.js';
 import { initToc, renderToc } from './toc.js';
-import { pictureSetLabel, showImage } from './video-view.js';
+import { pictureSetLabel, showImage, showPictures } from './video-view.js';
 
 // The command lines besides agy that write through the staged run (staged_cli.py), by their route and --channel name.
 export const COMMAND_LINES = { claude: 'Claude Code', codex: 'Codex', pi: 'pi', grok: 'Grok', hermes: 'Hermes', dsh: 'DeepSeek Harness' };
@@ -323,7 +323,7 @@ export async function renderSummary(video) {
     if (!failed(found)) {
       // The outlines are drawn again when another is chosen; the list beside them follows.
       const drawn = () => renderToc(article);
-      renderOutlines(article, found, (href) => openTarget(info, href), { video: video.path, folder: info.folder, zoom: showImage, drawn });
+      renderOutlines(article, found, (href) => openTarget(info, href), { video: video.path, folder: info.folder, browse: showPictures, drawn });
       banner();
       return;
     }
