@@ -6,14 +6,15 @@ AutoSlides lays its output out flat, by course (`<课程>__c<id>/`) or by course
 file again by its name in the root and two levels of folders under it, past hidden folders and `slides_` folders
 (its `outputScanner`). A moved video is looked for the same way: from the root its old folder belongs to, by name, and
 taken only when exactly one file has it. Its processing folder is renamed for the new path, the old path is written as
-the new one in the folder's files and in the collections, and the slide folder that lay beside it is followed too.
+the new one in the folder's files and in the collections, and the slide folder that lay beside it is followed too. A
+summary's data still records the digest of its text (versions.py) when that text was the data's before.
 """
 
 import json
 import re
 from pathlib import Path
 
-from . import collection, contract, files, processor, yanhekt
+from . import collection, contract, files, processor, versions, yanhekt
 
 DEPTH = 2  # folders under the root a video may lie in (AutoSlides' MAX_OUTPUT_SCAN_DEPTH)
 TEXT = ('*.json', '*.md')
@@ -89,6 +90,7 @@ def relocate(workspace, old, new=None) -> contract.Relocated:
   replaced = [(a, b) for before, after in pairs for a, b in zip(_spellings(before), _spellings(after), strict=True)]
   if source.is_dir():
     source.rename(target)
+    kept = [path for path in target.rglob('*.md') if versions.data_of(path) is not None]
     for pattern in TEXT:
       for path in target.rglob(pattern):
         text = path.read_text(encoding='utf-8')
@@ -97,6 +99,8 @@ def relocate(workspace, old, new=None) -> contract.Relocated:
           changed = changed.replace(a, b)
         if changed != text:
           files.write_text(path, changed)
+    for path in kept:  # the text is still its data's: the same paths were written anew in both
+      versions.restamp(path)
   moved = []
   for name in collection.names(workspace):
     data = collection.load(workspace, name)

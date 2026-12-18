@@ -54,7 +54,16 @@ def _write(path, text, data):
   if data is None:
     data_path(path).unlink(missing_ok=True)
   else:
-    files.write_text(data_path(path), json.dumps(data | {'digest': digest(text)}, ensure_ascii=False, indent=1) + '\n')
+    _keep(path, data, text)
+
+
+def _keep(path, data, text):
+  files.write_text(data_path(path), json.dumps(data | {'digest': digest(text)}, ensure_ascii=False, indent=1) + '\n')
+
+
+def restamp(path):
+  """Records the text at `path` as its data's, after the same change was made in both (relocation.py)."""
+  _keep(path, json.loads(data_path(path).read_text(encoding='utf-8')), Path(path).read_text(encoding='utf-8'))
 
 
 def _carry(source, target, *, move=False):
@@ -66,8 +75,8 @@ def _carry(source, target, *, move=False):
 
 def data_of(path):
   """The data of the text at `path`, None when it has none or the text was changed since it was written: the text is
-  still the data's when its digest matches, or when the data writes it word for word, as after the video's path was
-  written anew in both (relocation.py), which leaves the digest of the text before."""
+  still the data's when its digest matches, or when the data writes it word for word, as after relocation.py wrote the
+  video's path anew in both and left the digest of the text before (2.5.1; it writes the digest anew since)."""
   if not data_path(path).is_file() or not Path(path).is_file():
     return None
   data = json.loads(data_path(path).read_text(encoding='utf-8'))

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from video_agent import cli, collection, processor, relocation
+from video_agent import cli, collection, processor, relocation, versions
 
 
 def _lecture(root, folder=''):
@@ -85,3 +85,24 @@ def test_a_video_is_found_from_the_root_of_its_layout(tmp_path):
   assert relocation.find(old) == new
   assert relocation.root(old.parent) == storage.resolve()
   assert relocation.root(storage / 'others') == storage / 'others'  # not a layout folder: looked for under it
+
+
+def test_a_summarys_data_is_still_its_texts_after_the_move(tmp_path):
+  workspace, storage = tmp_path / 'work', tmp_path / 'yhkt'
+  old, _ = _lecture(storage)
+  summary = processor.asset_folder(workspace, old) / '总结.md'
+  summary.parent.mkdir(parents=True)
+  forward = str(old).replace('\\', '/')
+  current, _ = versions.save(summary, f'[打开视频](<{forward}>)\n', data={'video': forward})
+  other, _ = versions.save(summary, f'[打开视频](<{forward}>)\n', data={'video': forward})
+  other.write_text(other.read_text(encoding='utf-8') + '手改的一行\n', encoding='utf-8')
+  new, _ = _lecture(storage, '操作系统__c73674')
+  old.unlink()
+
+  relocation.relocate(workspace, old)
+  moved = processor.asset_folder(workspace, new)
+  assert versions.data_of(moved / current.name) == {
+    'video': str(new).replace('\\', '/'),
+    'digest': versions.digest((moved / current.name).read_text(encoding='utf-8')),
+  }
+  assert versions.data_of(moved / other.name) is None  # changed by hand before: not made the data's by the move
