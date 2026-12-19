@@ -12,7 +12,7 @@
     "screenshot": "electron . --screenshot",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "typecheck": "tsc -p . && tsc -p src/renderer",
-    "dist": "set \"ELECTRON_BUILDER_COMPRESSION_LEVEL=5\" && npm run build:cli && electron-builder --win nsis --x64 --publish never",
+    "dist": "set \"ELECTRON_BUILDER_COMPRESSION_LEVEL=1\" && npm run build:cli && electron-builder --win nsis --x64 --publish never",
     "test:dist": "set \"VA_E2E_EXE=%CD%\\dist\\win-unpacked\\Video Agent.exe\" && node --test --test-concurrency=1 test/e2e.test.js test/update.test.js",
     "screenshots": "node scripts/screenshots.js",
     "build:cli": "cd .. && uv run --with pyinstaller --with pillow python packaging/build_cli.py"

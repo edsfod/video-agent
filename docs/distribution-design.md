@@ -6,7 +6,7 @@
 ## 一、三种装法
 
 - **安装包**自带一切：`packaging/build_cli.py` 用 PyInstaller 冻结命令行（Python、yt-dlp 和自己编译的 FFmpeg），electron-builder 打成未签名的 NSIS 安装包；node-pty 用它的 N-API 预编译版（`npmRebuild: false`）。桌面程序先找设置里指定的命令行，再找自带的，再找 `PATH` 上的 `video-agent`；它启动的任务和终端把自带的文件夹放在 `PATH` 最前。
-- 安装包里的程序用 7z 5 级压缩（`npm run dist` 设 `ELECTRON_BUILDER_COMPRESSION_LEVEL=5`），不用 electron-builder 默认的 9 级：打包时间是 CI 和发布的大头，同一份程序本机实测 9 级 53 秒、164.9 MB，5 级 35 秒、165.4 MB，1 级 29 秒、176.9 MB。改压缩级别后的第一次更新整包下载：数据块和旧安装包对不上。
+- 安装包里的程序用 7z 1 级压缩（`npm run dist` 设 `ELECTRON_BUILDER_COMPRESSION_LEVEL=1`），不用 electron-builder 默认的 9 级：打包时间是 CI 和发布的大头，比安装包小几 MB 要紧。同一份程序本机实测 9 级 53 秒、164.9 MB，5 级 35 秒、165.4 MB，1 级 29 秒、176.9 MB；CI 上打包一步 9 级 1 分 51 秒，5 级 1 分 32 秒。改压缩级别后的第一次更新整包下载：数据块和旧安装包对不上。
 - **命令行用 uv 安装**，不需要 git：README 和桌面程序最后的退路 `uvx` 都用 GitHub 发布页附的 wheel，不用 `git+` 链接。FFmpeg 来自 PyPI 的 `imageio-ffmpeg`，yt-dlp 来自 PyPI；`PATH` 上已有的优先。`imageio-ffmpeg` 没有 ffprobe，`media.probe` 从 ffmpeg 的输出里读需要的信息（流、编码、语言、时长），测试保证两种读法结果一样。`download` 传 `--ffmpeg-location`，让 yt-dlp 用同一个 ffmpeg 合并音视频。
 
 ## 二、PATH 和快捷方式
